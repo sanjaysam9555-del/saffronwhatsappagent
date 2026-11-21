@@ -645,4 +645,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: the whole send ran inside one web request, which the gateway cuts off at about 30 seconds, so the owner could not tell what had been sent. The pre-send check had one try and no record of why Claude's answer was empty. A retry would have started from the full list again, so the six already sent could have received a second message.
 - Rule: (1) catch_up_send starts a background job and answers at once; catch_up_send_status shows the result, and a second send is refused while one runs. (2) The pre-send check asks again once, with a plain instruction to call exactly one tool, and logs stop_reason, the blocks and the tokens whenever the answer is empty. (3) Each lead in a stored preview is marked sentAt when sent and is never sent again from that preview; a lead already caught up is skipped by the real eligibility rule.
 - Test: L76: the send runs in the background
-- Commit: fd8e8b7
+- Commit: d780e5f
