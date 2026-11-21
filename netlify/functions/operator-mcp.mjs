@@ -37,7 +37,17 @@ const deps = {
     if (!res.ok) { await st.setJSON("catchup:status", { state: "failed", startedAt: Date.now() }); return { ok: false, why: `the review job answered ${res.status}` }; }
     return { ok: true };
   },
-  sendCatchUp: (plan, skip) => ownerDeps.catchUp.send(plan, skip),
+  // The send runs in a background function (it takes longer than a web request may), and its result is stored for catch_up_send_status.
+  sendCatchUp: async (plan, skip) => {
+    const origin = process.env.URL || process.env.DEPLOY_PRIME_URL || process.env.DEPLOY_URL;
+    if (!origin) return { ok: false, why: "the site address is not known here" };
+    const st = getStore("wa-agent");
+    await st.setJSON("catchup:send", { state: "running", startedAt: Date.now() });
+    const res = await fetch(`${origin}/.netlify/functions/catchup-send-background?key=${encodeURIComponent(process.env.WEBHOOK_SECRET || "")}&skip=${encodeURIComponent(JSON.stringify(skip.slice(0, 30)))}`, { method: "POST" });
+    if (!res.ok) { await st.setJSON("catchup:send", { state: "failed", startedAt: Date.now(), text: `The send job answered ${res.status}; nothing was sent.` }); return { ok: false, why: `the send job answered ${res.status}` }; }
+    return { ok: true };
+  },
+  catchUpSendState: () => getStore("wa-agent").get("catchup:send", { type: "json" }).catch(() => null),
   answerLead: (waId) => ownerDeps.answerLast(waId),
   setPaused: (f, paused) => ownerDeps.setPaused(f, paused),
   // One message in the owner's words: the same safety rules as an order from WhatsApp, a closed window refused, and one message per lead every five minutes.

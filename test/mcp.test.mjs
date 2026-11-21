@@ -20,9 +20,9 @@ test("operator connector: speaks the protocol; reads are read-only and every sen
   assert.ok(init.result.capabilities.tools);
   assert.equal(await handleRpc({ jsonrpc: "2.0", method: "notifications/initialized" }, deps), null);
   const list = await handleRpc({ jsonrpc: "2.0", id: 2, method: "tools/list" }, deps);
-  assert.deepEqual(list.result.tools.map((t) => t.name), ["list_chats", "read_chat", "catch_up_start", "catch_up_result", "catch_up_send", "send_message", "answer_lead", "pause_agent", "resume_agent"]);
+  assert.deepEqual(list.result.tools.map((t) => t.name), ["list_chats", "read_chat", "catch_up_start", "catch_up_result", "catch_up_send_status", "catch_up_send", "send_message", "answer_lead", "pause_agent", "resume_agent"]);
   // reads are marked read-only; every tool that can reach a lead or change the agent is marked as a write, so the client asks the owner before each call (L75)
-  for (const t of MCP_TOOLS) assert.equal(t.annotations.readOnlyHint, ["list_chats", "read_chat", "catch_up_start", "catch_up_result"].includes(t.name), t.name);
+  for (const t of MCP_TOOLS) assert.equal(t.annotations.readOnlyHint, ["list_chats", "read_chat", "catch_up_start", "catch_up_result", "catch_up_send_status"].includes(t.name), t.name);
   assert.ok(!MCP_TOOLS.some((t) => /book|correct/i.test(t.name))); // booking and corrections stay with the WhatsApp orders for now
   assert.equal((await handleRpc({ jsonrpc: "2.0", id: 3, method: "nope" }, deps)).error.code, -32601);
   assert.equal((await handleRpc({ jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "delete_everything" } }, deps)).error.code, -32602);
@@ -65,7 +65,8 @@ test("operator connector: write tools send only a fresh previewed plan, refuse u
   const w = {
     ...deps,
     catchUpState: async () => ({ status: null, plan: w.plan, text: "" }),
-    sendCatchUp: async (plan, skip) => { sent.push(["plan", skip]); return `Sent to ${plan.items.length}.`; },
+    sendCatchUp: async (plan, skip) => { sent.push(["plan", skip]); return { ok: true }; },
+    catchUpSendState: async () => w.sendState || null,
     sendTo: async (f, t) => (/lakh/.test(t) ? { ok: false, why: "it breaks a safety rule (money language)" } : (sent.push([f.name, t]), { ok: true, text: t })),
     answerLead: async (id) => (id === "1" ? { ok: true } : { ok: false, why: "a person on the team has written in this chat" }),
     setPaused: async (f, p) => paused.push([f.name, p]),
@@ -75,8 +76,14 @@ test("operator connector: write tools send only a fresh previewed plan, refuse u
   w.plan = { at: now - 13 * H, items: [{ kind: "send" }] };
   assert.match((await callTool("catch_up_send", {}, { ...w, now: () => now })).content[0].text, /older than 12 hours|more than 12 hours/);
   w.plan = { at: Date.now() - H, items: [{ kind: "send" }, { kind: "send" }, { kind: "team" }] };
-  assert.equal((await callTool("catch_up_send", { skip: ["Hansika"] }, w)).content[0].text, "Sent to 3.");
+  assert.match((await callTool("catch_up_send", { skip: ["Hansika"] }, w)).content[0].text, /^Started\./); // it runs in the background; the result comes from catch_up_send_status
   assert.deepEqual(sent.at(-1), ["plan", ["Hansika"]]);
+  w.sendState = { state: "running", startedAt: Date.now() };
+  const again = await callTool("catch_up_send", {}, w); // never twice while one is running
+  assert.equal(again.isError, true); assert.match(again.content[0].text, /already running/);
+  assert.match((await callTool("catch_up_send_status", {}, w)).content[0].text, /Still running/);
+  w.sendState = { state: "done", startedAt: 1, text: "Sent to 6: ..." };
+  assert.equal((await callTool("catch_up_send_status", {}, w)).content[0].text, "Sent to 6: ...");
   assert.match((await callTool("send_message", { who: "@radhika", text: "Hello Radhika" }, w)).content[0].text, /^Sent to Radhika/);
   const bad = await callTool("send_message", { who: "@radhika", text: "It is 3 lakh" }, w);
   assert.equal(bad.isError, true); assert.match(bad.content[0].text, /safety rule/);
@@ -101,4 +108,28 @@ test("operator connector: every send goes through the read-first gate, and skip 
   assert.match(od, /sendIg: async[\s\S]*contextCheck\([\s\S]*sendInstagramText\(sid, text\)/); // the chat is read and Claude agrees before the Instagram send
   const cu = readFileSync(new URL("../lib/catchup.mjs", import.meta.url), "utf8");
   assert.match(cu, /at most ONE question/); assert.match(cu, /is NOT this: that is send_package_question/);
+});
+
+test("L76: the send runs in the background, an empty pre-send answer is retried with a plain instruction and logged with its reason, and nobody is sent twice", async () => {
+  const { readFileSync } = await import("node:fs");
+  const job = readFileSync(new URL("../netlify/functions/catchup-send-background.mjs", import.meta.url), "utf8");
+  assert.match(job, /WEBHOOK_SECRET/); assert.match(job, /ownerDeps\.catchUp\.send\(plan, skip/);
+  const od = readFileSync(new URL("../lib/operatordeps.mjs", import.meta.url), "utf8");
+  assert.match(od, /if \(it\.sentAt\) return \{ ok: false, why: "already sent from this preview" \}/);
+  assert.match(od, /const e = catchUpEligible\(c, now\)/); assert.doesNotMatch(od, /catchUpAt: 0/); // a lead already caught up is skipped
+  assert.match(od, /it\.sentAt = Date\.now\(\)/);
+  // the pre-send check: the first empty answer is followed by a second try that says to call one tool
+  const { contextCheck } = await import("../lib/presend.mjs");
+  const bodies = [];
+  process.env.ANTHROPIC_API_KEY = "test";
+  const errors = [];
+  const realErr = console.error; console.error = (...a) => errors.push(a.join(" "));
+  globalThis.fetch = async (_u, init) => { bodies.push(JSON.parse(init.body)); const nudged = /call exactly one tool, send_it or do_not_send/.test(init.body); return { ok: true, json: async () => (nudged ? { content: [{ type: "tool_use", name: "send_it", input: { why: "fits" } }] } : { content: [], stop_reason: "end_turn", usage: { output_tokens: 0 } }) }; };
+  const r = await contextCheck({ channel: "Instagram", to: "1", history: [{ from: "customer", text: "Hi" }], planned: "Hello", ordered: true });
+  console.error = realErr;
+  assert.equal(r.send, true);
+  assert.equal(bodies.length, 2);
+  assert.ok(!/call exactly one tool, send_it/.test(JSON.stringify(bodies[0]))); assert.ok(/call exactly one tool, send_it/.test(JSON.stringify(bodies[1])));
+  assert.ok(errors.some((e) => /stop_reason=end_turn blocks= output_tokens=0/.test(e)), errors.join("|")); // why the reply was empty is in the log
+  delete process.env.ANTHROPIC_API_KEY;
 });

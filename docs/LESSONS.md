@@ -638,3 +638,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: the connector has write tools: catch_up_send (only a fresh preview, 12 hours, with skips), send_message (the same safety rules as a WhatsApp order, a closed window refused, one message per lead every five minutes), answer_lead, pause_agent, resume_agent. Each is marked as a write so the client asks the owner before the call, and each send reads the chat and hands it to Claude first. Booking and corrections stay with the WhatsApp orders. Skip names match styled spellings. A package, cost or details ask is the package question, not the inclusions reply; a catch-up message asks at most one question.
 - Test: operator connector: write tools send only a fresh previewed plan
 - Commit: c258cb9
+
+## L76 The catch-up send ran too long, two replies came back empty, and a retry could have sent twice
+- Date: 2026-11-22
+- Chat: Swati: "send out replies" to eight previewed leads. catch_up_send answered 504 / Bad Gateway after about 30 seconds; six messages had gone out, Niraj and Paavni Ratra had not. The logs said "Claude gave no tool call; it said: (empty)" eight times for the pre-send check, with no reason.
+- Went wrong: the whole send ran inside one web request, which the gateway cuts off at about 30 seconds, so the owner could not tell what had been sent. The pre-send check had one try and no record of why Claude's answer was empty. A retry would have started from the full list again, so the six already sent could have received a second message.
+- Rule: (1) catch_up_send starts a background job and answers at once; catch_up_send_status shows the result, and a second send is refused while one runs. (2) The pre-send check asks again once, with a plain instruction to call exactly one tool, and logs stop_reason, the blocks and the tokens whenever the answer is empty. (3) Each lead in a stored preview is marked sentAt when sent and is never sent again from that preview; a lead already caught up is skipped by the real eligibility rule.
+- Test: L76: the send runs in the background
+- Commit: fd8e8b7
