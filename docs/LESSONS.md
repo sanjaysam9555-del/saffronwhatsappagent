@@ -653,4 +653,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: nothing was recorded for when a lead first wrote. A count of new leads would have been a guess.
 - Rule: every WhatsApp and Instagram chat the agent has never seen before gets firstIn when its first message arrives. list_chats marks NEW for a lead who first wrote in the last 24 hours, can list only those (new_only), and ends with the count. A chat that was already known before this was tracked has no first-contact time and is never counted as new, so the first days after the deploy can undercount.
 - Test: L77: a lead who first wrote in the last 24 hours
-- Commit: bb0934c
+- Commit: 64279da
