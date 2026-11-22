@@ -654,3 +654,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: every WhatsApp and Instagram chat the agent has never seen before gets firstIn when its first message arrives. list_chats marks NEW for a lead who first wrote in the last 24 hours, can list only those (new_only), and ends with the count. A chat that was already known before this was tracked has no first-contact time and is never counted as new, so the first days after the deploy can undercount.
 - Test: L77: a lead who first wrote in the last 24 hours
 - Commit: 64279da
+
+## L78 A question the lead had already answered was not left out, so the reply repeated itself and she was handed to the team too early
+- Date: 2026-11-22
+- Chat: Prakrati Tiwari (Instagram), 14:50. She gave her number, then we asked the date. She sent "From india - planning for the wedding in rishikesh..." and, seconds later, "Next year around same time". The log said the date question was left out of the reply. It was not: the same question went to the repeat check, which stopped it as "repeating itself", and she got the hand-over message ("a member of our team will personally get back to you") with no date, guest count or service on record.
+- Went wrong: dropQuestion only removed a last paragraph that ENDED with a question mark. The date question is "What date are you planning your event for? An approximate month is fine too.", with a hint after the question mark, so nothing was removed. The number question has a "Note:" paragraph below it and failed the same way.
+- Rule: when a newer message answers the question we were about to ask, the question is left out together with the hint that follows it (a sentence after the question mark in the same paragraph, or a "Note:" paragraph below it). If nothing is left, nothing is sent and the newer message gets the next question.
+- Test: Prakrati: a question followed by a hint sentence
+- Commit: b8ad9bf

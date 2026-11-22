@@ -95,3 +95,14 @@ test("guard: the vendor sign-up link is never sent to someone sharing a CV", () 
   assert.equal(checkOutgoing({ msg: link, lastIn: "I'm sharing my cv below, any relevant openings?", prev: {}, now: NOW }).code, "link-to-job-seeker");
   assert.equal(checkOutgoing({ msg: link, lastIn: "I am a photographer looking for work", prev: {}, now: NOW }).action, "send");
 });
+
+test("Prakrati: a question followed by a hint sentence is still left out when a newer message answers it", () => {
+  const DATE = "What date are you planning your event for? An approximate month is fine too."; // the hint sits after the question mark
+  const NUMBER = "May I have your mobile number, so our Founders can share the right details for the quote/design?\n\nNote: Please include the country code if it is outside India.";
+  assert.equal(dropQuestion(DATE), ""); // before the fix this came back unchanged, was sent again, tripped the repeat check and handed her to the team
+  assert.equal(dropQuestion(`Lovely.\n\n${DATE}`), "Lovely.");
+  assert.equal(dropQuestion(NUMBER), ""); // the question and its Note go together
+  assert.equal(dropQuestion(`Thank you.\n\n${NUMBER}`), "Thank you.");
+  assert.equal(dropQuestion("Lovely, that is noted."), "Lovely, that is noted."); // no question: unchanged
+  assert.equal(checkOutgoing({ msg: dropQuestion(DATE), lastIn: "Next year around same time", prev: {}, now: NOW }).action, "skip"); // nothing left: nothing is sent
+});
