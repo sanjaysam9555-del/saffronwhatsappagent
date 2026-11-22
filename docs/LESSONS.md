@@ -661,4 +661,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: dropQuestion only removed a last paragraph that ENDED with a question mark. The date question is "What date are you planning your event for? An approximate month is fine too.", with a hint after the question mark, so nothing was removed. The number question has a "Note:" paragraph below it and failed the same way.
 - Rule: when a newer message answers the question we were about to ask, the question is left out together with the hint that follows it (a sentence after the question mark in the same paragraph, or a "Note:" paragraph below it). If nothing is left, nothing is sent and the newer message gets the next question.
 - Test: Prakrati: a question followed by a hint sentence
-- Commit: b8ad9bf
+- Commit: 1e5968a
