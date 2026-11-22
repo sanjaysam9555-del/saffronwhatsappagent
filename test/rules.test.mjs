@@ -1911,3 +1911,14 @@ test("Khushi: a reply to our own follow-up in a chat the team has spoken in is a
   assert.match(h, /!missedOpen && !followOpen && \(chat\?\.teamSpoke/);
   assert.match(h, /followOpen && !missedOpen && \(!c\.q \|\| \["done", "paused"\]\.includes\(c\.q\.stage\)\)/);
 });
+
+test("L79: the consult invite is titled Saffron Collective, and events with the old title are still recognised", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../lib/calendar.mjs", import.meta.url), "utf8");
+  assert.match(src, /summary: `Consult with Saffron Collective \(\$\{who\}\)`/); // the client-facing name; Saffron Events is the company name behind it
+  assert.doesNotMatch(src, /summary: `Consult with Saffron Events/);
+  const { isTheirEvent } = await import("../lib/calendar.mjs");
+  const mk = (summary) => ({ id: "e", status: "confirmed", summary, description: "", attendees: [] });
+  assert.equal(isTheirEvent(mk("Consult with Saffron Collective (Darshika)"), { name: "Darshika" }), true);
+  assert.equal(isTheirEvent(mk("Consult with Saffron Events (Darshika)"), { name: "Darshika" }), true); // invites booked before the change
+});
