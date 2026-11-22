@@ -669,4 +669,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: the booking code copied the title of the appointment schedule on the owner's calendar, which is named after the company, Saffron Events.
 - Rule: invites the agent creates are titled "Consult with Saffron Collective (name)". Finding an existing consult matches on "consult with saffron", so invites booked under the old title are still found, moved and cancelled correctly.
 - Test: L79: the consult invite is titled Saffron Collective
-- Commit: 808e5c4
+- Commit: 0e19f8d
