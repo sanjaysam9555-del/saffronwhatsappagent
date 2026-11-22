@@ -133,3 +133,23 @@ test("L76: the send runs in the background, an empty pre-send answer is retried 
   assert.ok(errors.some((e) => /stop_reason=end_turn blocks= output_tokens=0/.test(e)), errors.join("|")); // why the reply was empty is in the log
   delete process.env.ANTHROPIC_API_KEY;
 });
+
+test("L77: a lead who first wrote in the last 24 hours is marked NEW on both channels; chats known before tracking are never new", async () => {
+  const { firstInFor, isNewLead } = await import("../lib/firstin.mjs");
+  const t = Date.parse("2026-11-22T10:00:00Z");
+  assert.equal(firstInFor({}, { lastIn: t }), t); // a chat the agent has never seen: first contact is now
+  assert.equal(firstInFor({ lastIn: t - 5 * H }, { lastIn: t }), undefined); // a chat that already existed: unknown, not new
+  assert.equal(firstInFor({ firstIn: t - 3 * H, lastIn: t - H }, { lastIn: t }), t - 3 * H); // set once, never moved
+  assert.equal(isNewLead({ firstIn: t - 23 * H }, t), true); assert.equal(isNewLead({ firstIn: t - 25 * H }, t), false); assert.equal(isNewLead({}, t), false);
+  const d = { ...deps, now: () => t,
+    wa: async () => [["1", { name: "Old", lastIn: t - H, lastOut: t - 2 * H }], ["2", { name: "Fresh", lastIn: t - H, firstIn: t - 3 * H }]],
+    ig: async () => [{ sid: "9", username: "newig", name: "NewIg", lastIn: t - 2 * H, firstIn: t - 2 * H }] };
+  const all = (await callTool("list_chats", {}, d)).content[0].text;
+  assert.match(all, /Fresh .*NEW, first wrote 3h ago/); assert.match(all, /NewIg .*NEW, first wrote 2h ago/); assert.doesNotMatch(all, /Old .*NEW/);
+  assert.match(all, /New leads in the last 24 hours among these: 2/);
+  const only = (await callTool("list_chats", { new_only: true }, d)).content[0].text;
+  assert.match(only, /Fresh/); assert.match(only, /NewIg/); assert.doesNotMatch(only, /Old \|/);
+  const { readFileSync } = await import("node:fs");
+  assert.match(readFileSync(new URL("../lib/contacts.mjs", import.meta.url), "utf8"), /firstInFor\(prev, patch\)/); // WhatsApp store
+  assert.match(readFileSync(new URL("../lib/igstate.mjs", import.meta.url), "utf8"), /firstInFor\(prev, patch\)/); // Instagram store
+});

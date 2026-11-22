@@ -646,3 +646,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: (1) catch_up_send starts a background job and answers at once; catch_up_send_status shows the result, and a second send is refused while one runs. (2) The pre-send check asks again once, with a plain instruction to call exactly one tool, and logs stop_reason, the blocks and the tokens whenever the answer is empty. (3) Each lead in a stored preview is marked sentAt when sent and is never sent again from that preview; a lead already caught up is skipped by the real eligibility rule.
 - Test: L76: the send runs in the background
 - Commit: d780e5f
+
+## L77 The morning brief could not say how many leads were new
+- Date: 2026-11-22
+- Chat: Swati asked for a daily brief in Claude with "how many leads received". The agent only knew when each chat last had a message, so the brief could show how many chats were active, not how many leads were new.
+- Went wrong: nothing was recorded for when a lead first wrote. A count of new leads would have been a guess.
+- Rule: every WhatsApp and Instagram chat the agent has never seen before gets firstIn when its first message arrives. list_chats marks NEW for a lead who first wrote in the last 24 hours, can list only those (new_only), and ends with the count. A chat that was already known before this was tracked has no first-contact time and is never counted as new, so the first days after the deploy can undercount.
+- Test: L77: a lead who first wrote in the last 24 hours
+- Commit: bb0934c
