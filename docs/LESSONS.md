@@ -701,5 +701,5 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: the agent already had the right function (the owner's "agent, offer times to ..." order on WhatsApp: real calendar times, the chat moved to the time-choosing step, the hand-over cleared, so the agent books the pick and sends the confirmation) but the connector could not reach it.
 - Rule: the connector has offer_call_times for Instagram leads (same function as the owner's WhatsApp order). send_message is never used to send a list of times. It refuses a lead who already has a booked call, a closed 24-hour window and a second message within five minutes.
 - Test: L83: offer_call_times sends real calendar times
-- Commit: 993164f
+- Commit: 26ac525
 
