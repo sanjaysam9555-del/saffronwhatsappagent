@@ -20,7 +20,7 @@ import { getContact, saveContact, AGENT_ECHO_MS } from "../../lib/contacts.mjs";
 import { holdContact } from "../../lib/qualify.mjs";
 import { introReply } from "../../lib/rules.mjs";
 import { isRepeatOut, isNearRepeat, oneEmoji, paragraphs } from "../../lib/understand.mjs";
-import { checkOutgoing } from "../../lib/guard.mjs";
+import { checkOutgoing, questionAlreadyOpen, gaveNewDetail } from "../../lib/guard.mjs";
 import { withoutCurrent } from "../../lib/igapi.mjs";
 import { newState, advance, pendingQuestion, serviceLine, ORDER, doneContext, applyAfter, CORRECTION } from "../../lib/qualify.mjs";
 import { calendarEnabled, offerSlots, bookConsult, moveConsult, addGuest, slotStillFree } from "../../lib/calendar.mjs";
@@ -580,7 +580,7 @@ const runGated = async (req) => {
       await saveContact(waId, { q: r.q });
       await saveLead(waId, name, r.q, { confirmed: r.kind === "confirmed", notes: r.kind === "addition" || r.q.notes ? r.q.notes : undefined, country: country.name });
       // A quick follow-up that left the same question outstanding (two messages in a row): it is already asked, do not ask twice.
-      const alreadyAsked = lock.waited && r.kind === "ask" && q.stage === "asking" && q.asked && r.q.asked === q.asked && Date.now() - (c.lastOut || 0) < 120_000;
+      const alreadyAsked = questionAlreadyOpen({ waited: lock.waited, kind: r.kind, stage: q.stage, asked: q.asked, nextAsked: r.q.asked, lastOut: c.lastOut, gaveDetail: gaveNewDetail(extracted) });
       if (alreadyAsked) console.log(`skipped repeating "${q.asked}" question after a quick follow-up`);
       else await agentSend(r.reply);
       if (pre) await incr("price_answers");

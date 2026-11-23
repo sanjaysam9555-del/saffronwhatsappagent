@@ -29,7 +29,7 @@ import { acquireLock } from "../../lib/lock.mjs";
 import { operatorOn, routeMessage } from "../../lib/operator.mjs";
 import { introReply } from "../../lib/rules.mjs";
 import { isRepeatOut, isNearRepeat, oneEmoji, paragraphs, FIELD_KEYS } from "../../lib/understand.mjs";
-import { checkOutgoing, dropQuestion } from "../../lib/guard.mjs";
+import { checkOutgoing, dropQuestion, questionAlreadyOpen, gaveNewDetail } from "../../lib/guard.mjs";
 import { igApiOn, getInstagramHistory, getLatestCustomerText, recoverLatest, findNumberInChat, withoutCurrent, debugInstagramApi, mergeHistory } from "../../lib/igapi.mjs";
 
 // Answers Instagram DMs that ManyChat forwards (see ig-webhook). Same rules as WhatsApp, plus the mobile number is asked
@@ -606,7 +606,7 @@ const runGated = async (req) => {
       });
     }
     // A quick follow-up that left the same question outstanding (the lead sent two messages in a row): it is already asked, do not ask twice.
-    const alreadyAsked = lock.waited && r.kind === "ask" && q.stage === "asking" && q.asked && r.q.asked === q.asked && Date.now() - (c.lastOut || 0) < 120_000;
+    const alreadyAsked = questionAlreadyOpen({ waited: lock.waited, kind: r.kind, stage: q.stage, asked: q.asked, nextAsked: r.q.asked, lastOut: c.lastOut, gaveDetail: gaveNewDetail(extracted) });
     if (alreadyAsked) console.log(`ig: skipped repeating "${q.asked}" question after a quick follow-up`);
     else await send(r.reply);
     if (pre) await incr("price_answers");

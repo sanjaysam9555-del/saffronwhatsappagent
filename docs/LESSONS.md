@@ -679,3 +679,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Test: Ash: the services question is asked once
 - Commit: 36ef293
 
+## L81 Details sent right after our question made us ask it again, and the repeat check handed her to the team
+- Date: 2026-11-23
+- Chat: Meet (Instagram), about 1:57 AM. She wrote "I am getting married", then "Dates 9-11th Jan 2026" and "200 guests". We asked "Which city or destination are you considering?". Her details arrived while that question was out, the next run still had the city as the missing detail, and the same question was about to go out again. The guard stopped it ("same-question") and she was handed over with "A member of our team will personally get back to you shortly". She then asked for locations along the river and nobody answered.
+- Went wrong: the quick-follow-up skip (do not ask twice) only applied when the run had waited for the run before it (lock.waited). Her second run started after the first had finished, so the skip did not apply. The repeat check then did what it was built for (a repeat means we did not understand) and handed over a lead who had understood us fine.
+- Rule: when the question we asked in the last two minutes is still the next one and the lead's new message only gave details, it is not asked again and nothing is sent, whether or not the run waited (questionAlreadyOpen in lib/guard.mjs, both channels). The details are saved as before.
+- Test: Meet: details sent right after our question
+- Commit: 6186107
+

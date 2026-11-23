@@ -1953,3 +1953,24 @@ test("Ash: the services question is asked once; the answer to 'what comes in ful
   assert.doesNotMatch(g.msg, SERVICES);
   assert.match(g.msg, /Would you like more details\?/);
 });
+
+test("Meet: details sent right after our question do not make us ask it again, and the repeat check does not hand her over", async () => {
+  const { advance, newState } = await import("../lib/qualify.mjs");
+  const { checkOutgoing, questionAlreadyOpen, gaveNewDetail } = await import("../lib/guard.mjs");
+  const { readFileSync } = await import("node:fs");
+  const asked = "Hello Meet,\n\nWelcome to Saffron Collective! 🌼\nCongratulations on your upcoming wedding, what wonderful news.\n\nWhich city or destination are you considering?";
+  const q = { ...newState({ occasion: "Wedding" }, "Instagram", "instagram"), stage: "asking", asked: "location", numAfter: "location", greeted: true };
+  const extracted = { date: "9-11th Jan 2026", guests: "200" };
+  const r = advance(q, "Dates 9-11th Jan 2026\n200 guests", extracted, "Meet");
+  assert.equal(r.kind, "ask");
+  assert.equal(r.q.asked, "location", "the city is still the one thing missing");
+  // sent as it was, the repeat check blocks the same question and hands her to the team: that was the mistake
+  assert.equal(checkOutgoing({ msg: r.reply, lastIn: "Dates 9-11th Jan 2026\n200 guests", prev: { lastOut: Date.now() - 20_000, lastOutText: asked } }).action, "handover");
+  // so a question that is still open, with details just sent, is not sent again (even when this run did not wait for the one before it)
+  const open = { waited: false, kind: r.kind, stage: "asking", asked: "location", nextAsked: r.q.asked, lastOut: Date.now() - 20_000, gaveDetail: gaveNewDetail(extracted) };
+  assert.equal(questionAlreadyOpen(open), true);
+  assert.equal(questionAlreadyOpen({ ...open, gaveDetail: false }), false, "no new details and no wait: an ordinary repeat is still caught by the guard");
+  assert.equal(questionAlreadyOpen({ ...open, lastOut: Date.now() - 5 * 60_000 }), false, "five minutes later it may be asked again");
+  assert.equal(questionAlreadyOpen({ ...open, nextAsked: "guests" }), false, "a different next question is sent");
+  for (const f of ["ig-process-background", "wati-process-background"]) assert.match(readFileSync(new URL(`../netlify/functions/${f}.mjs`, import.meta.url), "utf8"), /questionAlreadyOpen\(\{ waited: lock\.waited/, `${f} uses it`);
+});
