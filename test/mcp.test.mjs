@@ -20,7 +20,7 @@ test("operator connector: speaks the protocol; reads are read-only and every sen
   assert.ok(init.result.capabilities.tools);
   assert.equal(await handleRpc({ jsonrpc: "2.0", method: "notifications/initialized" }, deps), null);
   const list = await handleRpc({ jsonrpc: "2.0", id: 2, method: "tools/list" }, deps);
-  assert.deepEqual(list.result.tools.map((t) => t.name), ["list_chats", "read_chat", "catch_up_start", "catch_up_result", "catch_up_send_status", "catch_up_send", "send_message", "answer_lead", "pause_agent", "resume_agent"]);
+  assert.deepEqual(list.result.tools.map((t) => t.name), ["list_chats", "read_chat", "catch_up_start", "catch_up_result", "catch_up_send_status", "catch_up_send", "send_message", "offer_call_times", "answer_lead", "pause_agent", "resume_agent"]);
   // reads are marked read-only; every tool that can reach a lead or change the agent is marked as a write, so the client asks the owner before each call (L75)
   for (const t of MCP_TOOLS) assert.equal(t.annotations.readOnlyHint, ["list_chats", "read_chat", "catch_up_start", "catch_up_result", "catch_up_send_status"].includes(t.name), t.name);
   assert.ok(!MCP_TOOLS.some((t) => /book|correct/i.test(t.name))); // booking and corrections stay with the WhatsApp orders for now
@@ -68,6 +68,7 @@ test("operator connector: write tools send only a fresh previewed plan, refuse u
     sendCatchUp: async (plan, skip) => { sent.push(["plan", skip]); return { ok: true }; },
     catchUpSendState: async () => w.sendState || null,
     sendTo: async (f, t) => (/lakh/.test(t) ? { ok: false, why: "it breaks a safety rule (money language)" } : (sent.push([f.name, t]), { ok: true, text: t })),
+    offerTimes: async (f, x) => (f.name === "Radhika" ? (sent.push(["times", f.name, x.note]), { ok: true, note: "Done. Radhika received 3 new times on Instagram." }) : { ok: false, why: "they already have a booked call" }),
     answerLead: async (id) => (id === "1" ? { ok: true } : { ok: false, why: "a person on the team has written in this chat" }),
     setPaused: async (f, p) => paused.push([f.name, p]),
   };
@@ -152,4 +153,23 @@ test("L77: a lead who first wrote in the last 24 hours is marked NEW on both cha
   const { readFileSync } = await import("node:fs");
   assert.match(readFileSync(new URL("../lib/contacts.mjs", import.meta.url), "utf8"), /firstInFor\(prev, patch\)/); // WhatsApp store
   assert.match(readFileSync(new URL("../lib/igstate.mjs", import.meta.url), "utf8"), /firstInFor\(prev, patch\)/); // Instagram store
+});
+
+test("L83: offer_call_times sends real calendar times to an Instagram lead and hands the chat back to the agent, so the pick is booked", async () => {
+  const sent = [];
+  const w = { ...deps, offerTimes: async (f, x) => { sent.push([f.name, x.note]); return { ok: true, note: `Done. ${f.name} received 3 new times on Instagram.` }; } };
+  const ok = await callTool("offer_call_times", { who: "@radhika", note: "Of course, there is no pressure." }, w);
+  assert.match(ok.content[0].text, /^Done\. Radhika received 3 new times/);
+  assert.deepEqual(sent, [["Radhika", "Of course, there is no pressure."]]);
+  const wa = await callTool("offer_call_times", { who: "Asha" }, w); // a WhatsApp chat: the agent offers times itself there
+  assert.equal(wa.isError, true);
+  assert.equal((await callTool("offer_call_times", { who: "a" }, w)).isError, true, "an unclear name sends nothing");
+  const refused = await callTool("offer_call_times", { who: "@radhika" }, { ...deps, offerTimes: async () => ({ ok: false, why: "they already have a booked call" }) });
+  assert.equal(refused.isError, true); assert.match(refused.content[0].text, /^Not sent to Radhika/);
+  assert.match((await callTool("offer_call_times", { who: "@radhika" }, deps)).content[0].text, /not available/i);
+  // the real thing: the same function the owner uses on WhatsApp ("agent, offer times to ..."), which moves the chat to the time-choosing step and clears the hand-over
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../lib/operatordeps.mjs", import.meta.url), "utf8");
+  assert.match(src, /stage: "slots", slots, tries: 0, chosen: undefined \}, esc: false/);
+  assert.match(readFileSync(new URL("../netlify/functions/operator-mcp.mjs", import.meta.url), "utf8"), /ownerDeps\.reofferTimes\(m, \{ note/);
 });

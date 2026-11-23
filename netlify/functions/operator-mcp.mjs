@@ -48,6 +48,15 @@ const deps = {
     return { ok: true };
   },
   catchUpSendState: () => getStore("wa-agent").get("catchup:send", { type: "json" }).catch(() => null),
+  // Times from the real calendar, sent on Instagram, and the chat goes back to the agent so that the lead's pick is booked by it (Rishabh, L83).
+  offerTimes: async (f, extra = {}) => {
+    const q = f.c?.q || {};
+    if (q.callBooked?.eventId) return { ok: false, why: `they already have a booked call (${q.callBooked.label || "time confirmed"})` };
+    if (!(await allow(`mcpsend:Instagram:${f.id}`, 5 * 60_000))) return { ok: false, why: "we messaged them in the last five minutes" };
+    const m = { sid: f.id, name: f.name, username: f.c?.username, number: q.fields?.number, q };
+    try { const r = await ownerDeps.reofferTimes(m, { note: extra.note || "" }); return { ok: true, note: r?.note || "Done. The times were sent." }; }
+    catch (e) { return { ok: false, why: String(e.message).slice(0, 160) }; }
+  },
   answerLead: (waId) => ownerDeps.answerLast(waId),
   setPaused: (f, paused) => ownerDeps.setPaused(f, paused),
   // One message in the owner's words: the same safety rules as an order from WhatsApp, a closed window refused, and one message per lead every five minutes.
