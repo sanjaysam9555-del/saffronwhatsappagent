@@ -677,5 +677,5 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: the package question (L74) and the flow's services question were two separate things, so the flow did not know the services had already been asked. The inclusions answer and the next flow question were stuck together, so one message held two questions. The repeat check only compares identical words, and these were different words for one question.
 - Rule: a services question we have put once, in any words (the package question, or an answer that ends "Would you like more details?"), is never asked again by the flow; her reply to the package question is read as the answer. An answer that already ends with a question carries no second question, on both channels (advance in lib/qualify.mjs, and lib/guard.mjs drops a services question after "Would you like more details?").
 - Test: Ash: the services question is asked once
-- Commit: b35a0a9
+- Commit: 36ef293
 
