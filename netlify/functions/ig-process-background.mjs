@@ -18,7 +18,7 @@ import { startConsult, consultTurn, detailsText, fastTrack, wantsCall, extractEm
 import { isMediaOnly, recordMedia, REF_THANKS, REF_UNSURE, REF_NOTE, refOpen, greetingText } from "../../lib/media.mjs";
 import { greetName } from "../../lib/leadfields.mjs";
 import { sendInstagramText, getInstagramLastText, parseManychatEvent } from "../../lib/manychat.mjs";
-import { isRepeatRun, DUP_WINDOW_MS, hasWaitingQuestion } from "../../lib/dupe.mjs";
+import { isRepeatRun, DUP_WINDOW_MS, hasWaitingQuestion, answeredByChat, readKey } from "../../lib/dupe.mjs";
 import { getIg, saveIg, queueMessage, claimQueue, queuedTexts, newerLeadTexts, resetIg, addIgHistory, getIgHistory } from "../../lib/igstate.mjs";
 import { upsertInstagramLead } from "../../lib/sheet.mjs";
 import { logNeedsTeam } from "../../lib/needsteam.mjs";
@@ -29,7 +29,7 @@ import { acquireLock } from "../../lib/lock.mjs";
 import { operatorOn, routeMessage } from "../../lib/operator.mjs";
 import { introReply } from "../../lib/rules.mjs";
 import { isRepeatOut, isNearRepeat, oneEmoji, paragraphs, FIELD_KEYS } from "../../lib/understand.mjs";
-import { checkOutgoing, dropQuestion, questionAlreadyOpen, gaveNewDetail } from "../../lib/guard.mjs";
+import { checkOutgoing, dropQuestion, questionAlreadyOpen } from "../../lib/guard.mjs";
 import { igApiOn, getInstagramHistory, getLatestCustomerText, recoverLatest, findNumberInChat, withoutCurrent, debugInstagramApi, mergeHistory } from "../../lib/igapi.mjs";
 
 // Answers Instagram DMs that ManyChat forwards (see ig-webhook). Same rules as WhatsApp, plus the mobile number is asked
@@ -170,7 +170,9 @@ const runGated = async (req) => {
   // The recent chat, as Instagram holds it (it includes what the team typed by hand); our own record when Instagram cannot be read.
   const chatHistory = async (current) => {
     let real = null;
-    if (igApiOn() && username) { const r = await getInstagramHistory({ username }); real = r && r.length ? withoutCurrent(r, current) : null; }
+    let rawNow = null;
+    if (igApiOn() && username) { const r = await getInstagramHistory({ username }); rawNow = r; real = r && r.length ? withoutCurrent(r, current) : null; }
+    if (rawNow && rawNow.length) await saveIg(sid, { readNewest: readKey(rawNow) });
     const own = await getIgHistory(sid, { skipNewest: current });
     const h = mergeHistory(real, own);
     console.log(`ig-read: chat given to Claude = ${h.length} messages (Instagram ${real ? real.length : 0}, our record ${own.length})`); // counts only, never the text
@@ -288,6 +290,11 @@ const runGated = async (req) => {
         return ok("answered by the run before");
       }
       console.log(`ig ${sid}: the same words again ${Math.round((Date.now() - (before.lastIn || 0)) / 1000)}s after the last run, but a new message from them follows our reply: read as new`);
+    }
+    // Our reply already follows this message in Instagram's own chat, and the run before had read it: it was answered with the others (L81).
+    if (before.readNewest && (before.lastOut || 0) && Date.now() - before.lastOut < 180_000 && igApiOn() && username) {
+      const raw = await getInstagramHistory({ username });
+      if (answeredByChat({ history: raw, text, readNewest: before.readNewest })) { console.log(`ig ${sid}: our reply already follows this message and the run before had read it; not answering it again`); return ok("answered with the message before"); }
     }
     let c = await saveIg(sid, { lastIn: Date.now(), lastInKey: sameKey, name: name || undefined, username: username || undefined });
     // READ FIRST, before any rule answers anything: the chat (Instagram's own when it can be read, else our record) is handed to Claude with what we saved
@@ -606,7 +613,7 @@ const runGated = async (req) => {
       });
     }
     // A quick follow-up that left the same question outstanding (the lead sent two messages in a row): it is already asked, do not ask twice.
-    const alreadyAsked = questionAlreadyOpen({ waited: lock.waited, kind: r.kind, stage: q.stage, asked: q.asked, nextAsked: r.q.asked, lastOut: c.lastOut, gaveDetail: gaveNewDetail(extracted) });
+    const alreadyAsked = questionAlreadyOpen({ waited: lock.waited, kind: r.kind, stage: q.stage, asked: q.asked, nextAsked: r.q.asked, lastOut: c.lastOut });
     if (alreadyAsked) console.log(`ig: skipped repeating "${q.asked}" question after a quick follow-up`);
     else await send(r.reply);
     if (pre) await incr("price_answers");

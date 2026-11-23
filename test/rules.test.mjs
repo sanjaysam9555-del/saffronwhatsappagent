@@ -1954,23 +1954,46 @@ test("Ash: the services question is asked once; the answer to 'what comes in ful
   assert.match(g.msg, /Would you like more details\?/);
 });
 
-test("Meet: details sent right after our question do not make us ask it again, and the repeat check does not hand her over", async () => {
-  const { advance, newState } = await import("../lib/qualify.mjs");
-  const { checkOutgoing, questionAlreadyOpen, gaveNewDetail } = await import("../lib/guard.mjs");
+test("Meet: a message our reply already follows, which the run before had read, is not answered again", async () => {
+  const { answeredByChat, readKey } = await import("../lib/dupe.mjs");
   const { readFileSync } = await import("node:fs");
-  const asked = "Hello Meet,\n\nWelcome to Saffron Collective! 🌼\nCongratulations on your upcoming wedding, what wonderful news.\n\nWhich city or destination are you considering?";
-  const q = { ...newState({ occasion: "Wedding" }, "Instagram", "instagram"), stage: "asking", asked: "location", numAfter: "location", greeted: true };
-  const extracted = { date: "9-11th Jan 2026", guests: "200" };
-  const r = advance(q, "Dates 9-11th Jan 2026\n200 guests", extracted, "Meet");
-  assert.equal(r.kind, "ask");
-  assert.equal(r.q.asked, "location", "the city is still the one thing missing");
-  // sent as it was, the repeat check blocks the same question and hands her to the team: that was the mistake
-  assert.equal(checkOutgoing({ msg: r.reply, lastIn: "Dates 9-11th Jan 2026\n200 guests", prev: { lastOut: Date.now() - 20_000, lastOutText: asked } }).action, "handover");
-  // so a question that is still open, with details just sent, is not sent again (even when this run did not wait for the one before it)
-  const open = { waited: false, kind: r.kind, stage: "asking", asked: "location", nextAsked: r.q.asked, lastOut: Date.now() - 20_000, gaveDetail: gaveNewDetail(extracted) };
-  assert.equal(questionAlreadyOpen(open), true);
-  assert.equal(questionAlreadyOpen({ ...open, gaveDetail: false }), false, "no new details and no wait: an ordinary repeat is still caught by the guard");
-  assert.equal(questionAlreadyOpen({ ...open, lastOut: Date.now() - 5 * 60_000 }), false, "five minutes later it may be asked again");
-  assert.equal(questionAlreadyOpen({ ...open, nextAsked: "guests" }), false, "a different next question is sent");
-  for (const f of ["ig-process-background", "wati-process-background"]) assert.match(readFileSync(new URL(`../netlify/functions/${f}.mjs`, import.meta.url), "utf8"), /questionAlreadyOpen\(\{ waited: lock\.waited/, `${f} uses it`);
+  // The chat as Instagram shows it when the second run starts: three messages from Meet, then our welcome (the run before read all three).
+  const chat = [
+    { from: "customer", text: "I am getting married." }, { from: "customer", text: "Dates 9-11th Jan 2026" }, { from: "customer", text: "200 guests" },
+    { from: "us", text: "Hello Meet,\n\nWelcome to Saffron Collective! Which city or destination are you considering?" },
+  ];
+  const earlier = readKey(chat); // what the first run read as the newest message
+  assert.equal(earlier, "200 guests");
+  assert.equal(answeredByChat({ history: chat, text: "Dates 9-11th Jan 2026\n200 guests", readNewest: earlier }), true, "answered with the others: nothing more is sent");
+  // a message that arrived AFTER the first run read the chat is not covered, even though our reply is shown after it
+  const late = [{ from: "customer", text: "Hi" }, { from: "customer", text: "Kindly let me know the cost range" }, { from: "us", text: "Welcome" }];
+  assert.equal(answeredByChat({ history: late, text: "Kindly let me know the cost range", readNewest: "Hi" }), false);
+  // a new message after our reply is always read; the same words again after our reply too
+  assert.equal(answeredByChat({ history: [...chat, { from: "customer", text: "200 guests" }], text: "200 guests", readNewest: earlier }), false);
+  assert.equal(answeredByChat({ history: chat, text: "200 guests", readNewest: "" }), false, "nothing known about what the run before read: read as new");
+  for (const f of ["ig-process-background", "wati-process-background"]) assert.match(readFileSync(new URL(`../netlify/functions/${f}.mjs`, import.meta.url), "utf8"), /answeredByChat\(\{/, `${f} uses it`);
+});
+
+test("Rishabh and Anmol: choosing the call type later is an answer, and an off-topic reply gets a short thank-you before the same question", async () => {
+  const { advance, newState, DEFER_CALL } = await import("../lib/qualify.mjs");
+  const { checkOutgoing } = await import("../lib/guard.mjs");
+  // Rishabh: "Can I choose later once I know more about the founders?" to "Google Meet video call or a phone call?"
+  const call = { ...newState({ occasion: "Wedding", date: "Nov 2027", location: "Delhi", guests: "150", requirement: "Planning" }, "Instagram", "instagram"), stage: "call" };
+  for (const said of ["Can I choose later once I know more about the founders?", "I will decide later", "let you know later", "once I know more I will pick"]) assert.ok(DEFER_CALL.test(said), said);
+  for (const no of ["Google Meet please", "What is the call for?", "phone call"]) assert.ok(!DEFER_CALL.test(no), no);
+  const r = advance(call, "Can I choose later once I know more about the founders?", {}, "Rishabh");
+  assert.equal(r.kind, "call-pref");
+  assert.equal(r.q.stage, "done");
+  assert.match(r.reply, /no pressure/);
+  assert.match(r.reply, /20 minutes/, "the founders' call, from the facts");
+  assert.doesNotMatch(r.reply, /member of our team will get back/, "not the generic hold");
+  // Anmol: he answered "guests?" with "Destination wedding". The same question is not sent in the same words (the repeat check would hand him over).
+  const asked = "Delhi NCR, lovely! That gives us a great starting point for your November 2027 wedding. \u{1F33C}\n\nRoughly how many guests are you expecting?";
+  const q = { ...newState({ occasion: "Wedding", date: "November 2027", location: "Delhi NCR area", number: "+919958001049" }, "Instagram", "instagram"), stage: "asking", asked: "guests", greeted: true, numAfter: "date" };
+  const a = advance(q, "Destination wedding", { occasion: "Wedding" }, "Anmol");
+  assert.equal(a.kind, "ask");
+  assert.match(a.reply, /^Noted, thank you!\n\nRoughly how many guests/);
+  assert.equal(checkOutgoing({ msg: a.reply, lastIn: "Destination wedding", prev: { lastOut: Date.now() - 30_000, lastOutText: asked } }).action, "send", "it is not a repeat any more");
+  // an answer to the question is still just the next question, with no extra words
+  assert.doesNotMatch(advance(q, "120", { guests: "120" }, "Anmol").reply, /^Noted, thank you/);
 });

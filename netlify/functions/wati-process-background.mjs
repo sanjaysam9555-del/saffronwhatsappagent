@@ -20,7 +20,8 @@ import { getContact, saveContact, AGENT_ECHO_MS } from "../../lib/contacts.mjs";
 import { holdContact } from "../../lib/qualify.mjs";
 import { introReply } from "../../lib/rules.mjs";
 import { isRepeatOut, isNearRepeat, oneEmoji, paragraphs } from "../../lib/understand.mjs";
-import { checkOutgoing, questionAlreadyOpen, gaveNewDetail } from "../../lib/guard.mjs";
+import { checkOutgoing, questionAlreadyOpen } from "../../lib/guard.mjs";
+import { answeredByChat, readKey } from "../../lib/dupe.mjs";
 import { withoutCurrent } from "../../lib/igapi.mjs";
 import { newState, advance, pendingQuestion, serviceLine, ORDER, doneContext, applyAfter, CORRECTION } from "../../lib/qualify.mjs";
 import { calendarEnabled, offerSlots, bookConsult, moveConsult, addGuest, slotStillFree } from "../../lib/calendar.mjs";
@@ -259,6 +260,9 @@ const runGated = async (req) => {
     // READ FIRST, before any rule answers anything: the real chat is read from Wati and handed to Claude, together with what we saved and the last question.
     // Nothing can be sent to this person otherwise (lib/readgate.mjs). If Wati or Claude cannot be reached the send is blocked and the team is told.
     const chat0 = await getRecentMessages(waId, 12);
+    // Our reply already follows this message in the chat, and the run before had read it: it was answered with the others (L81).
+    if (chat0 && c.readNewest && (c.lastOut || 0) && Date.now() - c.lastOut < 180_000 && answeredByChat({ history: chat0, text, readNewest: c.readNewest })) { console.log(`${waId}: our reply already follows this message and the run before had read it; not answering it again`); await saveContact(waId, { lastIn: c.lastOut - 1 }); return ok("answered with the message before"); }
+    if (chat0 && chat0.length) await saveContact(waId, { readNewest: readKey(chat0) });
     const read0 = chat0 ? await understandChat({ text, name: who, history: withoutCurrent(chat0, text), q: c.q, asked: c.q?.asked }) : null; // Claude's reading decides what she is asking, spelling and all (L70)
     pendingAsk = c.q?.stage === "asking" ? pendingQuestion(c.q) : "";
     leadQ = c.q || null;
@@ -580,7 +584,7 @@ const runGated = async (req) => {
       await saveContact(waId, { q: r.q });
       await saveLead(waId, name, r.q, { confirmed: r.kind === "confirmed", notes: r.kind === "addition" || r.q.notes ? r.q.notes : undefined, country: country.name });
       // A quick follow-up that left the same question outstanding (two messages in a row): it is already asked, do not ask twice.
-      const alreadyAsked = questionAlreadyOpen({ waited: lock.waited, kind: r.kind, stage: q.stage, asked: q.asked, nextAsked: r.q.asked, lastOut: c.lastOut, gaveDetail: gaveNewDetail(extracted) });
+      const alreadyAsked = questionAlreadyOpen({ waited: lock.waited, kind: r.kind, stage: q.stage, asked: q.asked, nextAsked: r.q.asked, lastOut: c.lastOut });
       if (alreadyAsked) console.log(`skipped repeating "${q.asked}" question after a quick follow-up`);
       else await agentSend(r.reply);
       if (pre) await incr("price_answers");

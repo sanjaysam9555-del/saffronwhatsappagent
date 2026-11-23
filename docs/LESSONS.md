@@ -679,11 +679,18 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Test: Ash: the services question is asked once
 - Commit: 36ef293
 
-## L81 Details sent right after our question made us ask it again, and the repeat check handed her to the team
+## L81 A second run answered a message the first run had already answered, and handed the lead to the team
 - Date: 2026-11-23
-- Chat: Meet (Instagram), about 1:57 AM. She wrote "I am getting married", then "Dates 9-11th Jan 2026" and "200 guests". We asked "Which city or destination are you considering?". Her details arrived while that question was out, the next run still had the city as the missing detail, and the same question was about to go out again. The guard stopped it ("same-question") and she was handed over with "A member of our team will personally get back to you shortly". She then asked for locations along the river and nobody answered.
-- Went wrong: the quick-follow-up skip (do not ask twice) only applied when the run had waited for the run before it (lock.waited). Her second run started after the first had finished, so the skip did not apply. The repeat check then did what it was built for (a repeat means we did not understand) and handed over a lead who had understood us fine.
-- Rule: when the question we asked in the last two minutes is still the next one and the lead's new message only gave details, it is not asked again and nothing is sent, whether or not the run waited (questionAlreadyOpen in lib/guard.mjs, both channels). The details are saved as before.
-- Test: Meet: details sent right after our question
+- Chat: Meet (Instagram), about 1:57 AM. She wrote "I am getting married", then "Dates 9-11th Jan 2026" and "200 guests". Our welcome asked for the city. A second run, for her later messages, still had the city as the missing detail, tried to ask it again, was stopped by the repeat check ("same-question") and she was handed over with "A member of our team will personally get back to you shortly". She then asked for locations along the river and nobody answered. The same happened in ananyaasingh_ (package question and number question, then a "complaint" hold for "Kindly let me know the cost range") and Shilpa (the number asked twice, then the "No spam" speech for "For a 2 day event").
+- Went wrong: ManyChat starts one run per message. The first run read the whole chat, including the messages that arrived a moment later, and answered all of them. The second run did not know that. It read its message as new and either asked the same question again (repeat check, hand-over), sent a hold, or gave the number speech. The two-minute "do not ask twice" skip only applied when the run had waited for the one before.
+- Rule: each run saves the lead's newest message as it read it (readNewest). A later run for a message that this covers, with our reply shown after it in the chat, is not answered again (answeredByChat in lib/dupe.mjs, both channels). A message that arrived after the read is still answered, even if our reply is shown after it.
+- Test: Meet: a message our reply already follows
 - Commit: 119c033
 
+## L82 "Can I choose later?" and "Destination wedding" were handed to the team, and the founders' question went unanswered
+- Date: 2026-11-23
+- Chat: Rishabh (Instagram), asked "Google Meet video call or a phone call?", wrote "Can I choose later once I know more about the founders?" and got "Thank you for your message. A member of our team will get back to you shortly." A second lead asked the same words the same day. Anmol was asked how many guests and wrote "Destination wedding" (about the place he had already given); the same guests question would have gone out again, the repeat check stopped it and he got the same generic hold.
+- Went wrong: nothing in the call step knew that "choose later" is an answer, so the question mark made it a question for a person. An answer about something already known left the next question unchanged, so the identical question hit the repeat check.
+- Rule: in the call step, choosing the type of call later is accepted (callPref "either"): we say there is no pressure, the founders' call is about 20 minutes with no obligation (facts file), and times follow. When the lead says something else than what we asked, the next question is the same one with "Noted, thank you!" in front, so it is not the same message again; a second off-topic reply still goes to a person.
+- Test: Rishabh and Anmol
+- Commit: 12e21bc
