@@ -685,5 +685,5 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: the quick-follow-up skip (do not ask twice) only applied when the run had waited for the run before it (lock.waited). Her second run started after the first had finished, so the skip did not apply. The repeat check then did what it was built for (a repeat means we did not understand) and handed over a lead who had understood us fine.
 - Rule: when the question we asked in the last two minutes is still the next one and the lead's new message only gave details, it is not asked again and nothing is sent, whether or not the run waited (questionAlreadyOpen in lib/guard.mjs, both channels). The details are saved as before.
 - Test: Meet: details sent right after our question
-- Commit: 6186107
+- Commit: 119c033
 
