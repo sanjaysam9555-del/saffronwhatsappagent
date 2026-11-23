@@ -1922,3 +1922,34 @@ test("L79: the consult invite is titled Saffron Collective, and events with the 
   assert.equal(isTheirEvent(mk("Consult with Saffron Collective (Darshika)"), { name: "Darshika" }), true);
   assert.equal(isTheirEvent(mk("Consult with Saffron Events (Darshika)"), { name: "Darshika" }), true); // invites booked before the change
 });
+
+test("Ash: the services question is asked once; the answer to 'what comes in full planning' carries no second question", async () => {
+  const { advance, newState } = await import("../lib/qualify.mjs");
+  const { PACKAGE_CLARIFY, inclusionsAnswer } = await import("../lib/facts.mjs");
+  const { checkOutgoing } = await import("../lib/guard.mjs");
+  const SERVICES = /full planning, decoration only, or both/;
+  // 1. First message "can you share the details?": welcome + the package question, and nothing else asked on top of it.
+  const q0 = newState({}, "WhatsApp", "whatsapp");
+  const r1 = advance(q0, "Hi I am looking for wedding in Rishikesh, Can you share the details?", { occasion: "Wedding", location: "Rishikesh" }, "Ash", "", "", PACKAGE_CLARIFY);
+  assert.match(r1.reply, /entire wedding, a décor package, or a planning package/);
+  assert.doesNotMatch(r1.reply, /What date are you planning/, "one question per message");
+  assert.equal(r1.q.asked, "requirement", "their answer to the package question is read as the answer");
+  // 2. They answer the date instead; then the guests. The services question is not asked again in other words.
+  const r2 = advance(r1.q, "April", { date: "April" }, "Ash");
+  assert.match(r2.reply, /How many guests|guests are you expecting/);
+  const r3 = advance(r2.q, "40-50", { guests: "40-50" }, "Ash");
+  assert.doesNotMatch(r3.reply, SERVICES, "never asked a second time");
+  assert.equal(r3.kind, "summary");
+  // 3. Inside the questions, the inclusions answer is the only question in the message.
+  const mid = { ...newState({ occasion: "Wedding", location: "Rishikesh", date: "April 2027" }, "WhatsApp", "whatsapp"), stage: "asking", asked: "guests", greeted: true };
+  const r4 = advance(mid, "What comes in full planning?", {}, "Ash", "", "", inclusionsAnswer("What comes in full planning?"));
+  assert.doesNotMatch(r4.reply, SERVICES);
+  assert.equal((r4.reply.match(/\?/g) || []).length, 1, "one question mark in the whole message");
+  assert.equal(r4.q.asked, null, "a bare 'yes' to 'more details?' is not saved as the guest count");
+  // 4. The guard drops a services question added after "Would you like more details?".
+  const both = `${inclusionsAnswer("full planning")}\n\nWould you like help with full planning, decoration only, or both?`;
+  const g = checkOutgoing({ msg: both });
+  assert.equal(g.action, "send");
+  assert.doesNotMatch(g.msg, SERVICES);
+  assert.match(g.msg, /Would you like more details\?/);
+});

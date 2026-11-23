@@ -670,3 +670,12 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: invites the agent creates are titled "Consult with Saffron Collective (name)". Finding an existing consult matches on "consult with saffron", so invites booked under the old title are still found, moved and cancelled correctly.
 - Test: L79: the consult invite is titled Saffron Collective
 - Commit: 0e19f8d
+
+## L80 The same services question was asked three times, and two questions went in one message
+- Date: 2026-11-23
+- Chat: Ash (WhatsApp +91 72190...), 9:46 to 9:48 AM. She wrote "I am looking for wedding in Rishikesh, Can you share the details?". The welcome asked "entire wedding, a décor package, or a planning package?" and, in the same message, the date. After the guest count we asked "Would you like help with full planning, decoration only, or both?". She asked "What comes in full planning?" and the answer ended "Would you like more details?" and then asked "full planning, decoration only, or both?" again.
+- Went wrong: the package question (L74) and the flow's services question were two separate things, so the flow did not know the services had already been asked. The inclusions answer and the next flow question were stuck together, so one message held two questions. The repeat check only compares identical words, and these were different words for one question.
+- Rule: a services question we have put once, in any words (the package question, or an answer that ends "Would you like more details?"), is never asked again by the flow; her reply to the package question is read as the answer. An answer that already ends with a question carries no second question, on both channels (advance in lib/qualify.mjs, and lib/guard.mjs drops a services question after "Would you like more details?").
+- Test: Ash: the services question is asked once
+- Commit: b35a0a9
+
