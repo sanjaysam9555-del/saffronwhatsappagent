@@ -693,4 +693,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: nothing in the call step knew that "choose later" is an answer, so the question mark made it a question for a person. An answer about something already known left the next question unchanged, so the identical question hit the repeat check.
 - Rule: in the call step, choosing the type of call later is accepted (callPref "either"): we say there is no pressure, the founders' call is about 20 minutes with no obligation (facts file), and times follow. When the lead says something else than what we asked, the next question is the same one with "Noted, thank you!" in front, so it is not the same message again; a second off-topic reply still goes to a person.
 - Test: Rishabh and Anmol
-- Commit: 12e21bc
+- Commit: 5944418
