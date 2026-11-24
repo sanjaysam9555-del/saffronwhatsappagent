@@ -717,4 +717,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: asking for details counts as a package request, and while we answer first the number step was skipped, so her refusal was never recorded and the number stayed the open question. The package request also always got the package question, even after she had answered it.
 - Rule: a refusal of the number ("here only", "right here", or any refusal) is recorded as Not shared even when we answer a question in the same turn (HERE_ONLY in lib/qualify.mjs), so the number is never asked again. A later "share the details" gets the published answer for the package she chose, or the fee list if the question was asked and she carried on, never the package question again (packageReply in lib/facts.mjs).
 - Test: Neha: 'share the details here only'
-- Commit: 7f9dfbd
+- Commit: 1007ad3
