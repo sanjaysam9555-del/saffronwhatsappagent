@@ -2014,3 +2014,26 @@ test("Dr. Anjani: 'WhatsApp text' to the call question is an answer: no call is 
   // the old behaviour: a real call answer is unchanged
   assert.equal(advance(call, "Google Meet please", {}, "Anjani").kind, "call-pref");
 });
+
+test("Neha: 'share the details here only' refuses the number for good, and the package question she answered is not asked again", async () => {
+  const { advance, newState, HERE_ONLY } = await import("../lib/qualify.mjs");
+  const { packageReply, PACKAGE_CLARIFY } = await import("../lib/facts.mjs");
+  for (const said of ["It would be great if you can share the details here only", "here only please", "right here is fine", "Can we do this on Instagram only", "no need for a call"]) assert.ok(HERE_ONLY.test(said), said);
+  for (const no of ["Rishikesh", "200 guests", "Here is my number 9876543210", "Entire wedding package"]) assert.ok(!HERE_ONLY.test(no), no);
+  // she answered the package question ("Entire wedding may be in feb"), then was asked for her number
+  const q = { ...newState({ occasion: "Wedding", location: "Rishikesh river bank", date: "February 2027", requirement: "Entire wedding" }, "Instagram", "instagram"), stage: "asking", asked: "number", greeted: true, serviceAsked: true, numAfter: "date" };
+  delete q.fields.number;
+  const pre = packageReply(q);
+  assert.doesNotMatch(pre, /Are you looking for a package/, "the package question is not asked again");
+  assert.match(pre, /flat fee/, "she gets the published answer for the entire wedding");
+  const r = advance(q, "It would be great if you can share the details here only", {}, "Neha", "", "", pre);
+  assert.equal(r.q.fields.number, "Not shared", "a refusal is recorded even when we answer first");
+  assert.doesNotMatch(r.reply, /mobile number/, "the number is not asked again");
+  assert.match(r.reply, /guests/, "the flow carries on with the next question");
+  // the next message ("Entire wedding package") does not bring the number question back either
+  const r2 = advance(r.q, "Entire wedding package", {}, "Neha", "", "", packageReply(r.q));
+  assert.doesNotMatch(r2.reply, /mobile number/);
+  // packageReply: asked before but not answered still never repeats the question; never asked, it is asked
+  assert.doesNotMatch(packageReply({ serviceAsked: true, fields: {} }), /Are you looking for a package/);
+  assert.equal(packageReply({ fields: {} }), PACKAGE_CLARIFY);
+});

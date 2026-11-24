@@ -4,7 +4,7 @@ import { contextCheck } from "../../lib/presend.mjs";
 import { decide, ESCALATION_ACK, CLIENT, vendorWelcome, vendorReminder, jobReply, jobFollowReply, RESUME_FILE, maybeOptOut } from "../../lib/rules.mjs";
 import { operatorOn, routeMessage, ownerCommand, isOwner, COMMAND_PREFIX } from "../../lib/operator.mjs";
 import { ownerDeps } from "../../lib/operatordeps.mjs";
-import { hardMoney, isPriceQuestion, priceAnswer, isInclusionsQuestion, inclusionsAnswer, isPackageAsk, PACKAGE_CLARIFY, budgetLakhs, MIN_BUDGET_LAKHS, budgetQuestionKind } from "../../lib/facts.mjs";
+import { hardMoney, isPriceQuestion, priceAnswer, isInclusionsQuestion, inclusionsAnswer, isPackageAsk, PACKAGE_CLARIFY, packageReply, budgetLakhs, MIN_BUDGET_LAKHS, budgetQuestionKind } from "../../lib/facts.mjs";
 import { guidesFor, guideText } from "../../lib/guides.mjs";
 import { logNeedsTeam } from "../../lib/needsteam.mjs";
 import { findNameCandidate, classify } from "../../lib/match.mjs";
@@ -504,7 +504,7 @@ const runGated = async (req) => {
       if (read?.intent === "confused") extracted.confused = true; // they did not understand us: said again in simpler words (L37)
       let opener = "";
       if (firstTouch && !GREETING.test(text)) opener = (await draftOpening({ text, name: who, greeted: c.greeted })) || "";
-      const priceText = !(asking && !dupAnswered) ? "" : inclQ ? inclusionsAnswer(text) : totalKind ? await draftBudgetAnswer({ text, name: who, history: withoutCurrent((await getRecentMessages(waId, 12)) || [], text), kind: totalKind }) : packageQ ? PACKAGE_CLARIFY : priceQ ? priceAnswer(text) : "";
+      const priceText = !(asking && !dupAnswered) ? "" : inclQ ? inclusionsAnswer(text) : totalKind ? await draftBudgetAnswer({ text, name: who, history: withoutCurrent((await getRecentMessages(waId, 12)) || [], text), kind: totalKind }) : packageQ ? packageReply(q) : priceQ ? priceAnswer(text) : "";
       const pre = asking && !dupAnswered ? [priceText, guides.length ? guideText(guides) : ""].filter(Boolean).join("\n\n") : "";
       if (packageQ && ["confirm", "call"].includes(q.stage) && (await allow(`pkg:${waId}`, 6 * HOUR))) { await agentSend(PACKAGE_CLARIFY); await incr("package_clarified"); return ok(); } // after the summary: ask which package (L74)
       if ((guides.length || inclQ) && ["confirm", "call"].includes(q.stage) && (await allow(`guide:${waId}:${inclQ ? "inclusions" : guides[0].url}`, 6 * HOUR))) {

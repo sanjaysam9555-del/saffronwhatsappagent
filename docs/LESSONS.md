@@ -710,3 +710,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: in the call step, a short reply that names a way to be messaged (WhatsApp, text, message, chat) and no kind of call is an answer (prefersText): the stage is done, callPref "text", we say the team will message her on WhatsApp, no times are offered, and the team is told to message her (prefers-text). A reply that also names a kind of call ("WhatsApp video call") is still a call answer.
 - Test: Dr. Anjani: 'WhatsApp text' to the call question
 - Commit: 5cb208f
+
+## L85 "Share the details here only" did not stop the number question, and the package question she had answered came back
+- Date: 2026-11-24
+- Chat: Neha Lowanshi (Instagram, @lowanshi.neha), about 3:15 PM. She asked for the Rishikesh river-bank wedding cost, answered the package question ("Entire wedding may be in feb"), was asked for her number and wrote "It would be great if you can share the details here only". She was asked the package question again and the number again, and then, after "Entire wedding package", the prices and the number a third time.
+- Went wrong: asking for details counts as a package request, and while we answer first the number step was skipped, so her refusal was never recorded and the number stayed the open question. The package request also always got the package question, even after she had answered it.
+- Rule: a refusal of the number ("here only", "right here", or any refusal) is recorded as Not shared even when we answer a question in the same turn (HERE_ONLY in lib/qualify.mjs), so the number is never asked again. A later "share the details" gets the published answer for the package she chose, or the fee list if the question was asked and she carried on, never the package question again (packageReply in lib/facts.mjs).
+- Test: Neha: 'share the details here only'
+- Commit: 7f9dfbd

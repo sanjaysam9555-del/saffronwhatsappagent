@@ -109,7 +109,7 @@ test("Swati: a package request without a kind gets the clarifying question, in c
     assert.match(src, /const packageQ = !inclQ && !hardMoney\(text\) && !budgetQuestionKind\(text\) && budgetLakhs\(text\) === null && \(isPackageAsk\(text\) \|\| read0\?\.asksPackage === true\)/);
     assert.match(src, /packageQ && \(await allow\(/); // the finished chat (call booked)
     assert.match(src, /packageQ && \["confirm", "call"\]/); // after the summary
-    assert.match(src, /packageQ \? PACKAGE_CLARIFY : priceQ \? priceAnswer\(text\)/); // while the questions are asked
+    assert.match(src, /packageQ \? packageReply\(q\) : priceQ \? priceAnswer\(text\)/); // while the questions are asked
   }
 });
 
