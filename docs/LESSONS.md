@@ -709,4 +709,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: the call step only knew video, phone, either, later and declined. A wish to be messaged instead of called matched none of them, so it counted as a first miss and the question was asked again.
 - Rule: in the call step, a short reply that names a way to be messaged (WhatsApp, text, message, chat) and no kind of call is an answer (prefersText): the stage is done, callPref "text", we say the team will message her on WhatsApp, no times are offered, and the team is told to message her (prefers-text). A reply that also names a kind of call ("WhatsApp video call") is still a call answer.
 - Test: Dr. Anjani: 'WhatsApp text' to the call question
-- Commit: 616cfd5
+- Commit: 5cb208f
