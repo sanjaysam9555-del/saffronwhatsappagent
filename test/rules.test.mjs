@@ -1997,3 +1997,20 @@ test("Rishabh and Anmol: choosing the call type later is an answer, and an off-t
   // an answer to the question is still just the next question, with no extra words
   assert.doesNotMatch(advance(q, "120", { guests: "120" }, "Anmol").reply, /^Noted, thank you/);
 });
+
+test("Dr. Anjani: 'WhatsApp text' to the call question is an answer: no call is offered and the question is not asked again", async () => {
+  const { advance, newState, prefersText } = await import("../lib/qualify.mjs");
+  const { REASONS } = await import("../lib/needsteam.mjs");
+  const call = { ...newState({ occasion: "Wedding", date: "March 2027", location: "Rishikesh", guests: "200", requirement: "Planning + Decoration", number: "+917016077735" }, "Instagram", "instagram"), stage: "call", confirmed: true };
+  for (const said of ["WhatsApp text", "whatsapp", "Just text me", "message me on WhatsApp", "chat only please", "no call, text is fine", "WhatsApp message"]) assert.ok(prefersText(said), said);
+  for (const no of ["WhatsApp video call", "Google Meet", "phone call", "text me on my mobile", "What is the call for?", "video call on WhatsApp please", "Ok"]) assert.ok(!prefersText(no), no);
+  const r = advance(call, "WhatsApp text", {}, "Anjani");
+  assert.equal(r.kind, "call-text", "an answer, not 'Just to check' again");
+  assert.equal(r.q.stage, "done");
+  assert.equal(r.q.callPref, "text");
+  assert.doesNotMatch(r.reply, /Google Meet|phone call|available times/, "no call, no times");
+  assert.match(r.reply, /message you on WhatsApp/);
+  assert.ok(REASONS["prefers-text"], "the team is told to message her");
+  // the old behaviour: a real call answer is unchanged
+  assert.equal(advance(call, "Google Meet please", {}, "Anjani").kind, "call-pref");
+});

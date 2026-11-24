@@ -592,6 +592,7 @@ const runGated = async (req) => {
       if (r.kind === "confirmed") await incr("wa_leads_confirmed");
       if (r.kind === "confirmed" && r.extra) await logNeedsTeam({ waId, name, reason: "lead-question", lastMsg: r.extra, reply: "(confirmed the summary and asked this; the call was offered, the agent stays on the chat)" });
       if (r.kind === "call-pref") { await incr("calls_requested"); await toHuman("ready-for-call", false); } // the team sends times
+      else if (r.kind === "call-text") await toHuman("prefers-text", false);
       else if (r.kind === "addition") await logNeedsTeam({ waId, name, reason: "lead-added-details", lastMsg: text, reply: "(added details after the summary; the call was offered, the agent stays on the chat)" }); // a person reads what they added; the call is offered
       else if (firstTouch && moneyish) await logNeedsTeam({ waId, name, reason: "pricing-or-availability-question", lastMsg: text, reply: "(the questions carry on; the agent stays on the chat)" }); // flag the team only; the flow carries on, and the number we asked for is not ignored (Jatin, L67)
       return ok();
