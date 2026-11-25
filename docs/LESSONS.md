@@ -718,3 +718,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: a refusal of the number ("here only", "right here", or any refusal) is recorded as Not shared even when we answer a question in the same turn (HERE_ONLY in lib/qualify.mjs), so the number is never asked again. A later "share the details" gets the published answer for the package she chose, or the fee list if the question was asked and she carried on, never the package question again (packageReply in lib/facts.mjs).
 - Test: Neha: 'share the details here only'
 - Commit: 1007ad3
+
+## L86 Ruchi: two quick messages produced a repeated date question and a hold, on the code that is still live
+- Date: 2026-11-25
+- Chat: Ruchi (WhatsApp +91 93129...), 12:36 to 12:38 PM. She asked for the price of a budget destination wedding, answered the package question ("Entire wedding"), then sent "14 th April" and "April" a moment apart. The date question was put twice, and the second quick message got "Which city or destination are you considering?" again, which the repeat check turned into "Thank you for your message. A member of our team will get back to you shortly." She then answered "Uttarakhand" and the questions carried on.
+- Went wrong: this is L80 (the package question and the date question in one message), L81 (a second run for a message the first run already answered) and L82 (the repeat check handing over a lead who only sent two messages). All three are committed and not yet deployed; the live agent does not have them.
+- Rule: no new rule. L80, L81 and L82 cover it; this chat is kept as a replay test so the three fixes are checked together.
+- Test: Ruchi: a lead who answers the package question
+- Commit: 0f5f4d9

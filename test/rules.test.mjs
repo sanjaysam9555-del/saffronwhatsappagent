@@ -2037,3 +2037,17 @@ test("Neha: 'share the details here only' refuses the number for good, and the p
   assert.doesNotMatch(packageReply({ serviceAsked: true, fields: {} }), /Are you looking for a package/);
   assert.equal(packageReply({ fields: {} }), PACKAGE_CLARIFY);
 });
+
+test("Ruchi: a lead who answers the package question and sends two quick date messages gets each question once and is never handed over", async () => {
+  const { advance, newState } = await import("../lib/qualify.mjs");
+  const { checkOutgoing } = await import("../lib/guard.mjs");
+  let q = { ...newState({ occasion: "Wedding" }, "WhatsApp", "whatsapp"), stage: "asking", asked: "requirement", greeted: true, serviceAsked: true };
+  const turn = (text, ex) => { const r = advance(q, text, ex, "Ruchi"); q = r.q; return r; };
+  const a = turn("Entire wedding", { requirement: "Entire wedding" });
+  assert.match(a.reply, /^What date are you planning/, "the date question was not already put with the package question");
+  const b = turn("14 th April", { date: "14 th April" });
+  assert.match(b.reply, /^Which city or destination/);
+  const c = turn("April", { date: "April" });
+  assert.match(c.reply, /^Noted, thank you!\n\nWhich city or destination/, "the second quick message gets a short thank-you, not the same words again");
+  assert.equal(checkOutgoing({ msg: c.reply, lastIn: "April", prev: { lastOut: Date.now() - 20_000, lastOutText: b.reply } }).action, "send", "so it is not read as a repeat and the lead is not handed to the team");
+});
