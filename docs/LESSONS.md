@@ -741,4 +741,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: any text that did not look like another answer was saved word for word as the answer to the last question, so a remark about the number became her location. Her real answers then found the question already closed, "and jim Corbett" added nothing, and the guests question was repeated in the same words, which the repeat check handed to the team.
 - Rule: a message of three words or more that talks about the number (number, phone, mobile, WhatsApp, contact, email) is a remark, never the answer to the question we asked; we thank her briefly and the same question stays open (ABOUT_NUMBER in lib/qualify.mjs). "And ...", "also ...", "or ..." with a place after a place adds a second place. The duplicate-reply and hand-over parts are L81 and L82.
 - Test: Rupali: 'this is my fiancé
-- Commit: feafa33
+- Commit: 7abcbf1
