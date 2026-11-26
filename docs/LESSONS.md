@@ -751,3 +751,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Test: Claude's reading decides
 - Commit: 5652e7f
 
+## L90 When Claude cannot understand a reply, say so instead of silently asking again
+- Date: 2026-11-26
+- Chat: Rupali Bajpai (Instagram, @_rupali_bajpai), same chat as L88 and L89. After L89 a reply Claude cannot read is no longer saved as the answer, but the same question came back with no sign that we had not understood.
+- Went wrong: the lead is left wondering whether her message was read at all.
+- Rule: when Claude's reading is "other" (it could not make sense of the message), the reply starts "Sorry, I did not understand that." and the same question is asked once more. Other non-answers (a question, a contact, a call request) keep their own replies.
+- Test: Not understood: when Claude cannot make sense
+- Commit: e644760
+

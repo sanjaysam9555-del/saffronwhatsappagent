@@ -2101,3 +2101,13 @@ test("Claude's reading decides: a message Claude did not read as an answer is ne
   // no reading available (older path): behaves as before
   assert.equal(advance(open(), "Udaipur", {}, "X").q.fields.location, "Udaipur");
 });
+
+test("Not understood: when Claude cannot make sense of the reply, we apologise, say so, and ask the same question again", async () => {
+  const { advance, newState } = await import("../lib/qualify.mjs");
+  const o = { ...newState({ occasion: "Wedding", date: "November 2027" }, "Instagram", "instagram"), stage: "asking", asked: "location", greeted: true, numAfter: "date" };
+  o.fields.number = "+918588049867";
+  const r = advance(o, "hmm that thing we discussed", { readIntent: "other" }, "Rupali");
+  assert.match(r.reply, /^Sorry, I did not understand that\.\n\nWhich city or destination/);
+  assert.equal(r.q.asked, "location");
+  assert.equal(r.q.fields.location, undefined);
+});
