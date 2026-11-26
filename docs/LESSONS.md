@@ -726,3 +726,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: no new rule. L80, L81 and L82 cover it; this chat is kept as a replay test so the three fixes are checked together.
 - Test: Ruchi: a lead who answers the package question
 - Commit: 36033e9
+
+## L87 "Thu 3rd dec 3:30" was read as "the third time offered" and a call was booked for the wrong day
+- Date: 2026-11-26
+- Chat: Ashita Singh (Instagram, @ashita0822), about 12:36 PM. We offered three times (the third was Sat, 5 Dec, 11:00 am). She wrote "Thu 3rd dec 3:30", a day and time of her own. We booked Sat, 5 Dec, 11:00 am and sent the confirmation. She wrote "I said thursday 3rd dec 3:30pm" and got "A member of our team will get back to you shortly."
+- Went wrong: the word "3rd" in her date was read first as "the third option", before anything else was looked at, so the call was booked and confirmed at the wrong time.
+- Rule: an ordinal ("3rd", "second") picks an offered time only when the message names no date, weekday, month or clock time (chooseSlot in lib/consult.mjs). With a date or time in it, her own words are read: an offered time that fits is booked, otherwise times around the day she asked for are offered.
+- Test: Ashita: 'Thu 3rd dec 3:30'
+- Commit: b97a6d4

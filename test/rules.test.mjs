@@ -2051,3 +2051,16 @@ test("Ruchi: a lead who answers the package question and sends two quick date me
   assert.match(c.reply, /^Noted, thank you!\n\nWhich city or destination/, "the second quick message gets a short thank-you, not the same words again");
   assert.equal(checkOutgoing({ msg: c.reply, lastIn: "April", prev: { lastOut: Date.now() - 20_000, lastOutText: b.reply } }).action, "send", "so it is not read as a repeat and the lead is not handed to the team");
 });
+
+test("Ashita: 'Thu 3rd dec 3:30' is a time of her own, not the third offered time", async () => {
+  const { chooseSlot } = await import("../lib/consult.mjs");
+  const ist = (m, d, h, mi) => Date.UTC(2026, m, d, h, mi) - 5.5 * 3600_000;
+  const slots = [ist(11, 2, 12, 0), ist(11, 4, 16, 30), ist(11, 5, 11, 0)];
+  const now = Date.UTC(2026, 10, 26, 7, 0);
+  for (const said of ["Thu 3rd dec 3:30", "I said thursday 3rd dec 3:30pm", "3rd december 3:30 pm", "Thursday the 3rd at 3:30"]) assert.equal(chooseSlot(said, slots, now), "none", said);
+  // an ordinal with no date or time is still a pick, and a date that fits an offered time still picks it
+  assert.equal(chooseSlot("the 3rd one", slots, now), 2);
+  assert.equal(chooseSlot("3rd", slots, now), 2);
+  assert.equal(chooseSlot("second please", slots, now), 1);
+  assert.equal(chooseSlot("Fri 4th dec 4:30 pm", slots, now), 1);
+});
