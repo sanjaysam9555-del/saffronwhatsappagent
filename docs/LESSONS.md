@@ -759,3 +759,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Test: Not understood: when Claude cannot make sense
 - Commit: fab582f
 
+## L91 "Is there a sooner spot?" got a generic hand-over instead of an answer
+- Date: 2026-11-26
+- Chat: Aayush Bhargava (Instagram), about 7 PM. He chose a phone call and was offered Fri 4 Dec 12:00 pm, Sat 5 Dec 3:30 pm and Sun 6 Dec 11:30 am. He wrote "if there is a sooner spot that would be great ?". We sent "I understand you're hoping for an earlier spot with us... A member of our team will personally get back to you shortly." He wrote "ok". (Read from her screenshot and the code; the connector was returning Bad Gateway, so the saved state could not be read.)
+- Went wrong: any message with a question mark while times were on offer, and no time picked, went straight to a person as "lead-question". A request for an earlier time is an ordinary part of picking a call time, and the reply did not say whether anything earlier existed.
+- Rule: "sooner", "earlier", "earliest", "asap" while times are on offer look at the calendar again (consultTurn, sooner in lib/consult.mjs). If an earlier time has opened up it is offered; otherwise we say these are the earliest times we have and ask our team to see what can be arranged (call-time-request).
+- Test: Aayush: 'if there is a sooner spot
+- Commit: 0417d78
+

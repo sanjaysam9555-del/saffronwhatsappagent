@@ -2111,3 +2111,25 @@ test("Not understood: when Claude cannot make sense of the reply, we apologise, 
   assert.equal(r.q.asked, "location");
   assert.equal(r.q.fields.location, undefined);
 });
+
+test("Aayush: 'if there is a sooner spot that would be great ?' looks for an earlier time and otherwise says these are the earliest", async () => {
+  const { startConsult, consultTurn } = await import("../lib/consult.mjs");
+  const slots = [IST("2026-12-04T12:00:00"), IST("2026-12-05T15:30:00"), IST("2026-12-06T11:30:00")];
+  const base = { ...newState({}, "Instagram", "instagram"), stage: "done", callPref: "phone", fields: { number: "+919876543210", occasion: "Wedding" } };
+  const same = { offer: async () => slots };
+  const s = await startConsult(base, same);
+  const a = await consultTurn(s.q, "if there is a sooner spot that would be great ?", same);
+  assert.notEqual(a.escalate, "lead-question", "not the generic hand-over");
+  assert.equal(a.escalate, "call-time-request");
+  assert.match(a.reply, /earliest times we have/);
+  assert.doesNotMatch(a.reply, /personally get back/);
+  // an earlier time has opened up since: it is offered, the chat stays open for a pick
+  const earlier = { offer: async () => [IST("2026-12-02T12:00:00"), ...slots.slice(0, 2)] };
+  const b = await consultTurn(s.q, "anything sooner?", earlier);
+  assert.equal(b.kind, "slots-offered");
+  assert.equal(b.q.stage, "slots");
+  assert.match(b.reply, /1\. Wed, 2 Dec, 12:00 pm/);
+  // a real question about something else still goes to a person
+  const c = await consultTurn(s.q, "will the founders be on the call?", same);
+  assert.equal(c.escalate, "lead-question");
+});

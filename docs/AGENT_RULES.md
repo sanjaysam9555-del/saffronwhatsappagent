@@ -90,3 +90,4 @@ send_vendor_link, send_message, show_chat, pause_agent, resume_agent, answer_lea
 - A remark about the number ("this is my fiancé's number") is never saved as the answer to the open question, and "and Jim Corbett" adds a second place (L88, ABOUT_NUMBER in lib/qualify.mjs)
 - Claude's reading of the message decides what it is: unless intent is "answering" (or there is no reading), the words are never saved as the answer to the open question (L89, readIntent in lib/qualify.mjs advance)
 - When Claude's reading is "other" (it could not understand the reply), we apologise ("Sorry, I did not understand that.") and ask the same question again (L90, misread in lib/qualify.mjs)
+- A request for a sooner call time ("sooner", "earlier", "asap") while times are on offer is answered: an earlier time if one exists, otherwise "these are the earliest we have" and the team is asked (L91, sooner in lib/consult.mjs)
