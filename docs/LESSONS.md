@@ -757,5 +757,5 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: the lead is left wondering whether her message was read at all.
 - Rule: when Claude's reading is "other" (it could not make sense of the message), the reply starts "Sorry, I did not understand that." and the same question is asked once more. Other non-answers (a question, a contact, a call request) keep their own replies.
 - Test: Not understood: when Claude cannot make sense
-- Commit: e644760
+- Commit: fab582f
 
