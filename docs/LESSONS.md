@@ -742,3 +742,12 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: a message of three words or more that talks about the number (number, phone, mobile, WhatsApp, contact, email) is a remark, never the answer to the question we asked; we thank her briefly and the same question stays open (ABOUT_NUMBER in lib/qualify.mjs). "And ...", "also ...", "or ..." with a place after a place adds a second place. The duplicate-reply and hand-over parts are L81 and L82.
 - Test: Rupali: 'this is my fiancé
 - Commit: 7abcbf1
+
+## L89 Claude read the chat and understood it, then the code saved her words as the city anyway
+- Date: 2026-11-26
+- Chat: Rupali Bajpai (Instagram, @_rupali_bajpai). Same chat as L88. Claude's reading (understandChat) took "this is my fiancé's number" as a message about the number, and the reply even said so, but advance() then saved the same words word for word as the answer to the open question.
+- Went wrong: the fallback in advance() ("no field extracted, so the text is the answer to what we asked") ran whatever Claude had understood. The code overrode the reading. L88 only added a word list (ABOUT_NUMBER), which is the same mistake in smaller form.
+- Rule: Claude's reading of the newest message decides. When it says the intent is anything other than "answering" (other, sharing_contact, question, complaint, wants_call, correcting), the words are never saved as the answer to the open question; the question stays open. The raw-text fallback applies only when Claude read it as an answer, or when no reading exists. Both channels pass the intent as extracted.readIntent.
+- Test: Claude's reading decides
+- Commit: 4089577
+

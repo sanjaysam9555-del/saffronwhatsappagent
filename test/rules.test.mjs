@@ -2086,3 +2086,18 @@ test("Rupali: 'this is my fiancé's number' is not her city, and 'and jim Corbet
   const d = { ...newState({ occasion: "Wedding", date: "May 2027" }, "Instagram", "instagram"), stage: "asking", asked: "location", greeted: true, numAfter: "date" };
   assert.equal(advance(d, "Udaipur", {}, "X").q.fields.location, "Udaipur");
 });
+
+test("Claude's reading decides: a message Claude did not read as an answer is never saved word for word as the answer", async () => {
+  const { advance, newState } = await import("../lib/qualify.mjs");
+  const open = () => { const o = { ...newState({ occasion: "Wedding", date: "November 2027" }, "Instagram", "instagram"), stage: "asking", asked: "location", greeted: true, numAfter: "date" }; o.fields.number = "+918588049867"; return o; };
+  // words no pattern knows about, read by Claude as something other than an answer: kept out of the answer
+  for (const intent of ["other", "sharing_contact", "question", "complaint", "wants_call", "correcting"]) {
+    const r = advance(open(), "she picked this one for her family", { readIntent: intent }, "Rupali");
+    assert.equal(r.q.fields.location, undefined, `intent ${intent} must not become the city`);
+    assert.equal(r.q.asked, "location", `the city question stays open after ${intent}`);
+  }
+  // Claude read it as an answer: saved, as before
+  assert.equal(advance(open(), "Udaipur", { readIntent: "answering" }, "X").q.fields.location, "Udaipur");
+  // no reading available (older path): behaves as before
+  assert.equal(advance(open(), "Udaipur", {}, "X").q.fields.location, "Udaipur");
+});

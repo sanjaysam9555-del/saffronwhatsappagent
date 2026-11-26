@@ -501,6 +501,7 @@ const runGated = async (req) => {
       }
       if (read?.complaint && q.stage !== "new") { await toHuman("complaint"); return ok(); }
       const extracted = q.stage === "asking" || q.stage === "new" || (q.stage === "confirm" && (CORRECTION.test(text) || q.fixAsked || read?.intent === "correcting")) ? (!GREETING.test(text) && !dupAnswered ? await extractFields(text, q.asked, read) : {}) : {};
+      if (read?.intent) extracted.readIntent = read.intent; // what Claude made of the message: only "answering" lets the words be saved as the answer (L88)
       if (read?.intent === "confused") extracted.confused = true; // they did not understand us: said again in simpler words (L37)
       let opener = "";
       if (firstTouch && !GREETING.test(text)) opener = (await draftOpening({ text, name: who, greeted: c.greeted })) || "";
