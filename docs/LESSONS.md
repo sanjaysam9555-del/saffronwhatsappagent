@@ -789,5 +789,5 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: every read asked Meta for the list of the 50 latest conversations, with their participants, to find the one belonging to a username, and that call has no time limit and can take 30 seconds. A reply to a lead is slowed by the same call.
 - Rule: the conversation found for a username is remembered (blob store ig-conv), so the list is asked only the first time; a remembered conversation that no longer answers is looked up again once; every Instagram call is given up on after 12 seconds and the caller falls back to our own record.
 - Test: Slow Instagram: the conversation of a username is remembered
-- Commit: b8a02ed
+- Commit: f60b450
 
