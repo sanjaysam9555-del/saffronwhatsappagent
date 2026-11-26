@@ -791,3 +791,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Test: Slow Instagram: the conversation of a username is remembered
 - Commit: f60b450
 
+## L95 A message sent by hand left the chat switched off, so the lead's reply went unanswered
+- Date: 2026-11-26
+- Chat: Rupali Bajpai (Instagram, @_rupali_bajpai). Her chat had been handed to a person. The owner's tools sent her the guests question, the next question and the call question by hand. The chat stayed "agent handed to a person", so when she answered "150 pax", "full planning" and "phone call" nobody replied until the owner noticed each time.
+- Went wrong: send_message sent the words and said nothing about the agent still being off for that chat.
+- Rule: send_message to a chat that is held or handed to a person ends with a NOTE saying the agent is still off and will not answer the reply; the answer then is resume_agent, or offer_call_times for call times (which also sets the booking up), unless the team is writing in the chat. The person using the tool must pass that on to the owner.
+- Test: Rupali: a message sent by hand
+- Commit: 962ab84
+

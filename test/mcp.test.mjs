@@ -173,3 +173,16 @@ test("L83: offer_call_times sends real calendar times to an Instagram lead and h
   assert.match(src, /stage: "slots", slots, tries: 0, chosen: undefined \}, esc: false/);
   assert.match(readFileSync(new URL("../netlify/functions/operator-mcp.mjs", import.meta.url), "utf8"), /ownerDeps\.reofferTimes\(m, \{ note/);
 });
+
+test("Rupali: a message sent by hand to a chat the agent handed over says the agent is still off", async () => {
+  const mk = (c) => ({ ...deps, find: async () => [{ channel: "Instagram", id: "9", name: "Rupali", c }], sendTo: async (f, t) => ({ ok: true, text: t }) });
+  const off = (await callTool("send_message", { who: "@rupali", text: "Hello" }, mk({ esc: true }))).content[0].text;
+  assert.match(off, /^Sent to Rupali/);
+  assert.match(off, /NOTE: the agent is still OFF for this chat \(agent handed to a person\)/);
+  assert.match(off, /resume_agent/);
+  const held = (await callTool("send_message", { who: "@rupali", text: "Hello" }, mk({ hold: true }))).content[0].text;
+  assert.match(held, /NOTE: the agent is still OFF/);
+  // an ordinary chat, or one the team is writing in, gets no note
+  assert.doesNotMatch((await callTool("send_message", { who: "@rupali", text: "Hello" }, mk({}))).content[0].text, /NOTE/);
+  assert.doesNotMatch((await callTool("send_message", { who: "@rupali", text: "Hello" }, mk({ esc: true, humanSpoke: true }))).content[0].text, /NOTE/);
+});
