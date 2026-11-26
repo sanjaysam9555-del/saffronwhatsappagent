@@ -781,5 +781,5 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: a reply whose only job was to nudge for the answer was still sent after a newer message had given that answer, so he was told to give what he had just given.
 - Rule: a nudge (date retry, "noted, thank you" repeat, "sorry, I did not understand") is not sent when dropAnswered finds that a newer message already answers the question; that message's run replies. Instagram only (the WhatsApp handler has no such check).
 - Test: Anmol: 'Next year' then 'In October'
-- Commit: 973126d
+- Commit: 5b4354b
 
