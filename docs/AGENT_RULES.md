@@ -87,3 +87,4 @@ send_vendor_link, send_message, show_chat, pause_agent, resume_agent, answer_lea
 - A reply that asks to be messaged instead of called ("WhatsApp text") answers the call question (L84, prefersText in lib/qualify.mjs): no call and no times are offered, the team is told to message her
 - A refusal of the number ("here only") is kept even when we answer a question in the same turn, and the package question is never asked after she answered it (L85, HERE_ONLY in lib/qualify.mjs, packageReply in lib/facts.mjs)
 - An ordinal ("3rd") picks an offered call time only when no date, weekday, month or clock time is in the message (L87, chooseSlot in lib/consult.mjs): "Thu 3rd dec 3:30" is her own time, never option 3
+- A remark about the number ("this is my fiancé's number") is never saved as the answer to the open question, and "and Jim Corbett" adds a second place (L88, ABOUT_NUMBER in lib/qualify.mjs)

@@ -734,3 +734,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: an ordinal ("3rd", "second") picks an offered time only when the message names no date, weekday, month or clock time (chooseSlot in lib/consult.mjs). With a date or time in it, her own words are read: an offered time that fits is booked, otherwise times around the day she asked for are offered.
 - Test: Ashita: 'Thu 3rd dec 3:30'
 - Commit: b4e3c78
+
+## L88 "This is my fiancé's number" was saved as her city, and "and jim Corbett" was dropped
+- Date: 2026-11-26
+- Chat: Rupali Bajpai (Instagram, @_rupali_bajpai), about 7 PM. She gave her number, then wrote "this is my fiancé's number". We asked for the city (for the number message) and, a moment later, saved her remark as the city and asked for guests. She then wrote "Rishikesh" and "and jim Corbett" and got "Thank you for your message. A member of our team will get back to you shortly."
+- Went wrong: any text that did not look like another answer was saved word for word as the answer to the last question, so a remark about the number became her location. Her real answers then found the question already closed, "and jim Corbett" added nothing, and the guests question was repeated in the same words, which the repeat check handed to the team.
+- Rule: a message of three words or more that talks about the number (number, phone, mobile, WhatsApp, contact, email) is a remark, never the answer to the question we asked; we thank her briefly and the same question stays open (ABOUT_NUMBER in lib/qualify.mjs). "And ...", "also ...", "or ..." with a place after a place adds a second place. The duplicate-reply and hand-over parts are L81 and L82.
+- Test: Rupali: 'this is my fiancé
+- Commit: feafa33

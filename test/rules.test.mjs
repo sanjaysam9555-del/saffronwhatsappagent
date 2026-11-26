@@ -2067,3 +2067,22 @@ test("Ashita: 'Thu 3rd dec 3:30' is a time of her own, not the third offered tim
   assert.equal(chooseSlot("second please", slots, now), 1);
   assert.equal(chooseSlot("Fri 4th dec 4:30 pm", slots, now), 1);
 });
+
+test("Rupali: 'this is my fiancé's number' is not her city, and 'and jim Corbett' adds a second place instead of being dropped", async () => {
+  const { advance, newState } = await import("../lib/qualify.mjs");
+  let q = { ...newState({ occasion: "Wedding", date: "November 2027" }, "Instagram", "instagram"), stage: "asking", asked: "location", greeted: true, numAfter: "date" };
+  q.fields.number = "+918588049867";
+  const turn = (t, ex = {}) => { const r = advance(q, t, ex, "Rupali"); q = r.q; return r; };
+  const a = turn("this is my fiancé’s number");
+  assert.equal(q.fields.location, undefined, "a remark about the number is not a place");
+  assert.equal(q.asked, "location", "the city question stays open");
+  assert.match(a.reply, /^Noted, thank you!\n\nWhich city or destination/, "and it is not the same words as a second ago");
+  turn("Rishikesh", { location: "Rishikesh" });
+  assert.equal(q.fields.location, "Rishikesh");
+  const c = turn("and jim Corbett", { location: "Jim Corbett" });
+  assert.equal(q.fields.location, "Rishikesh, Jim Corbett");
+  assert.match(c.reply, /^Noted, thank you!\n\nRoughly how many guests/, "short thank-you, not the guests question again in the same words");
+  // a real place that happens to sit after a number word is still saved
+  const d = { ...newState({ occasion: "Wedding", date: "May 2027" }, "Instagram", "instagram"), stage: "asking", asked: "location", greeted: true, numAfter: "date" };
+  assert.equal(advance(d, "Udaipur", {}, "X").q.fields.location, "Udaipur");
+});
