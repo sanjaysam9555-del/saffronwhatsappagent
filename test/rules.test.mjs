@@ -2055,9 +2055,12 @@ test("Ruchi: a lead who answers the package question and sends two quick date me
 test("Ashita: 'Thu 3rd dec 3:30' is a time of her own, not the third offered time", async () => {
   const { chooseSlot } = await import("../lib/consult.mjs");
   const ist = (m, d, h, mi) => Date.UTC(2026, m, d, h, mi) - 5.5 * 3600_000;
-  const slots = [ist(11, 2, 12, 0), ist(11, 4, 16, 30), ist(11, 5, 11, 0)];
+  const slots = [ist(11, 3, 15, 30), ist(11, 4, 16, 30), ist(11, 5, 11, 0)]; // the three times she was offered
   const now = Date.UTC(2026, 10, 26, 7, 0);
-  for (const said of ["Thu 3rd dec 3:30", "I said thursday 3rd dec 3:30pm", "3rd december 3:30 pm", "Thursday the 3rd at 3:30"]) assert.equal(chooseSlot(said, slots, now), "none", said);
+  // she typed the first offered time out in full: that is the first time, not the third
+  for (const said of ["Thu 3rd dec 3:30", "I said thursday 3rd dec 3:30pm", "3rd december 3:30 pm", "Thursday the 3rd at 3:30"]) assert.equal(chooseSlot(said, slots, now), 0, said);
+  // a day and time we did not offer is still her own time
+  assert.equal(chooseSlot("Wed 2nd dec 5pm", slots, now), "none");
   // an ordinal with no date or time is still a pick, and a date that fits an offered time still picks it
   assert.equal(chooseSlot("the 3rd one", slots, now), 2);
   assert.equal(chooseSlot("3rd", slots, now), 2);
