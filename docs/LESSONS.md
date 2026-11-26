@@ -749,5 +749,5 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: the fallback in advance() ("no field extracted, so the text is the answer to what we asked") ran whatever Claude had understood. The code overrode the reading. L88 only added a word list (ABOUT_NUMBER), which is the same mistake in smaller form.
 - Rule: Claude's reading of the newest message decides. When it says the intent is anything other than "answering" (other, sharing_contact, question, complaint, wants_call, correcting), the words are never saved as the answer to the open question; the question stays open. The raw-text fallback applies only when Claude read it as an answer, or when no reading exists. Both channels pass the intent as extracted.readIntent.
 - Test: Claude's reading decides
-- Commit: 4089577
+- Commit: 5652e7f
 
