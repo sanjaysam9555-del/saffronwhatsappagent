@@ -797,5 +797,5 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: send_message sent the words and said nothing about the agent still being off for that chat.
 - Rule: send_message to a chat that is held or handed to a person ends with a NOTE saying the agent is still off and will not answer the reply; the answer then is resume_agent, or offer_call_times for call times (which also sets the booking up), unless the team is writing in the chat. The person using the tool must pass that on to the owner.
 - Test: Rupali: a message sent by hand
-- Commit: 962ab84
+- Commit: 8a6903d
 
