@@ -733,4 +733,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: the word "3rd" in her date was read first as "the third option", before anything else was looked at, so the call was booked and confirmed at the wrong time.
 - Rule: an ordinal ("3rd", "second") picks an offered time only when the message names no date, weekday, month or clock time (chooseSlot in lib/consult.mjs). With a date or time in it, her own words are read: an offered time that fits is booked, otherwise times around the day she asked for are offered.
 - Test: Ashita: 'Thu 3rd dec 3:30'
-- Commit: b97a6d4
+- Commit: b4e3c78
