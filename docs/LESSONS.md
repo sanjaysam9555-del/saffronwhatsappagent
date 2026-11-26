@@ -773,5 +773,5 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: a question was only noticed by a "?" or a price/inclusions pattern. The first one was ignored in the first reply; the second had no question mark and came with an answer, and the summary step also dropped any answer written for the message.
 - Rule: Claude's reading reports what the lead asks us (asks_us), in any wording, with or without a question mark, also next to an answer. It is answered by Claude from the facts (draftFlowAnswer); if the facts do not cover it, the reply says "That is a good question, and our Founders will answer it properly on the call." and the team is told (lead-question). The answer goes before our next question, and before the summary too.
 - Test: Prachi: a question that was asked is answered
-- Commit: cce408f
+- Commit: 6a1679c
 
