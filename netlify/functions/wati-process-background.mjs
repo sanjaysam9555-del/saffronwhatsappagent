@@ -4,7 +4,7 @@ import { contextCheck } from "../../lib/presend.mjs";
 import { decide, ESCALATION_ACK, CLIENT, vendorWelcome, vendorReminder, jobReply, jobFollowReply, RESUME_FILE, maybeOptOut } from "../../lib/rules.mjs";
 import { operatorOn, routeMessage, ownerCommand, isOwner, COMMAND_PREFIX } from "../../lib/operator.mjs";
 import { ownerDeps } from "../../lib/operatordeps.mjs";
-import { hardMoney, isPriceQuestion, priceAnswer, isInclusionsQuestion, inclusionsAnswer, isPackageAsk, PACKAGE_CLARIFY, packageReply, budgetLakhs, MIN_BUDGET_LAKHS, budgetQuestionKind } from "../../lib/facts.mjs";
+import { hardMoney, isPriceQuestion, priceAnswer, isInclusionsQuestion, inclusionsAnswer, isPackageAsk, PACKAGE_CLARIFY, packageReply, HOLD_QUESTION, budgetLakhs, MIN_BUDGET_LAKHS, budgetQuestionKind } from "../../lib/facts.mjs";
 import { guidesFor, guideText } from "../../lib/guides.mjs";
 import { logNeedsTeam } from "../../lib/needsteam.mjs";
 import { findNameCandidate, classify } from "../../lib/match.mjs";
@@ -506,7 +506,12 @@ const runGated = async (req) => {
       let opener = "";
       if (firstTouch && !GREETING.test(text)) opener = (await draftOpening({ text, name: who, greeted: c.greeted })) || "";
       const priceText = !(asking && !dupAnswered) ? "" : inclQ ? inclusionsAnswer(text) : totalKind ? await draftBudgetAnswer({ text, name: who, history: withoutCurrent((await getRecentMessages(waId, 12)) || [], text), kind: totalKind }) : packageQ ? packageReply(q) : priceQ ? priceAnswer(text) : "";
-      const pre = asking && !dupAnswered ? [priceText, guides.length ? guideText(guides) : ""].filter(Boolean).join("\n\n") : "";
+      let askText = ""; // something they ask that no price rule covers: answered from the facts, otherwise a Founder will, and the team is told (Prachi, L92)
+      if (asking && !dupAnswered && read?.asksUs && !priceText && !guides.length) {
+        askText = (await draftFlowAnswer({ text, name: who, history: withoutCurrent((await getRecentMessages(waId, 12)) || [], text), fields: q.fields, pending: "" })) || HOLD_QUESTION;
+        if (askText === HOLD_QUESTION) await logNeedsTeam({ waId, name, reason: "lead-question", lastMsg: read.asksUs, reply: "(told a Founder will answer on the call; the questions carry on, the agent stays on the chat)" });
+      }
+      const pre = asking && !dupAnswered ? [priceText, guides.length ? guideText(guides) : "", askText].filter(Boolean).join("\n\n") : "";
       if (packageQ && ["confirm", "call"].includes(q.stage) && (await allow(`pkg:${waId}`, 6 * HOUR))) { await agentSend(PACKAGE_CLARIFY); await incr("package_clarified"); return ok(); } // after the summary: ask which package (L74)
       if ((guides.length || inclQ) && ["confirm", "call"].includes(q.stage) && (await allow(`guide:${waId}:${inclQ ? "inclusions" : guides[0].url}`, 6 * HOUR))) {
         await agentSend(inclQ ? inclusionsAnswer(text) : guideText(guides)); await incr(inclQ ? "inclusions_answered" : "guide_links_sent"); return ok(); // after the summary: just the link, state unchanged

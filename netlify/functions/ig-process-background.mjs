@@ -3,7 +3,7 @@ import { logNoReply } from "../../lib/noreply.mjs";
 import { contextCheck } from "../../lib/presend.mjs";
 import { getRecentMessages } from "../../lib/wati.mjs";
 import { decide, ESCALATION_ACK, CLIENT, GREETING, OPTOUT, vendorWelcome, vendorReminder, jobReply, jobFollowReply, isOptOut, maybeOptOut } from "../../lib/rules.mjs";
-import { hardMoney, isPriceQuestion, priceAnswer, isInclusionsQuestion, inclusionsAnswer, isPackageAsk, PACKAGE_CLARIFY, packageReply, budgetLakhs, MIN_BUDGET_LAKHS, budgetQuestionKind } from "../../lib/facts.mjs";
+import { hardMoney, isPriceQuestion, priceAnswer, isInclusionsQuestion, inclusionsAnswer, isPackageAsk, PACKAGE_CLARIFY, packageReply, HOLD_QUESTION, budgetLakhs, MIN_BUDGET_LAKHS, budgetQuestionKind } from "../../lib/facts.mjs";
 import { guidesFor, guideText, readingFor } from "../../lib/guides.mjs";
 import { extractPhone } from "../../lib/phone.mjs";
 import { sendTemplateMessage } from "../../lib/wati.mjs";
@@ -544,7 +544,13 @@ const runGated = async (req) => {
     let opener = "";
     if (firstTouch && !GREETING.test(text)) opener = (await draftOpening({ text, name: who, greeted: c.greeted })) || "";
     const priceText = inclQ ? inclusionsAnswer(text) : totalKind ? await draftBudgetAnswer({ text, name: who, history: await chatHistory(text), kind: totalKind }) : packageQ ? packageReply(q) : priceQ ? priceAnswer(text) : "";
-    const pre = asking ? [priceText, guides.length ? guideText(guides) : ""].filter(Boolean).join("\n\n") : "";
+    // Something they ask that no price rule covers ("do you do weddings in Ranakpur?", "help me understand the difference..."): Claude answers from the facts, otherwise we say a Founder will, and the team is told (Prachi, L92).
+    let askText = "";
+    if (asking && read?.asksUs && !priceText && !guides.length) {
+      askText = (await draftFlowAnswer({ text, name: who, history: await chatHistory(text), fields: q.fields, pending: "" })) || HOLD_QUESTION;
+      if (askText === HOLD_QUESTION) await logNeedsTeam({ channel: "Instagram", contact: label, name: name || label, reason: "lead-question", lastMsg: read.asksUs, reply: "(told a Founder will answer on the call; the questions carry on, the agent stays on the chat)" });
+    }
+    const pre = asking ? [priceText, guides.length ? guideText(guides) : "", askText].filter(Boolean).join("\n\n") : "";
     if (packageQ && ["confirm", "call"].includes(q.stage) && (await allow(`igpkg:${sid}`, 6 * HOUR))) { await send(PACKAGE_CLARIFY); await incr("package_clarified"); return ok(); } // after the summary: ask which package, state unchanged (L74)
     if ((guides.length || inclQ) && ["confirm", "call"].includes(q.stage) && (await allow(`igguide:${sid}:${inclQ ? "inclusions" : guides[0].url}`, 6 * HOUR))) {
       await send(inclQ ? inclusionsAnswer(text) : guideText(guides)); await incr(inclQ ? "inclusions_answered" : "guide_links_sent"); return ok(); // after the summary: just the link, state unchanged

@@ -2133,3 +2133,24 @@ test("Aayush: 'if there is a sooner spot that would be great ?' looks for an ear
   const c = await consultTurn(s.q, "will the founders be on the call?", same);
   assert.equal(c.escalate, "lead-question");
 });
+
+test("Prachi: a question that was asked is answered or said to be for the Founders, in the first message and when the last answer completes the details", async () => {
+  const { advance, newState } = await import("../lib/qualify.mjs");
+  const { normalizeRead, READ_SYSTEM } = await import("../lib/understand.mjs");
+  const { HOLD_QUESTION } = await import("../lib/facts.mjs");
+  assert.match(READ_SYSTEM, /asks_us/);
+  assert.equal(normalizeRead({ intent: "answering", asks_us: "difference with and without decor" }).asksUs, "difference with and without decor");
+  assert.equal(normalizeRead({ intent: "answering" }).asksUs, "");
+  // first message: her question gets a line before the date question
+  const first = advance(newState({}, "Instagram", "instagram"), "Hey! Do you guys do or have done weddings in Ranakpur ?", { location: "Ranakpur", occasion: "Wedding" }, "Prachi", "", "", HOLD_QUESTION);
+  assert.match(first.reply, /That is a good question, and our Founders will answer it properly on the call\./);
+  assert.match(first.reply, /What date are you planning/);
+  assert.ok(first.reply.indexOf("good question") < first.reply.indexOf("What date"), "answer first, then our question");
+  // her last answer completes the details: the answer to her question is not dropped from the summary
+  const q = { ...newState({ occasion: "Wedding", date: "November 2027", location: "Ranakpur", guests: "180" }, "Instagram", "instagram"), stage: "asking", asked: "requirement", greeted: true };
+  q.fields.number = "+919930047717";
+  const last = advance(q, "we need planning, and help me understand the difference with and without decor", { requirement: "Planning + Decoration", readIntent: "answering" }, "Prachi", "", "", HOLD_QUESTION);
+  assert.equal(last.kind, "summary");
+  assert.match(last.reply, /^That is a good question/);
+  assert.match(last.reply, /Here is what we have noted/);
+});

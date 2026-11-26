@@ -767,3 +767,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Test: Aayush: 'if there is a sooner spot
 - Commit: f47fee2
 
+## L92 Two questions from Prachi were never answered: "weddings in Ranakpur?" and "what difference with and without decor?"
+- Date: 2026-11-26
+- Chat: Prachi Nandwana (Instagram, @prachinandwana), about 3 PM. Her first message asked "Do you guys do or have done weddings in Ranakpur ?". We welcomed her and asked the date. Later she said she needs planning, that decor is 50-50, and asked us to help her understand the difference the package would make with and without decor. Her answer completed the details, so we sent the summary and the call times. Neither question was answered or passed to the team. The call was booked for Thu 3 Dec 4:30 pm.
+- Went wrong: a question was only noticed by a "?" or a price/inclusions pattern. The first one was ignored in the first reply; the second had no question mark and came with an answer, and the summary step also dropped any answer written for the message.
+- Rule: Claude's reading reports what the lead asks us (asks_us), in any wording, with or without a question mark, also next to an answer. It is answered by Claude from the facts (draftFlowAnswer); if the facts do not cover it, the reply says "That is a good question, and our Founders will answer it properly on the call." and the team is told (lead-question). The answer goes before our next question, and before the summary too.
+- Test: Prachi: a question that was asked is answered
+- Commit: cce408f
+
