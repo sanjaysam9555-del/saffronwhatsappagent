@@ -2172,3 +2172,33 @@ test("Anmol: 'Next year' then 'In October' sent together: the nudge for a month 
   assert.match(src, /nudge && kept !== msg/);
   assert.match(src, /send\(r\.reply, \{ nudge: r\.nudge \}\)/);
 });
+
+test("Slow Instagram: the conversation of a username is remembered so the slow list of chats is asked once, and a hanging call is given up on", async () => {
+  const { getInstagramHistory, useConvCache } = await import("../lib/igapi.mjs");
+  const calls = [];
+  const realFetch = globalThis.fetch, realTok = process.env.INSTAGRAM_ACCESS_TOKEN;
+  process.env.INSTAGRAM_ACCESS_TOKEN = "test-token";
+  const mem = new Map();
+  useConvCache({ get: async (u) => mem.get(u) || null, set: async (u, v) => { mem.set(u, v); }, del: async (u) => { mem.delete(u); } });
+  const json = (o) => ({ ok: true, json: async () => o });
+  globalThis.fetch = async (url, opts) => {
+    const u = new URL(url); const path = u.pathname.replace(/^\/v24\.0\//, "");
+    calls.push({ path, signal: Boolean(opts?.signal) });
+    if (path === "me/conversations") return json({ data: [{ id: "conv1", participants: { data: [{ id: "99", username: "someone" }, { id: "7", username: "Rupali_Bajpai" }] } }] });
+    if (path === "conv1") return json({ messages: { data: [{ id: "m2" }, { id: "m1" }] } });
+    if (path === "m1") return json({ id: "m1", from: { id: "7" }, message: "hello" });
+    if (path === "m2") return json({ id: "m2", from: { id: "1" }, message: "hi Rupali" });
+    return { ok: false, status: 404, json: async () => ({}) };
+  };
+  try {
+    const a = await getInstagramHistory({ username: "@_Rupali_Bajpai" });
+    assert.equal(a, null, "an unknown username finds nothing");
+    const b = await getInstagramHistory({ username: "rupali_bajpai" });
+    assert.deepEqual(b.map((m) => `${m.from}:${m.text}`), ["customer:hello", "us:hi Rupali"]);
+    const listCalls = () => calls.filter((c) => c.path === "me/conversations").length;
+    assert.equal(listCalls(), 2);
+    await getInstagramHistory({ username: "rupali_bajpai" });
+    assert.equal(listCalls(), 2, "the second read goes straight to the conversation");
+    assert.ok(calls.every((c) => c.signal), "every Instagram call has a time limit");
+  } finally { globalThis.fetch = realFetch; if (realTok === undefined) delete process.env.INSTAGRAM_ACCESS_TOKEN; else process.env.INSTAGRAM_ACCESS_TOKEN = realTok; }
+});
