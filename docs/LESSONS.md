@@ -765,5 +765,5 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: any message with a question mark while times were on offer, and no time picked, went straight to a person as "lead-question". A request for an earlier time is an ordinary part of picking a call time, and the reply did not say whether anything earlier existed.
 - Rule: "sooner", "earlier", "earliest", "asap" while times are on offer look at the calendar again (consultTurn, sooner in lib/consult.mjs). If an earlier time has opened up it is offered; otherwise we say these are the earliest times we have and ask our team to see what can be arranged (call-time-request).
 - Test: Aayush: 'if there is a sooner spot
-- Commit: 0417d78
+- Commit: f47fee2
 
