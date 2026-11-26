@@ -85,7 +85,7 @@ test("Tulsi: a question the lead has already answered in a newer message is left
   assert.equal(checkOutgoing({ msg: dropQuestion("Which city or destination are you considering?"), lastIn: "x", prev: {}, now: NOW }).action, "skip");
   const { readFileSync } = await import("node:fs");
   const ig = readFileSync(new URL("../netlify/functions/ig-process-background.mjs", import.meta.url), "utf8");
-  assert.match(ig, /msg = await dropAnswered\(msg\)/);
+  assert.match(ig, /const kept = await dropAnswered\(msg\)/);
   assert.match(ig, /queuedTexts\(sid\)/);
   assert.match(ig, /DEBOUNCE_MS = 8000/);
 });

@@ -775,3 +775,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Test: Prachi: a question that was asked is answered
 - Commit: 6a1679c
 
+## L93 "Next year" and "In October" arrived together; we told him an approximate month works
+- Date: 2026-11-26
+- Chat: Anmol Gupta (Instagram, @_anmool), about 7:31 PM. We asked the date. He sent "Next year" and, a second later, "In October". The run for "Next year" sent "Noted! Even an approximate month works, for example "November"." (the question was dropped because his newer message had answered it, but the nudge stayed). The next run saved October 2027 and asked for his number.
+- Went wrong: a reply whose only job was to nudge for the answer was still sent after a newer message had given that answer, so he was told to give what he had just given.
+- Rule: a nudge (date retry, "noted, thank you" repeat, "sorry, I did not understand") is not sent when dropAnswered finds that a newer message already answers the question; that message's run replies. Instagram only (the WhatsApp handler has no such check).
+- Test: Anmol: 'Next year' then 'In October'
+- Commit: 973126d
+

@@ -2154,3 +2154,21 @@ test("Prachi: a question that was asked is answered or said to be for the Founde
   assert.match(last.reply, /^That is a good question/);
   assert.match(last.reply, /Here is what we have noted/);
 });
+
+test("Anmol: 'Next year' then 'In October' sent together: the nudge for a month is not sent when the next message already gave it", async () => {
+  const { advance, newState } = await import("../lib/qualify.mjs");
+  const { dropQuestion } = await import("../lib/guard.mjs");
+  const { readFileSync } = await import("node:fs");
+  const q = { ...newState({ occasion: "Wedding" }, "Instagram", "instagram"), stage: "asking", asked: "date", greeted: true };
+  const a = advance(q, "Next year", { occasion: "Wedding", date: "Next year" }, "Anmol");
+  assert.match(a.reply, /Even an approximate month works/);
+  assert.equal(a.nudge, true, "this reply only nudges for the date");
+  assert.notEqual(dropQuestion(a.reply), a.reply, "the newer message answers the date, so the question is dropped from it");
+  // a reply with real content is not a nudge
+  const b = advance({ ...q, asked: "location" }, "Udaipur", { location: "Udaipur" }, "Anmol");
+  assert.notEqual(b.nudge, true);
+  // the Instagram handler skips a nudge whose question was dropped
+  const src = readFileSync(new URL("../netlify/functions/ig-process-background.mjs", import.meta.url), "utf8");
+  assert.match(src, /nudge && kept !== msg/);
+  assert.match(src, /send\(r\.reply, \{ nudge: r\.nudge \}\)/);
+});

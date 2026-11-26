@@ -134,9 +134,14 @@ const runGated = async (req) => {
       return dropQuestion(msg);
     } catch (e) { console.warn("dropAnswered:", e.message); return msg; }
   };
-  const send = async (msg, { repeatOk = false, near = false } = {}) => {
+  const send = async (msg, { repeatOk = false, near = false, nudge = false } = {}) => {
     msg = paragraphs(oneEmoji(msg));
-    if (!repeatOk && !stopping) msg = await dropAnswered(msg);
+    if (!repeatOk && !stopping) {
+      const kept = await dropAnswered(msg);
+      // A reply that only nudges for the answer ("even an approximate month works", "noted, thank you") is not sent when a newer message already gave that answer: that message's run answers (Anmol, L93).
+      if (nudge && kept !== msg) { console.log(`ig ${sid}: a newer message already answers it; the nudge is not sent`); await incr("nudges_skipped"); return; }
+      msg = kept;
+    }
     if (!stopping) { // the last check: the same types of mistake Swati has already reported (lib/guard.mjs, docs/LESSONS.md)
       const prev0 = await getIg(sid);
       const g = checkOutgoing({ msg, lastIn: text, prev: prev0, repeatOk });
@@ -622,7 +627,7 @@ const runGated = async (req) => {
     // A quick follow-up that left the same question outstanding (the lead sent two messages in a row): it is already asked, do not ask twice.
     const alreadyAsked = questionAlreadyOpen({ waited: lock.waited, kind: r.kind, stage: q.stage, asked: q.asked, nextAsked: r.q.asked, lastOut: c.lastOut });
     if (alreadyAsked) console.log(`ig: skipped repeating "${q.asked}" question after a quick follow-up`);
-    else await send(r.reply);
+    else await send(r.reply, { nudge: r.nudge });
     if (pre) await incr("price_answers");
     if (r.kind === "summary") await incr("ig_leads_completed");
     if (r.kind === "confirmed") await incr("ig_leads_confirmed");
