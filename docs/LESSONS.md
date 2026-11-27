@@ -831,3 +831,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: one read of an Instagram chat has one budget (6 seconds from the connector, 20 elsewhere) shared by all its calls, then our own record is used; the pre-send check has a 14-second budget for both tries and the ManyChat send 8 seconds; the connector answers itself after 24 seconds with "outcome unknown, read the chat first"; the lock per lead is given back unless a message went or it is unknown whether it went.
 - Test: Connector timeouts (L99)
 - Commit: 6a3445e
+
+## L100 Finding a lead for the connector read every saved Instagram contact one by one
+- Date: 2026-11-27
+- Chat: the same night as L99 (Chinmai Rastogi, Nikhil Sahu, sani samrita). After the L99 deploy every connector call still ended after 24 to 30 seconds, reads too, so Meta was not the main cause. Netlify showed operator-mcp calls of 26 to 28 seconds almost to the second, whatever was asked.
+- Went wrong: every connector tool begins by finding the lead (find in netlify/functions/operator-mcp.mjs), which listed every saved contact: listIgContacts (lib/igstate.mjs) read up to 600 Instagram contacts one after another from the blob store, and the two lists were also read one after the other. With the number of leads now saved that alone took about 27 seconds, and it grows with every new lead.
+- Rule: a list of saved contacts is read many at a time (25 at once, lib/pool.mjs), in the same order, and the WhatsApp and Instagram lists are read together.
+- Test: Slow lookup (L100)
+- Commit: 4177124

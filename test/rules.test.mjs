@@ -2316,3 +2316,25 @@ test("Connector timeouts (L99): the pre-send check and the ManyChat send have ti
   assert.match(read("lib/manychat.mjs"), /AbortSignal\.timeout\(8000\)/);
   assert.match(read("lib/operatordeps.mjs"), /budgetMs: 6000/);
 });
+
+test("Slow lookup (L100): every saved contact is not read one after another, so finding a lead for the connector takes seconds, not half a minute", async () => {
+  const { listIgContacts } = await import("../lib/igstate.mjs");
+  const { listContacts } = await import("../lib/contacts.mjs");
+  const keys = Array.from({ length: 150 }, (_, i) => `c:${1000 + i}`);
+  const st = {
+    list: async () => ({ blobs: keys.map((key) => ({ key })) }),
+    get: async (key) => { await new Promise((r) => setTimeout(r, 20)); const n = Number(key.slice(2)); return n % 10 === 0 ? { name: `no questions ${n}` } : { q: { stage: "slots" }, name: `Lead ${n}`, lastIn: n }; },
+  };
+  const t0 = Date.now();
+  const ig = await listIgContacts(600, { st });
+  const took = Date.now() - t0;
+  assert.equal(ig.length, 135, "contacts with no questions state are still left out");
+  assert.deepEqual(ig.slice(0, 3).map((c) => c.sid), ["1001", "1002", "1003"], "the order is kept");
+  assert.ok(took < 1200, `150 reads of 20 ms each ran together, not one by one (took ${took} ms; one by one is 3000 ms)`);
+  const t1 = Date.now();
+  const wa = await listContacts({ st });
+  assert.equal(wa.length, 150); assert.equal(wa[0][0], "1000");
+  assert.ok(Date.now() - t1 < 1200, "the WhatsApp contacts are read together too");
+  const { readFileSync } = await import("node:fs");
+  assert.match(readFileSync(new URL("../netlify/functions/operator-mcp.mjs", import.meta.url), "utf8"), /Promise\.all\(\[listContacts\(\), listIgContacts\(\)\]\)/);
+});

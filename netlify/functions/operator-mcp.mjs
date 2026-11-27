@@ -23,8 +23,9 @@ const deps = {
     if (!q) return [];
     const digits = q.replace(/\D/g, "");
     const out = [];
-    for (const [id, c] of await listContacts()) if ((digits.length >= 7 && last10(id) === digits.slice(-10)) || (digits.length < 7 && String(c.name || "").toLowerCase().includes(q))) out.push({ channel: "WhatsApp", id, name: c.name || "", c });
-    for (const c of await listIgContacts()) if (c.sid === q || String(c.username || "").toLowerCase() === q || (digits.length < 7 && String(c.name || "").toLowerCase().includes(q))) out.push({ channel: "Instagram", id: c.sid, name: c.name || (c.username ? `@${c.username}` : ""), c });
+    const [wa, ig] = await Promise.all([listContacts(), listIgContacts()]); // both lists at once (L100)
+    for (const [id, c] of wa) if ((digits.length >= 7 && last10(id) === digits.slice(-10)) || (digits.length < 7 && String(c.name || "").toLowerCase().includes(q))) out.push({ channel: "WhatsApp", id, name: c.name || "", c });
+    for (const c of ig) if (c.sid === q || String(c.username || "").toLowerCase() === q || (digits.length < 7 && String(c.name || "").toLowerCase().includes(q))) out.push({ channel: "Instagram", id: c.sid, name: c.name || (c.username ? `@${c.username}` : ""), c });
     return out;
   },
   read: (channel, id, c) => igRead(channel, id, c),
