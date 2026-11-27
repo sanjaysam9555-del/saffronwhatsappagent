@@ -814,4 +814,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: parseRequest (lib/calendar.mjs) read a clock only as "5:30" or "5pm". "5.30pm" matched as "30pm", which is not a time, yet still counted as a named time (explicit), so no offered time fitted and chooseSlot said "none".
 - Rule: a dot between hour and minutes ("5.30pm", "5.30 pm") is a clock time when am or pm follows; a clock that cannot be read is never counted as a named time.
 - Test: Nikhil: '5 dec 5.30pm' with his number
-- Commit: 28bf408
+- Commit: 1dead4a
