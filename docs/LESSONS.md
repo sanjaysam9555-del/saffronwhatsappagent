@@ -838,4 +838,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: every connector tool begins by finding the lead (find in netlify/functions/operator-mcp.mjs), which listed every saved contact: listIgContacts (lib/igstate.mjs) read up to 600 Instagram contacts one after another from the blob store, and the two lists were also read one after the other. With the number of leads now saved that alone took about 27 seconds, and it grows with every new lead.
 - Rule: a list of saved contacts is read many at a time (25 at once, lib/pool.mjs), in the same order, and the WhatsApp and Instagram lists are read together.
 - Test: Slow lookup (L100)
-- Commit: 4177124
+- Commit: 70e42ac
