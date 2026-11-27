@@ -846,4 +846,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: every Instagram message went out only through ManyChat, by the subscriber id saved when the lead first wrote. A contact deleted in ManyChat has no live subscriber, so nothing could reach the lead, though the Instagram chat was still open and inside the 24-hour window.
 - Rule: when ManyChat answers that the subscriber is not active or not found, the same message goes through Meta's Instagram API (found by the lead's username, lib/igapi.mjs sendViaInstagramApi), and only for that reason, so no other error can send a message twice; if that fails too, both reasons are shown.
 - Test: Deleted ManyChat contact (L101)
-- Commit: 89e3017
+- Commit: 071d895
