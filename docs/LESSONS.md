@@ -839,3 +839,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: a list of saved contacts is read many at a time (25 at once, lib/pool.mjs), in the same order, and the WhatsApp and Instagram lists are read together.
 - Test: Slow lookup (L100)
 - Commit: 70e42ac
+
+## L101 A lead whose ManyChat contact was deleted could not be written to
+- Date: 2026-11-27
+- Chat: Chinmai Rastogi and Nikhil Sahu (Instagram), about 10:35 PM IST. The owner's approved replies to both were refused by ManyChat with "Subscriber is not active". The owner deletes contacts in ManyChat often, because ManyChat changes the plan above 1500 contacts.
+- Went wrong: every Instagram message went out only through ManyChat, by the subscriber id saved when the lead first wrote. A contact deleted in ManyChat has no live subscriber, so nothing could reach the lead, though the Instagram chat was still open and inside the 24-hour window.
+- Rule: when ManyChat answers that the subscriber is not active or not found, the same message goes through Meta's Instagram API (found by the lead's username, lib/igapi.mjs sendViaInstagramApi), and only for that reason, so no other error can send a message twice; if that fails too, both reasons are shown.
+- Test: Deleted ManyChat contact (L101)
+- Commit: 89e3017

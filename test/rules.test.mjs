@@ -2338,3 +2338,44 @@ test("Slow lookup (L100): every saved contact is not read one after another, so 
   const { readFileSync } = await import("node:fs");
   assert.match(readFileSync(new URL("../netlify/functions/operator-mcp.mjs", import.meta.url), "utf8"), /Promise\.all\(\[listContacts\(\), listIgContacts\(\)\]\)/);
 });
+
+test("Deleted ManyChat contact (L101): a lead ManyChat no longer has is still written to through the Instagram API, and only for that reason", async () => {
+  const { sendInstagramText } = await import("../lib/manychat.mjs");
+  const { useConvCache } = await import("../lib/igapi.mjs");
+  const { withChat, exemptFromGate } = await import("../lib/readgate.mjs");
+  const real = { fetch: globalThis.fetch, dry: process.env.DRY_RUN, mc: process.env.MANYCHAT_API_TOKEN, ig: process.env.INSTAGRAM_ACCESS_TOKEN };
+  process.env.DRY_RUN = "false"; process.env.MANYCHAT_API_TOKEN = "mc"; process.env.INSTAGRAM_ACCESS_TOKEN = "ig";
+  const mem = new Map();
+  useConvCache({ get: async (u) => mem.get(u) || null, set: async (u, v) => { mem.set(u, v); }, del: async (u) => { mem.delete(u); } });
+  const calls = [];
+  let manychat = { ok: false, status: 400, body: { status: "error", message: "Validation error", details: { messages: [{ message: "Subscriber is not active" }] } } };
+  globalThis.fetch = async (url, opts = {}) => {
+    const u = new URL(url); calls.push(`${opts.method || "GET"} ${u.hostname}${u.pathname}`);
+    if (u.hostname === "api.manychat.com") return { ok: manychat.ok, status: manychat.status, json: async () => manychat.body };
+    if (u.pathname.endsWith("/me/conversations")) return { ok: true, json: async () => ({ data: [{ id: "c1", participants: { data: [{ id: "55", username: "someone" }, { id: "777", username: "Old_Fashioned_Gypsy" }] } }] }) };
+    if (u.pathname.endsWith("/me/messages")) { calls.push("BODY " + opts.body); return { ok: true, json: async () => ({ message_id: "m1" }) }; }
+    return { ok: false, status: 404, json: async () => ({}) };
+  };
+  try {
+    await withChat(async () => {
+      exemptFromGate("123");
+      const r = await sendInstagramText("123", "Hello there", { username: "old_fashioned_gypsy" });
+      assert.equal(r.via, "instagram-api", "the contact was deleted in ManyChat: Meta's API sends it");
+      const sent = calls.find((c) => c.startsWith("BODY "));
+      assert.deepEqual(JSON.parse(sent.slice(5)), { recipient: { id: "777" }, message: { text: "Hello there" } });
+      // Any other ManyChat error is not a reason to send a second way: nothing could go twice.
+      calls.length = 0; manychat = { ok: false, status: 500, body: { status: "error", message: "Internal error" } };
+      await assert.rejects(() => sendInstagramText("123", "Hello there", { username: "old_fashioned_gypsy" }), /ManyChat 500/);
+      assert.ok(!calls.some((c) => c.includes("/me/messages")), "no second send after another kind of error");
+      // When Meta cannot send either, the owner is told both reasons.
+      manychat = { ok: false, status: 400, body: { status: "error", details: { messages: [{ message: "Subscriber is not active" }] } } };
+      const fetch1 = globalThis.fetch;
+      globalThis.fetch = async (url, opts) => { const u = new URL(url); return u.pathname.endsWith("/me/messages") ? { ok: false, status: 400, json: async () => ({ error: { code: 10, message: "Application does not have permission for this action" } }) } : fetch1(url, opts); };
+      await assert.rejects(() => sendInstagramText("123", "Hello there", { username: "old_fashioned_gypsy" }), /Subscriber is not active[\s\S]*Instagram API 400 code=10/);
+    });
+  } finally {
+    globalThis.fetch = real.fetch;
+    for (const [k, v] of [["DRY_RUN", real.dry], ["MANYCHAT_API_TOKEN", real.mc], ["INSTAGRAM_ACCESS_TOKEN", real.ig]]) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+    useConvCache({ get: async () => null, set: async () => {}, del: async () => {} });
+  }
+});

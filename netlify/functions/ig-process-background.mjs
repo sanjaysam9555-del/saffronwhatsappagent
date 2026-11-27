@@ -169,7 +169,7 @@ const runGated = async (req) => {
     }
     await logExchange({ channel: "Instagram", contact: label, lead: text, agent: msg });
     await addIgHistory(sid, "us", msg);
-    for (const part of chunk(msg)) { await sendInstagramText(sid, part); await sleep(400); }
+    for (const part of chunk(msg)) { await sendInstagramText(sid, part, { username }); await sleep(400); }
     await saveIg(sid, { lastOut: Date.now(), lastOutText: String(msg).slice(0, 600) });
   };
   // The recent chat, as Instagram holds it (it includes what the team typed by hand); our own record when Instagram cannot be read.
@@ -316,7 +316,7 @@ const runGated = async (req) => {
         if (!(await allow(`igreply:${sid}:open`, 6 * HOUR))) return;
         await saveIg(sid, { greeted: true });
         const msg = greetingText(who);
-        await sendInstagramText(sid, msg);
+        await sendInstagramText(sid, msg, { username });
         await addIgHistory(sid, "us", msg);
         await saveIg(sid, { lastOut: Date.now(), lastOutText: msg.slice(0, 600) });
         await logExchange({ channel: "Instagram", contact: label, lead: text, agent: msg });

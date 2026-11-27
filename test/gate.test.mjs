@@ -113,7 +113,7 @@ const OWNER_OR_TEAM_ONLY = new Set(["daily-summary.mjs", "morning-digest.mjs", "
 test("STRUCTURE: both exits check the gate, and every function that can send runs inside it", () => {
   assert.match(read("lib/wati.mjs"), /export async function sendSessionMessage[^{]*\{\s*assertContext\(/);
   assert.match(read("lib/wati.mjs"), /export async function sendTemplateMessage[^{]*\{\s*assertContext\(/);
-  assert.match(read("lib/manychat.mjs"), /export async function sendInstagramText[^{]*\{\s*assertContext\(/);
+  assert.match(read("lib/manychat.mjs"), /export async function sendInstagramText\([^)]*\)\s*\{\s*assertContext\(/);
   const bad = [];
   for (const f of readdirSync(new URL("../netlify/functions/", import.meta.url))) {
     if (!f.endsWith(".mjs")) continue;
