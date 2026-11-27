@@ -2450,6 +2450,11 @@ test("Permanent lead identity (L103): her Instagram id, not her ManyChat id or h
   contacts["444"] = {};
   const e = await identifyLead({ sid: "444", username: "someone_else", igId: "888" }, deps);
   assert.notEqual(e.key, a.key); assert.equal(e.from, undefined); assert.equal(e.isNew, true);
+  // ManyChat's own unfilled placeholder is not a handle: strangers who share it are not one lead.
+  const ph = leadDeps({ "10": { username: "{{ig_username}}", q: { stage: "asking" }, lastIn: 5 }, "11": {} });
+  const p1 = await identifyLead({ sid: "10", username: "{{ig_username}}", igId: "" }, ph);
+  const p2 = await identifyLead({ sid: "11", username: "{{ig_username}}", igId: "" }, ph);
+  assert.notEqual(p1.key, p2.key); assert.equal(p2.from, undefined, "two strangers with no real handle are never merged");
   // A failed check says so. It is not "unknown".
   const broken = { ...leadDeps({}), getIg: async () => { throw new Error("blob store unavailable"); } };
   const f = await identifyLead({ sid: "555", username: "x", igId: "1" }, broken);
