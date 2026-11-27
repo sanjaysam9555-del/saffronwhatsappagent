@@ -854,4 +854,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: the agent keeps everything about a lead by the ManyChat subscriber id: details, stage, hand-over to a person, booked call, the chat so far, the sheet row. A new id meant a new lead: the same questions asked again, a call already booked forgotten, a second sheet row, and the saved chat left behind under an id that no longer works.
 - Rule: when a message arrives under an id with no saved chat and an earlier record has the same Instagram username, that record is carried over to the new id (details, stage, hand-over, booked call, history, when she first wrote), the old record is marked as merged and no longer listed, and her sheet row takes the new id (lib/adopt.mjs, at the start of ig-process-background). It never throws and never matches without a username.
 - Test: Deleted ManyChat contact (L102)
-- Commit: cfaa95b
+- Commit: 03d12e8
