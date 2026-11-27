@@ -806,4 +806,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: the check for a request for a sooner time (L91) knew "sooner", "earlier", "earliest" and "asap" but not "early" ("little early", "a bit early", "do it early"). The question mark then sent it to a person with no answer.
 - Rule: "a little early", "a bit early", "do it early", "any early slot" and "early one/slot/time/call" are a request for an earlier time, answered like "sooner" (L91): an earlier time if one has opened up, otherwise "these are the earliest" and the team is asked. "Early" in a question about something else still goes to a person.
 - Test: Sani: 'Can we do it little early?'
-- Commit: 4722f04
+- Commit: 973f7d4
