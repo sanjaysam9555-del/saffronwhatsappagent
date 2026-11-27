@@ -17,6 +17,7 @@ import { recordCall, callRecord, touchCall } from "../../lib/calls.mjs";
 import { startConsult, consultTurn, detailsText, fastTrack, wantsCall, extractEmail, wantsReschedule, wantsCancel, startReschedule, addLateContact } from "../../lib/consult.mjs";
 import { isMediaOnly, recordMedia, REF_THANKS, REF_UNSURE, REF_NOTE, refOpen, greetingText } from "../../lib/media.mjs";
 import { greetName } from "../../lib/leadfields.mjs";
+import { adoptEarlierChat } from "../../lib/adopt.mjs";
 import { sendInstagramText, getInstagramLastText, parseManychatEvent } from "../../lib/manychat.mjs";
 import { isRepeatRun, DUP_WINDOW_MS, hasWaitingQuestion, answeredByChat, readKey } from "../../lib/dupe.mjs";
 import { getIg, saveIg, queueMessage, claimQueue, queuedTexts, newerLeadTexts, resetIg, addIgHistory, getIgHistory } from "../../lib/igstate.mjs";
@@ -87,6 +88,7 @@ const runGated = async (req) => {
   const blankText = !String(evtText).trim(); // nothing readable arrived: a photo, or a typed message that did not come through
   const rawText = stripped || (/^\s*agenttest\b/i.test(evtText) ? "Hi" : "") || "[attachment]";
   if (!sid || !testAllows({ mcId: sid })) return ok("ignored");
+  { const a = await adoptEarlierChat(sid, username); if (a) console.log(`ig ${sid}: new ManyChat id for a lead we already know; their chat was carried over from ${a.from}`); } // L102
   if (/^\s*agenttest\s+reset\b/i.test(evtText)) { // test helper: start over
     await resetIg(sid);
     exemptFromGate(sid); await sendInstagramText(sid, "Test reset done. Send \"agenttest\" followed by your message to start again.");

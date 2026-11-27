@@ -847,3 +847,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: when ManyChat answers that the subscriber is not active or not found, the same message goes through Meta's Instagram API (found by the lead's username, lib/igapi.mjs sendViaInstagramApi), and only for that reason, so no other error can send a message twice; if that fails too, both reasons are shown.
 - Test: Deleted ManyChat contact (L101)
 - Commit: 071d895
+
+## L102 A lead whose ManyChat contact was deleted became a stranger when she wrote again
+- Date: 2026-11-27
+- Chat: Chinmai Rastogi and Nikhil Sahu (Instagram). The owner deletes ManyChat contacts often (ManyChat changes the plan above 1500 contacts). When such a lead writes again ManyChat makes a new contact with a new subscriber id.
+- Went wrong: the agent keeps everything about a lead by the ManyChat subscriber id: details, stage, hand-over to a person, booked call, the chat so far, the sheet row. A new id meant a new lead: the same questions asked again, a call already booked forgotten, a second sheet row, and the saved chat left behind under an id that no longer works.
+- Rule: when a message arrives under an id with no saved chat and an earlier record has the same Instagram username, that record is carried over to the new id (details, stage, hand-over, booked call, history, when she first wrote), the old record is marked as merged and no longer listed, and her sheet row takes the new id (lib/adopt.mjs, at the start of ig-process-background). It never throws and never matches without a username.
+- Test: Deleted ManyChat contact (L102)
+- Commit: cfaa95b

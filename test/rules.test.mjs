@@ -2379,3 +2379,41 @@ test("Deleted ManyChat contact (L101): a lead ManyChat no longer has is still wr
     useConvCache({ get: async () => null, set: async () => {}, del: async () => {} });
   }
 });
+
+test("Deleted ManyChat contact (L102): a lead who writes again under a new ManyChat id keeps her chat, her details and her booked call", async () => {
+  const { adoptEarlierChat } = await import("../lib/adopt.mjs");
+  const { listIgContacts } = await import("../lib/igstate.mjs");
+  const mk = (contacts, histories = {}) => {
+    const log = { rekey: [], history: {} };
+    return {
+      log,
+      getIg: async (sid) => contacts[sid] || {},
+      saveIg: async (sid, patch) => { contacts[sid] = { ...(contacts[sid] || {}), ...patch }; return contacts[sid]; },
+      list: async () => Object.entries(contacts).filter(([, c]) => c.q && !c.mergedInto).map(([sid, c]) => ({ sid, ...c })),
+      history: async (sid) => histories[sid] || [],
+      saveHistory: async (sid, h) => { histories[sid] = h; },
+      rekey: async (a, b) => { log.rekey.push([a, b]); },
+    };
+  };
+  const old = { username: "Old_Fashioned_Gypsy", name: "Chinmai", q: { stage: "asking", asked: "guests", fields: { date: "March 2027", number: "+919315596663" }, callBooked: { eventId: "ev1" } }, esc: true, lastIn: 100, firstIn: 50 };
+  const contacts = { "111": old, "999": {} };
+  const histories = { "111": [{ from: "customer", text: "March", t: 1 }, { from: "us", text: "Which city?", t: 2 }], "999": [{ from: "customer", text: "Hi again", t: 3 }] };
+  const deps = mk(contacts, histories);
+  const r = await adoptEarlierChat("999", "@old_fashioned_gypsy", deps);
+  assert.deepEqual(r, { from: "111" });
+  assert.equal(contacts["999"].q.stage, "asking", "the stage carries over, so the questions are not asked again");
+  assert.equal(contacts["999"].q.fields.date, "March 2027");
+  assert.equal(contacts["999"].q.callBooked.eventId, "ev1", "a booked call is not forgotten");
+  assert.equal(contacts["999"].esc, true, "a chat handed to a person stays handed over");
+  assert.equal(contacts["999"].firstIn, 50, "when she first wrote is kept");
+  assert.deepEqual(histories["999"].map((m) => m.text), ["March", "Which city?", "Hi again"], "the old chat comes first, the new message last");
+  assert.equal(contacts["111"].mergedInto, "999", "the old record is marked, not deleted");
+  assert.deepEqual(deps.log.rekey, [["111", "999"]], "her sheet row takes the new id, so there is one row");
+  // Not a stranger's: another username, or an id that already has a chat, adopts nothing.
+  assert.equal(await adoptEarlierChat("555", "someone_else", mk({ "111": { ...old, mergedInto: undefined }, "555": {} })), null);
+  assert.equal(await adoptEarlierChat("999", "old_fashioned_gypsy", mk({ "111": old, "999": { q: { stage: "asking" } } })), null);
+  assert.equal(await adoptEarlierChat("999", "", mk({ "111": old, "999": {} })), null, "no username, nothing to match on");
+  // A carried-over record is not listed twice.
+  const st = { list: async () => ({ blobs: [{ key: "c:111" }, { key: "c:999" }] }), get: async (k) => (k === "c:111" ? { q: { stage: "asking" }, mergedInto: "999", username: "x" } : { q: { stage: "asking" }, username: "x" }) };
+  assert.deepEqual((await listIgContacts(600, { st })).map((c) => c.sid), ["999"]);
+});
