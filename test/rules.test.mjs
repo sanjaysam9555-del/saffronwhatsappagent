@@ -2081,6 +2081,35 @@ test("Nikhil: '5 dec 5.30pm' with his number picks the offered Sat 5 Dec 5:30 pm
   assert.equal(parseRequest("call me at 30pm", now)?.explicit ?? false, false);
 });
 
+test("Chinmai: 'What all do you guys plan?' is a question we answer, even when Claude's reading did not flag it, not the generic hand-over", async () => {
+  const { askedUs } = await import("../lib/understand.mjs");
+  const { advance, newState } = await import("../lib/qualify.mjs");
+  const { HOLD_QUESTION } = await import("../lib/facts.mjs");
+  const text = "What all do you guys plan?";
+  // Claude's own reading comes first
+  assert.equal(askedUs({ intent: "question", asksUs: "what services we plan" }, text), "what services we plan");
+  // the reading missed it (read as a plain question, as "other", or no reading at all): a message built as a question is still one
+  assert.equal(askedUs({ intent: "question", asksUs: "" }, text), text);
+  assert.equal(askedUs({ intent: "other", asksUs: "" }, text), text);
+  assert.equal(askedUs(null, text), text);
+  assert.equal(askedUs({ intent: "question", asksUs: "" }, "tell me what you plan"), "", "no question mark and no question word: only Claude's reading counts");
+  // an answer, a call request, a contact or a correction is never turned into a question
+  for (const intent of ["answering", "wants_call", "sharing_contact", "correcting", "confused", "complaint"]) assert.equal(askedUs({ intent, asksUs: "" }, "How about March?"), "", intent);
+  assert.equal(askedUs({ intent: "answering", asksUs: "" }, "80-100"), "");
+  // with that question answered up front, the chat is not handed over and the next question is still asked
+  const o = { ...newState({ occasion: "Wedding", date: "March 2027" }, "Instagram", "instagram"), stage: "asking", asked: "guests", greeted: true, numAfter: "date" };
+  o.fields.number = "+919315596663"; o.fields.location = "Within 4 hours from east Delhi";
+  const withoutAnswer = advance(o, text, { readIntent: "question" }, "Chinmai");
+  assert.equal(withoutAnswer.kind, "escalate", "that is what happened to her: nothing answered the question");
+  const r = advance(o, text, { readIntent: "question" }, "Chinmai", "", "", HOLD_QUESTION);
+  assert.notEqual(r.kind, "escalate");
+  assert.match(r.reply, /Founders will answer/i);
+  assert.match(r.reply, /guests/i);
+  // both channels use it
+  const { readFileSync } = await import("node:fs");
+  for (const f of ["../netlify/functions/ig-process-background.mjs", "../netlify/functions/wati-process-background.mjs"]) assert.match(readFileSync(new URL(f, import.meta.url), "utf8"), /askedUs\(read, text\)/, f);
+});
+
 test("Rupali: 'this is my fiancé's number' is not her city, and 'and jim Corbett' adds a second place instead of being dropped", async () => {
   const { advance, newState } = await import("../lib/qualify.mjs");
   let q = { ...newState({ occasion: "Wedding", date: "November 2027" }, "Instagram", "instagram"), stage: "asking", asked: "location", greeted: true, numAfter: "date" };

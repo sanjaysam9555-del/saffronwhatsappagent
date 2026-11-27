@@ -815,3 +815,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: a dot between hour and minutes ("5.30pm", "5.30 pm") is a clock time when am or pm follows; a clock that cannot be read is never counted as a named time.
 - Test: Nikhil: '5 dec 5.30pm' with his number
 - Commit: 1dead4a
+
+## L98 "What all do you guys plan?" was handed to a person with the generic reply
+- Date: 2026-11-27
+- Chat: Chinmai Rastogi (Instagram, @old_fashioned_gypsy), about 9:05 PM IST. We had asked how many guests. She sent "What all do you guys plan?" and then "80-100". The log shows ESCALATE ig (lead-question) for the first message: the agent sent "Thank you for your message. A member of our team will get back to you shortly." and handed her to a person. The run for "80-100" was skipped because our reply already followed it, so her guest count was never saved.
+- Went wrong: the question was answered up front only when Claude's reading set asks_us. When the reading left it empty (read as a plain question or "other", or no reading), advance() saw a question with nothing answering it and handed the chat over (QUESTIONISH, lib/qualify.mjs).
+- Rule: askedUs (lib/understand.mjs) takes Claude's asks_us first; when it is empty, a message built as a question (a question mark or a question word first) that Claude did not read as an answer, a call request, a contact, a correction, confused or a complaint is still the question. It is answered from the facts or "our Founders will answer it on the call", the team is told, and the questions carry on (L92). Both channels.
+- Test: Chinmai: 'What all do you guys plan?'
+- Commit: 9ce4878

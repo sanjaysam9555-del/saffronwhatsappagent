@@ -19,7 +19,7 @@ import { allow } from "../../lib/state.mjs";
 import { getContact, saveContact, AGENT_ECHO_MS } from "../../lib/contacts.mjs";
 import { holdContact } from "../../lib/qualify.mjs";
 import { introReply } from "../../lib/rules.mjs";
-import { isRepeatOut, isNearRepeat, oneEmoji, paragraphs } from "../../lib/understand.mjs";
+import { isRepeatOut, isNearRepeat, oneEmoji, paragraphs, askedUs } from "../../lib/understand.mjs";
 import { checkOutgoing, questionAlreadyOpen } from "../../lib/guard.mjs";
 import { answeredByChat, readKey } from "../../lib/dupe.mjs";
 import { withoutCurrent } from "../../lib/igapi.mjs";
@@ -507,9 +507,10 @@ const runGated = async (req) => {
       if (firstTouch && !GREETING.test(text)) opener = (await draftOpening({ text, name: who, greeted: c.greeted })) || "";
       const priceText = !(asking && !dupAnswered) ? "" : inclQ ? inclusionsAnswer(text) : totalKind ? await draftBudgetAnswer({ text, name: who, history: withoutCurrent((await getRecentMessages(waId, 12)) || [], text), kind: totalKind }) : packageQ ? packageReply(q) : priceQ ? priceAnswer(text) : "";
       let askText = ""; // something they ask that no price rule covers: answered from the facts, otherwise a Founder will, and the team is told (Prachi, L92)
-      if (asking && !dupAnswered && read?.asksUs && !priceText && !guides.length) {
+      const asksUs = askedUs(read, text); // Claude's reading first; a message built as a question is never read as nothing (Chinmai, L98)
+      if (asking && !dupAnswered && asksUs && !priceText && !guides.length) {
         askText = (await draftFlowAnswer({ text, name: who, history: withoutCurrent((await getRecentMessages(waId, 12)) || [], text), fields: q.fields, pending: "" })) || HOLD_QUESTION;
-        if (askText === HOLD_QUESTION) await logNeedsTeam({ waId, name, reason: "lead-question", lastMsg: read.asksUs, reply: "(told a Founder will answer on the call; the questions carry on, the agent stays on the chat)" });
+        if (askText === HOLD_QUESTION) await logNeedsTeam({ waId, name, reason: "lead-question", lastMsg: asksUs, reply: "(told a Founder will answer on the call; the questions carry on, the agent stays on the chat)" });
       }
       const pre = asking && !dupAnswered ? [priceText, guides.length ? guideText(guides) : "", askText].filter(Boolean).join("\n\n") : "";
       if (packageQ && ["confirm", "call"].includes(q.stage) && (await allow(`pkg:${waId}`, 6 * HOUR))) { await agentSend(PACKAGE_CLARIFY); await incr("package_clarified"); return ok(); } // after the summary: ask which package (L74)
