@@ -822,4 +822,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: the question was answered up front only when Claude's reading set asks_us. When the reading left it empty (read as a plain question or "other", or no reading), advance() saw a question with nothing answering it and handed the chat over (QUESTIONISH, lib/qualify.mjs).
 - Rule: askedUs (lib/understand.mjs) takes Claude's asks_us first; when it is empty, a message built as a question (a question mark or a question word first) that Claude did not read as an answer, a call request, a contact, a correction, confused or a complaint is still the question. It is answered from the facts or "our Founders will answer it on the call", the team is told, and the questions carry on (L92). Both channels.
 - Test: Chinmai: 'What all do you guys plan?'
-- Commit: 9ce4878
+- Commit: 9853059
