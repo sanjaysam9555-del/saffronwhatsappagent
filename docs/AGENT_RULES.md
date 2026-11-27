@@ -96,3 +96,4 @@ send_vendor_link, send_message, show_chat, pause_agent, resume_agent, answer_lea
 - Instagram history: the conversation of a username is remembered, and every Instagram call has a 12-second limit; never wait on Meta without one (L94, lib/igapi.mjs)
 - A hand-sent message to a held or handed-over chat ends with a NOTE that the agent is still off; resume_agent or offer_call_times is then used unless the team is in the chat (L95, send_message in lib/mcpops.mjs)
 - "A little early", "a bit early", "do it early" and "any early slot" ask for an earlier call time and are answered like "sooner" (L96, SOONER in lib/consult.mjs); an "early" question about anything else still goes to a person
+- A clock written with a dot ("5.30pm", "5.30 pm") is read as a time, and a time that cannot be read never counts as one the lead named (L97, parseRequest in lib/calendar.mjs): "5 dec 5.30pm" picks the offered 5:30 pm

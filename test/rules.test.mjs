@@ -2068,6 +2068,19 @@ test("Ashita: 'Thu 3rd dec 3:30' is a time of her own, not the third offered tim
   assert.equal(chooseSlot("Fri 4th dec 4:30 pm", slots, now), 1);
 });
 
+test("Nikhil: '5 dec 5.30pm' with his number picks the offered Sat 5 Dec 5:30 pm instead of offering new times", async () => {
+  const { chooseSlot } = await import("../lib/consult.mjs");
+  const { parseRequest } = await import("../lib/calendar.mjs");
+  const ist = (m, d, h, mi) => Date.UTC(2026, m, d, h, mi) - 5.5 * 3600_000;
+  const slots = [ist(11, 4, 13, 0), ist(11, 5, 17, 30), ist(11, 6, 11, 30)]; // Fri 4 Dec 1:00, Sat 5 Dec 5:30, Sun 6 Dec 11:30
+  const now = Date.UTC(2026, 10, 27, 13, 10);
+  for (const said of ["5 dec 5.30pm 8987496486", "5 dec 5.30pm", "5 dec 5.30 pm", "Sat 5 dec 5.30pm", "5 dec 5:30pm 8987496486"]) assert.equal(chooseSlot(said, slots, now), 1, said);
+  assert.equal(parseRequest("5 dec 5.30pm", now).minutes, 17 * 60 + 30);
+  // another time with a dot is still read as her own time, and an unreadable clock never counts as a named time
+  assert.equal(chooseSlot("5 dec 7.15pm", slots, now), "none");
+  assert.equal(parseRequest("call me at 30pm", now)?.explicit ?? false, false);
+});
+
 test("Rupali: 'this is my fiancé's number' is not her city, and 'and jim Corbett' adds a second place instead of being dropped", async () => {
   const { advance, newState } = await import("../lib/qualify.mjs");
   let q = { ...newState({ occasion: "Wedding", date: "November 2027" }, "Instagram", "instagram"), stage: "asking", asked: "location", greeted: true, numAfter: "date" };

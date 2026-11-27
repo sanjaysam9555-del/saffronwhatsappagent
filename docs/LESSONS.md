@@ -807,3 +807,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: "a little early", "a bit early", "do it early", "any early slot" and "early one/slot/time/call" are a request for an earlier time, answered like "sooner" (L91): an earlier time if one has opened up, otherwise "these are the earliest" and the team is asked. "Early" in a question about something else still goes to a person.
 - Test: Sani: 'Can we do it little early?'
 - Commit: 973f7d4
+
+## L97 "5 dec 5.30pm" was not read as the offered 5:30 pm, so new times were offered
+- Date: 2026-11-27
+- Chat: Nikhil Sahu (Instagram, @_nikhilsahu__), about 6:40 PM IST. He was offered Fri 4 Dec 1:00 pm, Sat 5 Dec 5:30 pm and Sun 6 Dec 11:30 am (stage slots, number saved). He wrote "5 dec 5.30pm 8987496486". The agent answered "Here are the times available around then" with Sat 5 Dec 12:00 pm, 5:30 pm and 7:00 pm instead of booking the 5:30 pm he had named.
+- Went wrong: parseRequest (lib/calendar.mjs) read a clock only as "5:30" or "5pm". "5.30pm" matched as "30pm", which is not a time, yet still counted as a named time (explicit), so no offered time fitted and chooseSlot said "none".
+- Rule: a dot between hour and minutes ("5.30pm", "5.30 pm") is a clock time when am or pm follows; a clock that cannot be read is never counted as a named time.
+- Test: Nikhil: '5 dec 5.30pm' with his number
+- Commit: 28bf408
