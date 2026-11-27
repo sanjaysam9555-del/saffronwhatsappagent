@@ -830,4 +830,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: (1) L94 gave each Meta call a 12-second limit, but one read of a chat makes up to three calls (the conversation, the list of chats again, the messages), so a slow Meta took about 27 seconds for a read and a send then added Claude's check and the ManyChat call on top, past Netlify's 30 seconds. (2) The pre-send check to Claude and the ManyChat send had no time limit at all. (3) The five-minute lock per lead was taken before the send and never given back, so a send that timed out, failed or was refused locked the lead and refused every retry.
 - Rule: one read of an Instagram chat has one budget (6 seconds from the connector, 20 elsewhere) shared by all its calls, then our own record is used; the pre-send check has a 14-second budget for both tries and the ManyChat send 8 seconds; the connector answers itself after 24 seconds with "outcome unknown, read the chat first"; the lock per lead is given back unless a message went or it is unknown whether it went.
 - Test: Connector timeouts (L99)
-- Commit: 33be4ac
+- Commit: 6a3445e
