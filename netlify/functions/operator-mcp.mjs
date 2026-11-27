@@ -6,6 +6,8 @@ import { ownerDeps, igRead } from "../../lib/operatordeps.mjs";
 import { previewText } from "../../lib/catchup.mjs";
 import { safeReply } from "../../lib/operator.mjs";
 import { withSendLock } from "../../lib/sendlock.mjs";
+import { listInstagramChats, probeInstagramSend, igApiOn } from "../../lib/igapi.mjs";
+import { reportText } from "../../lib/idbackfill.mjs";
 import { getStore } from "@netlify/blobs";
 
 // The operator as a connector (L73). Add in Claude: Settings > Connectors > Add custom connector, address
@@ -37,6 +39,31 @@ const deps = {
     const res = await fetch(`${origin}/.netlify/functions/catchup-background?key=${encodeURIComponent(process.env.WEBHOOK_SECRET || "")}&scope=${scope}`, { method: "POST" });
     if (!res.ok) { await st.setJSON("catchup:status", { state: "failed", startedAt: Date.now() }); return { ok: false, why: `the review job answered ${res.status}` }; }
     return { ok: true };
+  },
+  // L104: test the Instagram link and give every saved lead a permanent identity. Neither sends anything to a lead.
+  checkInstagram: async () => {
+    if (!igApiOn()) return "INSTAGRAM_ACCESS_TOKEN is not set, so Instagram chats cannot be read or sent through Meta.";
+    const [seen, probe] = await Promise.all([listInstagramChats({ budgetMs: 15_000, maxPages: 2 }), probeInstagramSend()]);
+    const lines = [`Connection: ${seen.ok ? `reads work (account @${seen.owner || "?"}, ${seen.chats.length} chats on the first ${seen.pages} page${seen.pages === 1 ? "" : "s"})` : "could NOT read the list of chats"}.`];
+    lines.push(probe.verdict === "permission-ok" ? `Sending: the connection looks allowed to send (Meta only refused the made-up recipient: code ${probe.code}). This is a strong sign, not a proof; the first real message is the proof.`
+      : probe.verdict === "no-permission" ? `Sending: NOT allowed. Meta says: ${probe.note} (code ${probe.code}). The Meta app needs the messaging permission before the fallback can work.`
+      : `Sending: unclear. Meta said: ${probe.note || "nothing useful"}${probe.code ? ` (code ${probe.code})` : ""}.`);
+    lines.push("Nothing was sent to anyone.");
+    return lines.join("\n");
+  },
+  startIdBackfill: async (apply) => {
+    const origin = process.env.URL || process.env.DEPLOY_PRIME_URL || process.env.DEPLOY_URL;
+    if (!origin) return { ok: false, why: "the site address is not known here" };
+    const st = getStore("wa-agent");
+    await st.setJSON("idbackfill:status", { state: "running", startedAt: Date.now(), apply });
+    const res = await fetch(`${origin}/.netlify/functions/idbackfill-background?key=${encodeURIComponent(process.env.WEBHOOK_SECRET || "")}&apply=${apply ? "1" : "0"}`, { method: "POST" });
+    if (!res.ok) { await st.setJSON("idbackfill:status", { state: "failed", startedAt: Date.now(), why: `the job answered ${res.status}` }); return { ok: false, why: `the job answered ${res.status}` }; }
+    return { ok: true };
+  },
+  idBackfillState: async () => {
+    const st = getStore("wa-agent");
+    const [status, report] = await Promise.all([st.get("idbackfill:status", { type: "json" }).catch(() => null), st.get("idbackfill:report", { type: "json" }).catch(() => null)]);
+    return { status, text: report ? reportText(report) : "" };
   },
   // The send runs in a background function (it takes longer than a web request may), and its result is stored for catch_up_send_status.
   sendCatchUp: async (plan, skip) => {

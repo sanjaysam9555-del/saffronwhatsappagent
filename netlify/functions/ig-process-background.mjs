@@ -31,7 +31,7 @@ import { operatorOn, routeMessage } from "../../lib/operator.mjs";
 import { introReply } from "../../lib/rules.mjs";
 import { isRepeatOut, isNearRepeat, oneEmoji, paragraphs, FIELD_KEYS, askedUs } from "../../lib/understand.mjs";
 import { checkOutgoing, dropQuestion, questionAlreadyOpen } from "../../lib/guard.mjs";
-import { igApiOn, getInstagramHistory, getLatestCustomerText, recoverLatest, findNumberInChat, withoutCurrent, debugInstagramApi, mergeHistory } from "../../lib/igapi.mjs";
+import { igApiOn, lookupMetaId, getInstagramHistory, getLatestCustomerText, recoverLatest, findNumberInChat, withoutCurrent, debugInstagramApi, mergeHistory } from "../../lib/igapi.mjs";
 
 // Answers Instagram DMs that ManyChat forwards (see ig-webhook). Same rules as WhatsApp, plus the mobile number is asked
 // first (we do not have it yet). Replies go back through ManyChat's API, inside Meta's 24h window after their message.
@@ -92,8 +92,9 @@ const runGated = async (req) => {
   // (not "unknown", but a failure), she is never answered as a stranger: the team is told and the agent stays quiet on this message.
   {
     const { igId } = await getInstagramInfo(sid); // her Instagram id: belongs to the person, so it survives the ManyChat contact being deleted
-    let lead = await identifyLead({ sid, username, igId });
-    if (!lead.ok) { await sleep(1200); lead = await identifyLead({ sid, username, igId }); }
+    const metaId = (await getIg(sid)).leadKey ? "" : await lookupMetaId(username); // an id we have not met yet: ask Meta who she is (our own id for her never changes, even if she renames herself)
+    let lead = await identifyLead({ sid, username, igId, metaId });
+    if (!lead.ok) { await sleep(1200); lead = await identifyLead({ sid, username, igId, metaId }); }
     if (!lead.ok) {
       console.error(`ig ${sid}: could not check whether this lead is already known (${lead.error})`);
       await logNeedsTeam({ channel: "Instagram", contact: username ? `@${username}` : `ig:${sid}`, name: name || username || sid, reason: "identity-check-failed", lastMsg: `${String(evtText).slice(0, 100)} (the agent could not check whether we already know this lead, so it did not answer)` }).catch(() => {});

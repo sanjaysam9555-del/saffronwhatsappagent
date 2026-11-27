@@ -2463,8 +2463,70 @@ test("Permanent lead identity (L103): her Instagram id, not her ManyChat id or h
   // The handler: on a failed check twice it hands to the team and sends nothing, and it checks before anything is queued or answered.
   const src = (await import("node:fs")).readFileSync(new URL("../netlify/functions/ig-process-background.mjs", import.meta.url), "utf8");
   const at = (re) => src.search(re);
-  assert.ok(at(/identifyLead\(\{ sid, username, igId \}\)/) > 0, "the handler identifies the lead");
+  assert.ok(at(/identifyLead\(\{ sid, username, igId, metaId \}\)/) > 0, "the handler identifies the lead");
   assert.ok(at(/identity-check-failed/) > at(/identifyLead\(/), "a failed check is logged for the team");
   assert.match(src, /identity-check-failed[\s\S]{0,400}return ok\("handed to the team/, "and the agent stays quiet");
   assert.ok(at(/identifyLead\(/) < at(/queueMessage\(sid/), "the check comes before the message is queued or answered");
+});
+
+test("Permanent ids for the chats already open (L104): the backfill reads every Meta chat, matches by handle, previews without writing, and a renamed lead is then found by Meta's id", async () => {
+  const { listInstagramChats, lookupMetaId, probeInstagramSend, useConvCache } = await import("../lib/igapi.mjs");
+  const { backfillIds, reportText } = await import("../lib/idbackfill.mjs");
+  const { identifyLead } = await import("../lib/adopt.mjs");
+  const real = { fetch: globalThis.fetch, ig: process.env.INSTAGRAM_ACCESS_TOKEN };
+  process.env.INSTAGRAM_ACCESS_TOKEN = "test-token";
+  useConvCache({ get: async () => null, set: async () => {}, del: async () => {} });
+  const calls = [];
+  const chat = (n, u) => ({ id: `c${n}`, participants: { data: [{ id: "9000", username: "saffron_owner" }, { id: String(n), username: u }] } });
+  const pages = { "": { data: [chat(101, "Anita_Wed")], paging: { cursors: { after: "P2" }, next: "x" } }, P2: { data: [chat(102, "second_one"), chat(103, "renamed_new")], paging: { cursors: { after: "P3" } } } };
+  globalThis.fetch = async (url, opts = {}) => {
+    const u = new URL(String(url)); calls.push(`${opts.method || "GET"} ${u.pathname}`);
+    if (u.pathname.endsWith("/me/messages")) return new Response(JSON.stringify({ error: { code: 100, message: "No matching user found" } }), { status: 400 });
+    if (u.pathname.endsWith("/me/conversations")) return new Response(JSON.stringify(pages[u.searchParams.get("after") || ""]), { status: 200 });
+    if (u.pathname.endsWith("/me")) return new Response(JSON.stringify({ user_id: "9000", username: "saffron_owner" }), { status: 200 });
+    return new Response("{}", { status: 404 });
+  };
+  try {
+    // Paging: the second page is read too, and the owner is not listed as a lead.
+    const seen = await listInstagramChats({ budgetMs: 5000 });
+    assert.equal(seen.complete, true); assert.equal(seen.pages, 2);
+    assert.deepEqual(seen.chats.map((c) => [c.username, c.theirId]), [["anita_wed", "101"], ["second_one", "102"], ["renamed_new", "103"]]);
+    assert.equal(await lookupMetaId("@Renamed_New"), "", "the newest 50 chats only: a chat on page two is not found by the quick look-up");
+    assert.equal(await lookupMetaId("anita_wed"), "101");
+    // A made-up recipient: the answer shows the permission is there; nothing can be delivered.
+    assert.equal((await probeInstagramSend()).verdict, "permission-ok");
+    const noPerm = globalThis.fetch;
+    globalThis.fetch = async () => new Response(JSON.stringify({ error: { code: 10, message: "(#10) This endpoint requires the 'instagram_business_manage_messages' permission" } }), { status: 403 });
+    assert.equal((await probeInstagramSend()).verdict, "no-permission");
+    globalThis.fetch = noPerm;
+    // The backfill: a preview writes nothing; applying saves a key and Meta's id for every lead that can be matched.
+    const leads = [
+      { sid: "1", name: "Anita", username: "Anita_Wed", q: { stage: "asking" }, lastIn: 10 },
+      { sid: "2", name: "Second", username: "second_one", q: { stage: "asking" }, lastIn: 20 },
+      { sid: "3", name: "Ghost", username: "not_in_meta", q: { stage: "asking" }, lastIn: 30 },
+      { sid: "4", name: "", username: "{{ig_username}}", q: { stage: "asking" }, lastIn: 40 },
+      { sid: "5", name: "Anita again", username: "anita_wed", q: { stage: "asking" }, lastIn: 50 },
+    ];
+    const idx = new Map(), saved = {};
+    const store = (now) => ({ getIg: async (sid) => saved[sid] || leads.find((l) => l.sid === sid) || {}, saveIg: async (sid, p) => { saved[sid] = { ...(saved[sid] || {}), ...p }; }, list: async () => [], history: async () => [], saveHistory: async () => {}, rekey: async () => {}, idx: { get: async (k) => idx.get(k) ?? null, set: async (k, v) => { idx.set(k, v); } }, now: () => now });
+    const mkDeps = () => ({ chats: () => listInstagramChats({ budgetMs: 5000 }), leads: async () => leads.map((l) => ({ ...l })), info: async () => ({ text: "", igId: "" }), now: () => 1, identify: (a) => identifyLead(a, store(5)) });
+    const prev = await backfillIds({ apply: false }, mkDeps());
+    assert.equal(idx.size, 0, "a preview writes nothing");
+    assert.equal(prev.matched, 3, "both saved chats of the same person match"); assert.deepEqual(prev.notFound, ["Ghost"]); assert.equal(prev.noHandle.length, 1);
+    assert.equal(prev.duplicates.length, 1, "the same person saved twice is reported, not merged");
+    assert.match(reportText(prev), /PREVIEW \(nothing was written\)/);
+    const done = await backfillIds({ apply: true }, mkDeps());
+    assert.equal(done.linked, 5); assert.equal(done.failed.length, 0);
+    assert.ok(idx.has("i:meta:101") && idx.has("i:meta:102"), "Meta's id is saved for the matched leads");
+    // She renames herself and her ManyChat contact is gone: the handle and the ManyChat id are new, Meta's id is the same.
+    const again = await identifyLead({ sid: "77", username: "brand_new_handle", igId: "", metaId: "101" }, store(6));
+    assert.equal(again.ok, true); assert.equal(again.from, "5", "found by Meta's id although the handle is new, and her chat comes from her latest id");
+  } finally {
+    globalThis.fetch = real.fetch;
+    if (real.ig === undefined) delete process.env.INSTAGRAM_ACCESS_TOKEN; else process.env.INSTAGRAM_ACCESS_TOKEN = real.ig;
+    useConvCache({ get: async () => null, set: async () => {}, del: async () => {} });
+  }
+  // The handler asks Meta who a new id is before it decides she is new.
+  const src = (await import("node:fs")).readFileSync(new URL("../netlify/functions/ig-process-background.mjs", import.meta.url), "utf8");
+  assert.match(src, /lookupMetaId\(username\)[\s\S]{0,300}identifyLead\(\{ sid, username, igId, metaId \}\)/);
 });
