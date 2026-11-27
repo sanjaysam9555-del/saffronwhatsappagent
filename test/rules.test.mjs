@@ -2134,6 +2134,28 @@ test("Aayush: 'if there is a sooner spot that would be great ?' looks for an ear
   assert.equal(c.escalate, "lead-question");
 });
 
+test("Sani: 'Can we do it little early?' asks for an earlier time, so she is not handed to a person with the generic reply", async () => {
+  const { startConsult, consultTurn } = await import("../lib/consult.mjs");
+  const slots = [IST("2026-12-04T13:00:00"), IST("2026-12-05T17:30:00"), IST("2026-12-06T11:30:00")];
+  const base = { ...newState({}, "Instagram", "instagram"), stage: "done", callPref: "phone", fields: { number: "+917606955868", occasion: "Wedding" } };
+  const same = { offer: async () => slots };
+  const s = await startConsult(base, same);
+  for (const said of ["Can we do it little early?", "can we do it a bit early", "Could we make it early please?", "any early slot?"]) {
+    const a = await consultTurn(s.q, said, same);
+    assert.notEqual(a.escalate, "lead-question", `"${said}" is a request for an earlier time`);
+    assert.equal(a.escalate, "call-time-request", said);
+    assert.match(a.reply, /earliest times we have/, said);
+  }
+  // an earlier time has opened up: it is offered and the chat stays open for a pick
+  const earlier = { offer: async () => [IST("2026-11-28T17:00:00"), ...slots.slice(0, 2)] };
+  const b = await consultTurn(s.q, "Can we do it little early?", earlier);
+  assert.equal(b.kind, "slots-offered");
+  assert.equal(b.q.stage, "slots");
+  // "early" in a question about something else is still a question for a person
+  const c = await consultTurn(s.q, "will the founders be early on the call?", same);
+  assert.equal(c.escalate, "lead-question");
+});
+
 test("Prachi: a question that was asked is answered or said to be for the Founders, in the first message and when the last answer completes the details", async () => {
   const { advance, newState } = await import("../lib/qualify.mjs");
   const { normalizeRead, READ_SYSTEM } = await import("../lib/understand.mjs");

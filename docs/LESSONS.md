@@ -799,3 +799,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Test: Rupali: a message sent by hand
 - Commit: 8a6903d
 
+
+## L96 "Can we do it little early?" got the generic hand-over, so her next message went unanswered
+- Date: 2026-11-27
+- Chat: sani samrita (Instagram, @sanisamrita95), about 6:38 PM IST. She chose a phone call and was offered Fri 4 Dec 1:00 pm, Sat 5 Dec 5:30 pm and Sun 6 Dec 11:30 am. She wrote "Can we do it little early?"; the log shows ESCALATE ig (lead-question). The agent sent "Thank you for your message. A member of our team will get back to you shortly." and was off for the chat, so her next message "Tomorrow works better" had no reply.
+- Went wrong: the check for a request for a sooner time (L91) knew "sooner", "earlier", "earliest" and "asap" but not "early" ("little early", "a bit early", "do it early"). The question mark then sent it to a person with no answer.
+- Rule: "a little early", "a bit early", "do it early", "any early slot" and "early one/slot/time/call" are a request for an earlier time, answered like "sooner" (L91): an earlier time if one has opened up, otherwise "these are the earliest" and the team is asked. "Early" in a question about something else still goes to a person.
+- Test: Sani: 'Can we do it little early?'
+- Commit: 4722f04

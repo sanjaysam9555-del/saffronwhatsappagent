@@ -95,3 +95,4 @@ send_vendor_link, send_message, show_chat, pause_agent, resume_agent, answer_lea
 - A reply that only nudges for an answer (date retry, repeat, "sorry, I did not understand") is not sent when a newer message from the lead already gave that answer (L93, nudge in lib/qualify.mjs and send in ig-process-background.mjs)
 - Instagram history: the conversation of a username is remembered, and every Instagram call has a 12-second limit; never wait on Meta without one (L94, lib/igapi.mjs)
 - A hand-sent message to a held or handed-over chat ends with a NOTE that the agent is still off; resume_agent or offer_call_times is then used unless the team is in the chat (L95, send_message in lib/mcpops.mjs)
+- "A little early", "a bit early", "do it early" and "any early slot" ask for an earlier call time and are answered like "sooner" (L96, SOONER in lib/consult.mjs); an "early" question about anything else still goes to a person
