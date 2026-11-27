@@ -5,7 +5,7 @@ import { listIgContacts } from "../../lib/igstate.mjs";
 import { ownerDeps, igRead } from "../../lib/operatordeps.mjs";
 import { previewText } from "../../lib/catchup.mjs";
 import { safeReply } from "../../lib/operator.mjs";
-import { allow } from "../../lib/state.mjs";
+import { withSendLock } from "../../lib/sendlock.mjs";
 import { getStore } from "@netlify/blobs";
 
 // The operator as a connector (L73). Add in Claude: Settings > Connectors > Add custom connector, address
@@ -52,10 +52,11 @@ const deps = {
   offerTimes: async (f, extra = {}) => {
     const q = f.c?.q || {};
     if (q.callBooked?.eventId) return { ok: false, why: `they already have a booked call (${q.callBooked.label || "time confirmed"})` };
-    if (!(await allow(`mcpsend:Instagram:${f.id}`, 5 * 60_000))) return { ok: false, why: "we messaged them in the last five minutes" };
     const m = { sid: f.id, name: f.name, username: f.c?.username, number: q.fields?.number, q };
-    try { const r = await ownerDeps.reofferTimes(m, { note: extra.note || "" }); return { ok: true, note: r?.note || "Done. The times were sent." }; }
-    catch (e) { return { ok: false, why: String(e.message).slice(0, 160) }; }
+    return withSendLock(`mcpsend:Instagram:${f.id}`, 5 * 60_000, async () => {
+      const r = await ownerDeps.reofferTimes(m, { note: extra.note || "" });
+      return { ok: true, note: r?.note || "Done. The times were sent." };
+    });
   },
   answerLead: (waId) => ownerDeps.answerLast(waId),
   setPaused: (f, paused) => ownerDeps.setPaused(f, paused),
@@ -63,13 +64,15 @@ const deps = {
   sendTo: async (f, text) => {
     const v = safeReply(text);
     if (!v.ok) return { ok: false, why: `it breaks a safety rule (${v.why}). Give me the wording that should go instead.` };
-    if (!(await allow(`mcpsend:${f.channel}:${f.id}`, 5 * 60_000))) return { ok: false, why: "we messaged them in the last five minutes" };
-    if (f.channel === "WhatsApp") {
-      if (await ownerDeps.windowClosed(f.id)) return { ok: false, why: "their 24-hour WhatsApp window has closed, so a free message cannot be sent (a template is needed)" };
-      try { await ownerDeps.send(f.id, v.text, { ordered: true }); return { ok: true, text: v.text }; } catch (e) { return { ok: false, why: String(e.message).slice(0, 140) }; }
-    }
-    const r = await ownerDeps.sendIg(f.id, v.text, { purpose: "a message the owner ordered from Claude", c: f.c, name: f.name });
-    return r.ok ? { ok: true, text: v.text } : r;
+    return withSendLock(`mcpsend:${f.channel}:${f.id}`, 5 * 60_000, async () => {
+      if (f.channel === "WhatsApp") {
+        if (await ownerDeps.windowClosed(f.id)) return { ok: false, why: "their 24-hour WhatsApp window has closed, so a free message cannot be sent (a template is needed)" };
+        await ownerDeps.send(f.id, v.text, { ordered: true });
+        return { ok: true, text: v.text };
+      }
+      const r = await ownerDeps.sendIg(f.id, v.text, { purpose: "a message the owner ordered from Claude", c: f.c, name: f.name });
+      return r.ok ? { ok: true, text: v.text } : r;
+    });
   },
   catchUpState: async () => {
     const st = getStore("wa-agent");

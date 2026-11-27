@@ -823,3 +823,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: askedUs (lib/understand.mjs) takes Claude's asks_us first; when it is empty, a message built as a question (a question mark or a question word first) that Claude did not read as an answer, a call request, a contact, a correction, confused or a complaint is still the question. It is answered from the facts or "our Founders will answer it on the call", the team is told, and the questions carry on (L92). Both channels.
 - Test: Chinmai: 'What all do you guys plan?'
 - Commit: 9853059
+
+## L99 Every connector read and send took about 27 seconds and ended in Bad Gateway
+- Date: 2026-11-27
+- Chat: Chinmai Rastogi, Nikhil Sahu and sani samrita (Instagram), 9:30 to 10:15 PM IST. The owner approved three replies and none could be sent: every send and most reads through the connector ended in Bad Gateway. Netlify showed operator-mcp answering in 26 to 30 seconds (the other functions took 1 to 4) and 37 of 90 requests failing. Retries were then refused with "we messaged them in the last five minutes" though nothing had gone out, and the owner's screenshots of the three chats showed nothing sent.
+- Went wrong: (1) L94 gave each Meta call a 12-second limit, but one read of a chat makes up to three calls (the conversation, the list of chats again, the messages), so a slow Meta took about 27 seconds for a read and a send then added Claude's check and the ManyChat call on top, past Netlify's 30 seconds. (2) The pre-send check to Claude and the ManyChat send had no time limit at all. (3) The five-minute lock per lead was taken before the send and never given back, so a send that timed out, failed or was refused locked the lead and refused every retry.
+- Rule: one read of an Instagram chat has one budget (6 seconds from the connector, 20 elsewhere) shared by all its calls, then our own record is used; the pre-send check has a 14-second budget for both tries and the ManyChat send 8 seconds; the connector answers itself after 24 seconds with "outcome unknown, read the chat first"; the lock per lead is given back unless a message went or it is unknown whether it went.
+- Test: Connector timeouts (L99)
+- Commit: 33be4ac

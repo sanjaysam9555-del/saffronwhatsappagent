@@ -105,7 +105,7 @@ test("operator connector: every send goes through the read-first gate, and skip 
   const { readFileSync } = await import("node:fs");
   const fn = readFileSync(new URL("../netlify/functions/operator-mcp.mjs", import.meta.url), "utf8");
   const od = readFileSync(new URL("../lib/operatordeps.mjs", import.meta.url), "utf8");
-  assert.match(fn, /safeReply\(text\)/); assert.match(fn, /allow\(`mcpsend:/); assert.match(fn, /ownerDeps\.windowClosed/);
+  assert.match(fn, /safeReply\(text\)/); assert.match(fn, /withSendLock\(`mcpsend:/); assert.match(fn, /ownerDeps\.windowClosed/);
   assert.match(od, /sendIg: async[\s\S]*contextCheck\([\s\S]*sendInstagramText\(sid, text\)/); // the chat is read and Claude agrees before the Instagram send
   const cu = readFileSync(new URL("../lib/catchup.mjs", import.meta.url), "utf8");
   assert.match(cu, /at most ONE question/); assert.match(cu, /is NOT this: that is send_package_question/);

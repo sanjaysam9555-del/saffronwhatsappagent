@@ -2266,3 +2266,53 @@ test("Slow Instagram: the conversation of a username is remembered so the slow l
     assert.ok(calls.every((c) => c.signal), "every Instagram call has a time limit");
   } finally { globalThis.fetch = realFetch; if (realTok === undefined) delete process.env.INSTAGRAM_ACCESS_TOKEN; else process.env.INSTAGRAM_ACCESS_TOKEN = realTok; }
 });
+
+test("Connector timeouts (L99): one chat read has one budget, a send that fails does not lock the lead, and the connector answers before Netlify cuts it off", async () => {
+  const { getInstagramHistory, useConvCache } = await import("../lib/igapi.mjs");
+  const { withSendLock } = await import("../lib/sendlock.mjs");
+  const { handleRpc } = await import("../lib/mcpops.mjs");
+  const realFetch = globalThis.fetch, realTok = process.env.INSTAGRAM_ACCESS_TOKEN;
+  process.env.INSTAGRAM_ACCESS_TOKEN = "test-token";
+  const keepAlive = setInterval(() => {}, 100); // AbortSignal.timeout does not keep the process alive on its own
+  try {
+  // 1. Meta hangs on every call: the read gives up after its whole budget (not twice the per-call limit) and says "could not read" (null) so the caller uses our own record.
+  const mem = new Map([["slowlead", { convId: "conv9", theirId: "9" }]]);
+  useConvCache({ get: async (u) => mem.get(u) || null, set: async (u, v) => { mem.set(u, v); }, del: async (u) => { mem.delete(u); } });
+  let fetches = 0;
+  globalThis.fetch = (url, opts) => new Promise((_, reject) => { fetches++; opts?.signal?.addEventListener("abort", () => reject(Object.assign(new Error("aborted"), { name: "TimeoutError" }))); });
+  try {
+    const t0 = Date.now();
+    const r = await getInstagramHistory({ username: "slowlead", budgetMs: 1200 });
+    const took = Date.now() - t0;
+    assert.equal(r, null);
+    assert.ok(took < 2500, `the read ended within its budget, not after several limits (took ${took} ms)`);
+    assert.ok(fetches <= 2, "a remembered conversation that hangs is not looked up again once the budget is spent");
+  } finally { globalThis.fetch = realFetch; if (realTok === undefined) delete process.env.INSTAGRAM_ACCESS_TOKEN; else process.env.INSTAGRAM_ACCESS_TOKEN = realTok; }
+  // 2. A send that was refused, failed or threw gives the lock back; one that went keeps it; an unknown outcome keeps it too.
+  const held = new Set();
+  const lock = { allow: async (k) => (held.has(k) ? false : (held.add(k), true)), release: async (k) => { held.delete(k); } };
+  assert.equal((await withSendLock("k1", 1, async () => ({ ok: false, why: "Claude said not to send" }), lock)).ok, false);
+  assert.equal(held.has("k1"), false, "a refused send leaves the lead free for the retry");
+  assert.equal((await withSendLock("k1", 1, async () => { throw new Error("socket hang up"); }, lock)).ok, false);
+  assert.equal(held.has("k1"), false, "a send that threw leaves the lead free for the retry");
+  assert.equal((await withSendLock("k1", 1, async () => ({ ok: true }), lock)).ok, true);
+  assert.match((await withSendLock("k1", 1, async () => ({ ok: true }), lock)).why, /last five minutes/, "after a real send, a second send is refused");
+  await withSendLock("k2", 1, async () => { throw new Error("ManyChat did not answer in time; the message may or may not have gone, so read the chat before sending again"); }, lock);
+  assert.equal(held.has("k2"), true, "when it is unknown whether the message went, the lock stays so it cannot go twice");
+  // 3. The connector answers itself before Netlify's 30 seconds, and says plainly what is unknown.
+  const slow = await handleRpc({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "send_message", arguments: { who: "x", text: "hi" } } }, { budgetMs: 80, find: () => new Promise(() => {}) });
+  assert.equal(slow.result.isError, true);
+  assert.match(slow.result.content[0].text, /outcome is unknown: read the chat/);
+  const slowRead = await handleRpc({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "read_chat", arguments: { who: "x" } } }, { budgetMs: 80, find: () => new Promise(() => {}) });
+  assert.match(slowRead.result.content[0].text, /Nothing was changed/);
+  } finally { clearInterval(keepAlive); }
+});
+
+test("Connector timeouts (L99): the pre-send check and the ManyChat send have time limits", async () => {
+  const { readFileSync } = await import("node:fs");
+  const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
+  assert.match(read("lib/presend.mjs"), /GATE_BUDGET_MS/); assert.match(read("lib/presend.mjs"), /timeoutMs: Math\.max\(1000, budgetMs/);
+  assert.match(read("lib/operator.mjs"), /AbortSignal\.timeout\(timeoutMs\)/);
+  assert.match(read("lib/manychat.mjs"), /AbortSignal\.timeout\(8000\)/);
+  assert.match(read("lib/operatordeps.mjs"), /budgetMs: 6000/);
+});
