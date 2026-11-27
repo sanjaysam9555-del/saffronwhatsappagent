@@ -2380,27 +2380,31 @@ test("Deleted ManyChat contact (L101): a lead ManyChat no longer has is still wr
   }
 });
 
-test("Deleted ManyChat contact (L102): a lead who writes again under a new ManyChat id keeps her chat, her details and her booked call", async () => {
-  const { adoptEarlierChat } = await import("../lib/adopt.mjs");
-  const { listIgContacts } = await import("../lib/igstate.mjs");
-  const mk = (contacts, histories = {}) => {
-    const log = { rekey: [], history: {} };
-    return {
-      log,
-      getIg: async (sid) => contacts[sid] || {},
-      saveIg: async (sid, patch) => { contacts[sid] = { ...(contacts[sid] || {}), ...patch }; return contacts[sid]; },
-      list: async () => Object.entries(contacts).filter(([, c]) => c.q && !c.mergedInto).map(([sid, c]) => ({ sid, ...c })),
-      history: async (sid) => histories[sid] || [],
-      saveHistory: async (sid, h) => { histories[sid] = h; },
-      rekey: async (a, b) => { log.rekey.push([a, b]); },
-    };
+const leadDeps = (contacts, histories = {}) => {
+  const log = { rekey: [] }, idx = new Map();
+  return {
+    log, idx, contacts, histories,
+    getIg: async (sid) => contacts[sid] || {},
+    saveIg: async (sid, patch) => { contacts[sid] = { ...(contacts[sid] || {}), ...patch }; return contacts[sid]; },
+    list: async () => Object.entries(contacts).filter(([, c]) => c.q && !c.mergedInto).map(([sid, c]) => ({ sid, ...c })),
+    history: async (sid) => histories[sid] || [],
+    saveHistory: async (sid, h) => { histories[sid] = h; },
+    rekey: async (a, b) => { log.rekey.push([a, b]); },
+    idx: { get: async (k) => idx.get(k) ?? null, set: async (k, v) => { idx.set(k, v); } },
+    now: () => 1_000_000,
   };
+};
+
+test("Deleted ManyChat contact (L102): a lead who writes again under a new ManyChat id keeps her chat, her details and her booked call", async () => {
+  const { identifyLead } = await import("../lib/adopt.mjs");
+  const { listIgContacts } = await import("../lib/igstate.mjs");
   const old = { username: "Old_Fashioned_Gypsy", name: "Chinmai", q: { stage: "asking", asked: "guests", fields: { date: "March 2027", number: "+919315596663" }, callBooked: { eventId: "ev1" } }, esc: true, lastIn: 100, firstIn: 50 };
   const contacts = { "111": old, "999": {} };
   const histories = { "111": [{ from: "customer", text: "March", t: 1 }, { from: "us", text: "Which city?", t: 2 }], "999": [{ from: "customer", text: "Hi again", t: 3 }] };
-  const deps = mk(contacts, histories);
-  const r = await adoptEarlierChat("999", "@old_fashioned_gypsy", deps);
-  assert.deepEqual(r, { from: "111" });
+  const deps = leadDeps(contacts, histories);
+  const r = await identifyLead({ sid: "999", username: "@old_fashioned_gypsy" }, deps); // a chat saved before the index existed is found by her handle
+  assert.equal(r.ok, true);
+  assert.equal(r.from, "111");
   assert.equal(contacts["999"].q.stage, "asking", "the stage carries over, so the questions are not asked again");
   assert.equal(contacts["999"].q.fields.date, "March 2027");
   assert.equal(contacts["999"].q.callBooked.eventId, "ev1", "a booked call is not forgotten");
@@ -2410,10 +2414,52 @@ test("Deleted ManyChat contact (L102): a lead who writes again under a new ManyC
   assert.equal(contacts["111"].mergedInto, "999", "the old record is marked, not deleted");
   assert.deepEqual(deps.log.rekey, [["111", "999"]], "her sheet row takes the new id, so there is one row");
   // Not a stranger's: another username, or an id that already has a chat, adopts nothing.
-  assert.equal(await adoptEarlierChat("555", "someone_else", mk({ "111": { ...old, mergedInto: undefined }, "555": {} })), null);
-  assert.equal(await adoptEarlierChat("999", "old_fashioned_gypsy", mk({ "111": old, "999": { q: { stage: "asking" } } })), null);
-  assert.equal(await adoptEarlierChat("999", "", mk({ "111": old, "999": {} })), null, "no username, nothing to match on");
+  assert.equal((await identifyLead({ sid: "555", username: "someone_else" }, leadDeps({ "111": { ...old }, "555": {} }))).from, undefined);
+  assert.equal((await identifyLead({ sid: "999", username: "old_fashioned_gypsy" }, leadDeps({ "111": old, "999": { q: { stage: "asking" } } }))).from, undefined);
+  assert.equal((await identifyLead({ sid: "999", username: "" }, leadDeps({ "111": old, "999": {} }))).from, undefined, "no username, nothing to match on");
   // A carried-over record is not listed twice.
   const st = { list: async () => ({ blobs: [{ key: "c:111" }, { key: "c:999" }] }), get: async (k) => (k === "c:111" ? { q: { stage: "asking" }, mergedInto: "999", username: "x" } : { q: { stage: "asking" }, username: "x" }) };
   assert.deepEqual((await listIgContacts(600, { st })).map((c) => c.sid), ["999"]);
+});
+
+test("Permanent lead identity (L103): her Instagram id, not her ManyChat id or handle, says who she is, and a failed check is never taken for a stranger", async () => {
+  const { identifyLead } = await import("../lib/adopt.mjs");
+  const q = { stage: "asking", fields: { date: "Dec 2026" }, callBooked: { eventId: "ev9" } };
+  const contacts = { "111": { username: "first_handle", q, lastIn: 10 } };
+  const deps = leadDeps(contacts, { "111": [{ from: "customer", text: "hello", t: 1 }] });
+  // First time we see her with an Instagram id: the index learns it, nothing moves.
+  const a = await identifyLead({ sid: "111", username: "first_handle", igId: "777" }, deps);
+  assert.equal(a.ok, true); assert.equal(a.from, undefined);
+  assert.equal(contacts["111"].leadKey, a.key, "the permanent key is saved on her record");
+  // Contact deleted, handle renamed, new ManyChat id: the Instagram id still finds her.
+  contacts["222"] = {};
+  const b = await identifyLead({ sid: "222", username: "renamed_handle", igId: "777" }, deps);
+  assert.equal(b.key, a.key, "same person, same key");
+  assert.equal(b.from, "111");
+  assert.equal(contacts["222"].q.callBooked.eventId, "ev9", "details and booked call follow her");
+  // It happens again: the chain is followed from her latest id, not the first.
+  contacts["333"] = {};
+  const c = await identifyLead({ sid: "333", username: "renamed_handle", igId: "" }, deps); // even if ManyChat gave no Instagram id, the handle still finds her
+  assert.equal(c.key, a.key); assert.equal(c.from, "222");
+  assert.deepEqual(deps.log.rekey, [["111", "222"], ["222", "333"]]);
+  // Asked again for the id she already has: nothing is carried twice.
+  const d = await identifyLead({ sid: "333", username: "renamed_handle", igId: "777" }, deps);
+  assert.equal(d.ok, true); assert.equal(d.from, undefined);
+  assert.equal(deps.log.rekey.length, 2);
+  // A different person who happens to share nothing is a new lead.
+  contacts["444"] = {};
+  const e = await identifyLead({ sid: "444", username: "someone_else", igId: "888" }, deps);
+  assert.notEqual(e.key, a.key); assert.equal(e.from, undefined); assert.equal(e.isNew, true);
+  // A failed check says so. It is not "unknown".
+  const broken = { ...leadDeps({}), getIg: async () => { throw new Error("blob store unavailable"); } };
+  const f = await identifyLead({ sid: "555", username: "x", igId: "1" }, broken);
+  assert.equal(f.ok, false); assert.match(f.error, /unavailable/);
+  assert.equal((await identifyLead({ sid: "", username: "x" }, deps)).ok, false);
+  // The handler: on a failed check twice it hands to the team and sends nothing, and it checks before anything is queued or answered.
+  const src = (await import("node:fs")).readFileSync(new URL("../netlify/functions/ig-process-background.mjs", import.meta.url), "utf8");
+  const at = (re) => src.search(re);
+  assert.ok(at(/identifyLead\(\{ sid, username, igId \}\)/) > 0, "the handler identifies the lead");
+  assert.ok(at(/identity-check-failed/) > at(/identifyLead\(/), "a failed check is logged for the team");
+  assert.match(src, /identity-check-failed[\s\S]{0,400}return ok\("handed to the team/, "and the agent stays quiet");
+  assert.ok(at(/identifyLead\(/) < at(/queueMessage\(sid/), "the check comes before the message is queued or answered");
 });

@@ -855,3 +855,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: when a message arrives under an id with no saved chat and an earlier record has the same Instagram username, that record is carried over to the new id (details, stage, hand-over, booked call, history, when she first wrote), the old record is marked as merged and no longer listed, and her sheet row takes the new id (lib/adopt.mjs, at the start of ig-process-background). It never throws and never matches without a username.
 - Test: Deleted ManyChat contact (L102)
 - Commit: 03d12e8
+
+## L103 A lead was one carry-over away from being answered as a stranger
+- Date: 2026-11-27
+- Chat: Chinmai Rastogi and Nikhil Sahu (Instagram). After L102 the saved chat was carried to the new ManyChat id by Instagram username alone, and it never threw: if the match missed (a renamed handle, a blob error, a slow lookup) she was simply treated as a new lead.
+- Went wrong: the only thing tying a lead to her history was an id ManyChat can delete, backed by a handle she can change. When that failed for any reason the agent answered a known lead as a stranger: the same questions again, a booked call forgotten, a second sheet row. Worse, a failed check looked exactly like "no match".
+- Rule: every lead has a permanent key of our own (blob store lead-index) linked to her Instagram-scoped id from ManyChat (it belongs to the person and survives the contact being deleted), to every ManyChat id she has had, and to every handle she has used; resolution order is Instagram id, ManyChat id, handle, then a scan of older records by handle for leads saved before the index. Phone numbers never decide who someone is (a number can be a fiancé's or a parent's). A new ManyChat id for a known lead carries her chat from her latest id. A check that fails (not "unknown", a failure) is retried once, and if it still fails the lead is not answered: the team is told (identity-check-failed) and the agent stays quiet (lib/adopt.mjs identifyLead, first thing in ig-process-background).
+- Test: Permanent lead identity (L103)
+- Commit: 1933827
