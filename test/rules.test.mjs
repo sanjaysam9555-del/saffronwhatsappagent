@@ -2530,3 +2530,27 @@ test("Permanent ids for the chats already open (L104): the backfill reads every 
   const src = (await import("node:fs")).readFileSync(new URL("../netlify/functions/ig-process-background.mjs", import.meta.url), "utf8");
   assert.match(src, /lookupMetaId\(username\)[\s\S]{0,300}identifyLead\(\{ sid, username, igId, metaId \}\)/);
 });
+
+test("Two messages in a burst (L105): when ManyChat gives only the newest, the earlier one is read from the real chat, so a question she already answered is not asked again", async () => {
+  const { burstText } = await import("../lib/dupe.mjs");
+  const { joinQueued } = await import("../lib/igstate.mjs");
+  const { advance } = await import("../lib/qualify.mjs");
+  const call = () => ({ stage: "call", asked: null, source: "Instagram", notes: "", channel: "instagram", confirmed: true, fields: { number: "+919773987503" } });
+  // Yash: "A regular phone call would be easier for me." then "But next week". Alone, the second is a non-answer and the agent asked again.
+  assert.equal(advance(call(), "But next week", {}, "Yash", "", "", "").kind, "call-ask", "what the agent saw before: only the newest message");
+  const both = burstText("But next week", "A regular phone call would be easier for me.\nBut next week");
+  assert.equal(both, "A regular phone call would be easier for me.\nBut next week", "the chat holds both, so both are answered");
+  assert.equal(advance(call(), both, {}, "Yash", "", "", "").kind, "call-pref");
+  assert.equal(advance(call(), both, {}, "Yash", "", "", "").q.callPref, "phone", "a phone call is taken as answered");
+  // Meta can lag a few seconds: a chat that does not hold what we have, or nothing, changes nothing.
+  assert.equal(burstText("But next week", "Something else entirely"), "But next week");
+  assert.equal(burstText("But next week", ""), "But next week");
+  assert.equal(burstText("", "Hello there"), "Hello there");
+  assert.equal(burstText("But next week", "But next week"), "But next week");
+  // The same message read twice (once alone, once with the one after it) is said once.
+  assert.equal(joinQueued([{ text: "But next week" }, { text: "A regular phone call would be easier for me.\nBut next week" }]), "A regular phone call would be easier for me.\nBut next week");
+  assert.equal(joinQueued([{ text: "Hi" }, { text: "I am getting married" }]), "Hi\nI am getting married", "different messages are all kept, in order");
+  // The handler uses it, only when the webhook came without text and the real chat can be read.
+  const src = (await import("node:fs")).readFileSync(new URL("../netlify/functions/ig-process-background.mjs", import.meta.url), "utf8");
+  assert.match(src, /sentLen === 0 && evtText\.trim\(\) && igApiOn\(\) && username[\s\S]{0,200}recoverLatest\([\s\S]{0,200}burstText\(evtText, r\.text\)/);
+});

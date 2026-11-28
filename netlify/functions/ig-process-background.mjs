@@ -19,7 +19,7 @@ import { isMediaOnly, recordMedia, REF_THANKS, REF_UNSURE, REF_NOTE, refOpen, gr
 import { greetName } from "../../lib/leadfields.mjs";
 import { identifyLead } from "../../lib/adopt.mjs";
 import { sendInstagramText, getInstagramLastText, getInstagramInfo, parseManychatEvent } from "../../lib/manychat.mjs";
-import { isRepeatRun, DUP_WINDOW_MS, hasWaitingQuestion, answeredByChat, readKey } from "../../lib/dupe.mjs";
+import { isRepeatRun, DUP_WINDOW_MS, hasWaitingQuestion, answeredByChat, readKey, burstText } from "../../lib/dupe.mjs";
 import { getIg, saveIg, queueMessage, claimQueue, queuedTexts, newerLeadTexts, resetIg, addIgHistory, getIgHistory } from "../../lib/igstate.mjs";
 import { upsertInstagramLead } from "../../lib/sheet.mjs";
 import { logNeedsTeam } from "../../lib/needsteam.mjs";
@@ -83,6 +83,8 @@ const runGated = async (req) => {
   let alreadyAnswered = false, recoveredId = "";
   if (!evtText.trim() && igApiOn() && username) { const r = await recoverLatest({ username }); evtText = r.text; recovered = evtText.trim().length; alreadyAnswered = !r.text && r.answered; recoveredId = r.ids?.[0] || ""; }
   console.log(`ig-in: recoveredFromInstagram=${recovered} chars`);
+  // L105: ManyChat sent no text, so what we have is only the newest thing she typed. Everything she wrote since our last message is in the real chat: use that when it holds ours and more.
+  if (sentLen === 0 && evtText.trim() && igApiOn() && username) { const r = await recoverLatest({ username, withinMs: 15 * 60_000, tries: 1 }); const merged = burstText(evtText, r.text); if (merged !== evtText) console.log("ig-in: read the earlier message(s) of this burst from the real chat"); evtText = merged; }
   console.log(`ig-in: fields=${Object.keys(evt).join(",")} textFromManyChat=${sentLen} chars, afterApiLookup=${String(evtText).trim().length} chars`); // lengths only, never the message itself
   const stripped = String(evtText).replace(/^\s*agenttest\b[\s:,.-]*/i, "").trim();
   const blankText = !String(evtText).trim(); // nothing readable arrived: a photo, or a typed message that did not come through
