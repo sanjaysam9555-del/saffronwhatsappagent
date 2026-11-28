@@ -878,4 +878,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: ManyChat sent the event without the message text, so the agent read it back from ManyChat, which only ever gives the newest thing the lead typed. Both of his messages (two events, seconds apart) were read as "But next week"; the first was never seen. Alone, "But next week" is no answer, so the question was asked again. Replaying the stage confirmed it: "But next week" alone gives exactly that reply, both messages together are taken as a phone call.
 - Rule: when the event comes without text, what she wrote since our last message is read from the real Instagram chat, and that is used when it holds what we have and more (burstText, lib/dupe.mjs); a message read twice in one burst is joined once (joinQueued, lib/igstate.mjs). Meta can lag, so a chat that does not hold what we have changes nothing.
 - Test: Two messages in a burst (L105)
-- Commit: c2fc348
+- Commit: b14ad5b
