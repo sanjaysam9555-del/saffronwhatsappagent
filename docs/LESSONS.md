@@ -879,3 +879,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: when the event comes without text, what she wrote since our last message is read from the real Instagram chat, and that is used when it holds what we have and more (burstText, lib/dupe.mjs); a message read twice in one burst is joined once (joinQueued, lib/igstate.mjs). Meta can lag, so a chat that does not hold what we have changes nothing.
 - Test: Two messages in a burst (L105)
 - Commit: b14ad5b
+
+## L106 A new lead gave her number and asked for WhatsApp, and was asked again how we can help
+- Date: 2026-11-28
+- Chat: Kasturi Nadar (Instagram), 7:05 PM IST, a reply to an ad. She sent "9769535235" and then "Can we connect on WhatsApp". The agent answered "Hi Kasturi! Welcome to Saffron Collective. How can we help you?" and nothing more; she waited hours.
+- Went wrong: the front desk (Claude reading a first message) judged that it could not tell what she wanted and chose the fixed welcome that asks how we can help. But she had told us: her number, and that she wants WhatsApp. The number was not kept, and because a lead who has only been welcomed holds no questions she did not appear in the connector's lists, so the owner could not even find her by name or handle.
+- Rule: when the front desk cannot tell what a new lead wants but she has given a readable number and asked to connect on WhatsApp, her number is kept (her record and the sheet) and she is answered: thanked for the number, told yes we can connect on WhatsApp and that the team will message her there, and asked once what she is planning (whatsappAskText, lib/media.mjs, in the "open" case of ig-process-background). The owner's find now also finds a lead who has only been welcomed, and save_number keeps a number she gave in the chat for such a lead. The team is not alerted and the welcome is not changed for other messages (the owner's choice).
+- Test: A new lead who gives her number and asks for WhatsApp (L106)
+- Commit: 11d8a30

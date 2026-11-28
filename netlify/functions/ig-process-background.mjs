@@ -11,11 +11,11 @@ import { callBookedParams } from "../../lib/leadfields.mjs";
 import { recordQuestion, answerFromPlaybook, logExchange } from "../../lib/playbook.mjs";
 import { holdContact, resumeOnNumber, resumeOnCallAnswer, resumeAfterAddition } from "../../lib/qualify.mjs";
 import { extractFields, understandChat, draftOpening, draftAck, draftHold, draftAfter, classifySenderDetail, draftBudgetAnswer, draftClarify, draftFlowAnswer } from "../../lib/claude.mjs";
-import { newState, advance, numberInChat, pendingQuestion, serviceLine, ORDER, doneContext, applyAfter, CORRECTION } from "../../lib/qualify.mjs";
+import { newState, advance, prefersText, numberInChat, pendingQuestion, serviceLine, ORDER, doneContext, applyAfter, CORRECTION } from "../../lib/qualify.mjs";
 import { calendarEnabled, offerSlots, bookConsult, moveConsult, addGuest, slotStillFree } from "../../lib/calendar.mjs";
 import { recordCall, callRecord, touchCall } from "../../lib/calls.mjs";
 import { startConsult, consultTurn, detailsText, fastTrack, wantsCall, extractEmail, wantsReschedule, wantsCancel, startReschedule, addLateContact } from "../../lib/consult.mjs";
-import { isMediaOnly, recordMedia, REF_THANKS, REF_UNSURE, REF_NOTE, refOpen, greetingText } from "../../lib/media.mjs";
+import { isMediaOnly, recordMedia, REF_THANKS, REF_UNSURE, REF_NOTE, refOpen, greetingText, whatsappAskText } from "../../lib/media.mjs";
 import { greetName } from "../../lib/leadfields.mjs";
 import { identifyLead } from "../../lib/adopt.mjs";
 import { sendInstagramText, getInstagramLastText, getInstagramInfo, parseManychatEvent } from "../../lib/manychat.mjs";
@@ -530,6 +530,15 @@ const runGated = async (req) => {
         return ok();
       }
       if (act?.kind === "open") { // we cannot tell what they want yet: the fixed welcome asks, and their answer decides what happens next
+        // L106: but a new lead who gave her number and asked to connect on WhatsApp has told us what she wants: keep the number and answer that, do not ask again how we can help.
+        const given = extractPhone(text);
+        if (given.status === "ok" && prefersText(text)) {
+          const nq = { ...newState({ number: `+${given.number}` }, "Instagram", "instagram"), greeted: true, notes: "Asked to connect on WhatsApp" };
+          await saveIg(sid, { greeted: true, q: nq });
+          await upsertInstagramLead(sid, name || label, nq, { notes: nq.notes, lastMsg: text.slice(0, 200) });
+          if (await allow(`igreply:${sid}:open`, 6 * HOUR)) { await send(whatsappAskText(who)); await incr("ig_whatsapp_asks"); }
+          return ok();
+        }
         await saveIg(sid, { greeted: true });
         if (await allow(`igreply:${sid}:open`, 6 * HOUR)) { await send(greetingText(who)); await incr("ig_open_greetings"); }
         else await toHuman("who-is-this", false); // still unclear after we asked: a person should look

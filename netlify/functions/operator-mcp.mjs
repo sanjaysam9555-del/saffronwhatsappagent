@@ -1,7 +1,10 @@
 import { withChat } from "../../lib/readgate.mjs";
 import { handleRpc, keyOk } from "../../lib/mcpops.mjs";
 import { listContacts } from "../../lib/contacts.mjs";
-import { listIgContacts } from "../../lib/igstate.mjs";
+import { listIgContacts, saveIg } from "../../lib/igstate.mjs";
+import { extractPhone } from "../../lib/phone.mjs";
+import { newState } from "../../lib/qualify.mjs";
+import { upsertInstagramLead } from "../../lib/sheet.mjs";
 import { ownerDeps, igRead } from "../../lib/operatordeps.mjs";
 import { previewText } from "../../lib/catchup.mjs";
 import { safeReply } from "../../lib/operator.mjs";
@@ -25,7 +28,7 @@ const deps = {
     if (!q) return [];
     const digits = q.replace(/\D/g, "");
     const out = [];
-    const [wa, ig] = await Promise.all([listContacts(), listIgContacts()]); // both lists at once (L100)
+    const [wa, ig] = await Promise.all([listContacts(), listIgContacts(600, { all: true })]); // both lists at once (L100)
     for (const [id, c] of wa) if ((digits.length >= 7 && last10(id) === digits.slice(-10)) || (digits.length < 7 && String(c.name || "").toLowerCase().includes(q))) out.push({ channel: "WhatsApp", id, name: c.name || "", c });
     for (const c of ig) if (c.sid === q || String(c.username || "").toLowerCase() === q || (digits.length < 7 && String(c.name || "").toLowerCase().includes(q))) out.push({ channel: "Instagram", id: c.sid, name: c.name || (c.username ? `@${c.username}` : ""), c });
     return out;
@@ -88,6 +91,19 @@ const deps = {
   },
   answerLead: (waId) => ownerDeps.answerLast(waId),
   setPaused: (f, paused) => ownerDeps.setPaused(f, paused),
+  // L106: the number a lead gave in the chat is kept for her (she may hold no questions yet, as a lead who only got the welcome). Sends nothing.
+  saveNumber: async (f, raw) => {
+    const ph = extractPhone(raw);
+    if (ph.status !== "ok") return { ok: false, why: "that is not a phone number I can read" };
+    const c = f.c || {};
+    const have = c.q?.fields?.number;
+    if (have && !/^(pending|shared in this chat)$/i.test(String(have))) return { ok: false, why: `a number is already saved (${have})` };
+    const number = `+${ph.number}`;
+    const q = c.q ? { ...c.q, fields: { ...c.q.fields, number } } : { ...newState({ number }, "Instagram", "instagram"), greeted: true, notes: "Number saved by the owner" };
+    await saveIg(f.id, { q, greeted: true });
+    await upsertInstagramLead(f.id, f.name || (c.username ? `@${c.username}` : f.id), q, { notes: q.notes, lastMsg: "(number saved by the owner)" });
+    return { ok: true, number };
+  },
   // One message in the owner's words: the same safety rules as an order from WhatsApp, a closed window refused, and one message per lead every five minutes.
   sendTo: async (f, text) => {
     const v = safeReply(text);

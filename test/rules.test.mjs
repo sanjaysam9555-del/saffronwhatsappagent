@@ -2336,7 +2336,7 @@ test("Slow lookup (L100): every saved contact is not read one after another, so 
   assert.equal(wa.length, 150); assert.equal(wa[0][0], "1000");
   assert.ok(Date.now() - t1 < 1200, "the WhatsApp contacts are read together too");
   const { readFileSync } = await import("node:fs");
-  assert.match(readFileSync(new URL("../netlify/functions/operator-mcp.mjs", import.meta.url), "utf8"), /Promise\.all\(\[listContacts\(\), listIgContacts\(\)\]\)/);
+  assert.match(readFileSync(new URL("../netlify/functions/operator-mcp.mjs", import.meta.url), "utf8"), /Promise\.all\(\[listContacts\(\), listIgContacts\(600, \{ all: true \}\)\]\)/);
 });
 
 test("Deleted ManyChat contact (L101): a lead ManyChat no longer has is still written to through the Instagram API, and only for that reason", async () => {
@@ -2553,4 +2553,39 @@ test("Two messages in a burst (L105): when ManyChat gives only the newest, the e
   // The handler uses it, only when the webhook came without text and the real chat can be read.
   const src = (await import("node:fs")).readFileSync(new URL("../netlify/functions/ig-process-background.mjs", import.meta.url), "utf8");
   assert.match(src, /sentLen === 0 && evtText\.trim\(\) && igApiOn\(\) && username[\s\S]{0,200}recoverLatest\([\s\S]{0,200}burstText\(evtText, r\.text\)/);
+});
+
+test("A new lead who gives her number and asks for WhatsApp (L106): her number is kept and her request is answered, not a welcome that asks again how we can help", async () => {
+  const { whatsappAskText, greetingText } = await import("../lib/media.mjs");
+  const { prefersText, newState, advance } = await import("../lib/qualify.mjs");
+  const { extractPhone } = await import("../lib/phone.mjs");
+  const { checkOutgoing } = await import("../lib/guard.mjs");
+  const { listIgContacts } = await import("../lib/igstate.mjs");
+  const { callTool } = await import("../lib/mcpops.mjs");
+  // Kasturi: "9769535235" then "Can we connect on WhatsApp" (both reach the agent as one burst).
+  const text = "9769535235\nCan we connect on WhatsApp";
+  assert.equal(extractPhone(text).status, "ok"); assert.equal(prefersText(text), true);
+  const reply = whatsappAskText("Kasturi");
+  assert.match(reply, /^Thank you, Kasturi, we have your number\./); assert.match(reply, /connect on WhatsApp[\s\S]*team will message you there/); assert.match(reply, /what you are planning/);
+  assert.doesNotMatch(reply, /How can we help you\?/, "not the welcome that asks again");
+  assert.equal(reply.match(/\u{1F33C}/gu).length, 1, "at most one flower");
+  assert.equal(whatsappAskText(""), reply.replace("Thank you, Kasturi,", "Thank you,"));
+  assert.notEqual(checkOutgoing({ msg: reply, lastIn: text }).ok, false, "the guard lets it through");
+  // Her number is the saved number, and her next answer carries on with the questions without welcoming her again.
+  const q = { ...newState({ number: `+${extractPhone(text).number}` }, "Instagram", "instagram"), greeted: true };
+  assert.equal(q.fields.number, "+919769535235");
+  const next = advance(q, "Wedding in March, about 200 guests in Delhi", { occasion: "Wedding", guests: "200", location: "Delhi", date: "March" }, "Kasturi", "", "", "");
+  assert.equal(next.kind, "ask"); assert.doesNotMatch(next.reply, /Welcome to Saffron/);
+  // The handler does it only in the "cannot tell what they want" case, for a valid number plus a request for WhatsApp.
+  const src = (await import("node:fs")).readFileSync(new URL("../netlify/functions/ig-process-background.mjs", import.meta.url), "utf8");
+  assert.match(src, /act\?\.kind === "open"[\s\S]{0,700}given\.status === "ok" && prefersText\(text\)[\s\S]{0,700}whatsappAskText\(who\)/);
+  // A lead who only got the welcome holds no questions: the owner can still find her, and save the number she gave.
+  const st = { list: async () => ({ blobs: [{ key: "c:1" }, { key: "c:2" }] }), get: async (k) => (k === "c:1" ? { username: "kastur_nadar", greeted: true } : { username: "x", q: { stage: "asking" } }) };
+  assert.deepEqual((await listIgContacts(600, { st })).map((c) => c.sid), ["2"], "the list of questions-holders is unchanged");
+  assert.deepEqual((await listIgContacts(600, { st, all: true })).map((c) => c.sid), ["1", "2"]);
+  const saved = [];
+  const deps = { find: async () => [{ channel: "Instagram", id: "1", name: "Kasturi Nadar", c: { username: "kastur_nadar" } }], saveNumber: async (f, n) => { saved.push([f.id, n]); return { ok: true, number: "+919769535235" }; } };
+  const r = await callTool("save_number", { who: "@kastur_nadar", number: "9769535235" }, deps);
+  assert.match(r.content[0].text, /Saved \+919769535235 for Kasturi Nadar/); assert.deepEqual(saved, [["1", "9769535235"]]);
+  assert.equal((await callTool("save_number", { who: "x", number: "1" }, { find: async () => [{ channel: "WhatsApp", id: "9", name: "A", c: {} }] })).isError, true, "Instagram chats only");
 });
