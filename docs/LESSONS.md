@@ -894,4 +894,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: the rule for this existed since L85 (a refusal like "here only" is acknowledged with "No problem, we will continue right here." and kept as "Not shared"), but when Claude has read the chat, the message carries a marker (readIntent, added in L88). The number step counted that marker as "she answered something else", so the refusal branch was never reached: no acknowledgement, and the number stayed "Pending" (so it could be asked for again). Replaying her message with the marker reproduced the reply exactly.
 - Rule: markers that describe how Claude read a message (readIntent, confused) never count as an answer to another question; a refusal of the number is acknowledged and kept as "Not shared" whether or not Claude has read the chat (aboutOther, lib/qualify.mjs).
 - Test: Declining to give a number (L107)
-- Commit: c83079c
+- Commit: 51397b2
