@@ -462,7 +462,7 @@ test("a lead who was already greeted is not welcomed a second time", () => {
 const NOW = Date.parse("2026-10-22T12:00:00Z"); // Thu 22 Oct, 5:30 pm IST
 const IST = (iso) => Date.parse(`${iso}+05:30`);
 
-test("call slots follow the schedule: hours, 4h notice, buffer, 4 a day", async () => {
+test("call slots follow the schedule: hours, 4h notice, buffer, 6 a day", async () => {
   const { freeSlots, fmtIST, pickOffers } = await import("../lib/calendar.mjs");
   const free = freeSlots({ now: NOW });
   assert.equal(fmtIST(free[0]), "Fri, 23 Oct, 11:30 am"); // nothing left on Thursday (4h notice, hours end 7:30 pm)
@@ -470,8 +470,9 @@ test("call slots follow the schedule: hours, 4h notice, buffer, 4 a day", async 
   // a busy event 11:30-12:00 blocks that slot and the 30-minute buffer after it
   const busy = [{ start: IST("2026-10-23T11:30:00"), end: IST("2026-10-23T12:00:00") }];
   assert.equal(fmtIST(freeSlots({ now: NOW, busy })[0]), "Fri, 23 Oct, 12:30 pm");
-  // four consultations already on Friday: Friday is skipped
-  assert.equal(fmtIST(freeSlots({ now: NOW, perDay: { "2026-10-23": 4 } })[0]), "Sat, 24 Oct, 11:00 am");
+  // six consultations already on Friday: Friday is skipped (four no longer is, L110)
+  assert.equal(fmtIST(freeSlots({ now: NOW, perDay: { "2026-10-23": 6 } })[0]), "Sat, 24 Oct, 11:00 am");
+  assert.equal(fmtIST(freeSlots({ now: NOW, perDay: { "2026-10-23": 4 } })[0]), "Fri, 23 Oct, 11:30 am");
   // Sunday has an evening window
   assert.ok(free.some((s) => fmtIST(s) === "Sun, 25 Oct, 7:30 pm"));
   const offers = pickOffers(free);
@@ -574,7 +575,7 @@ test("a lead who wants another day is offered times from that day, not sent to t
   assert.equal(parseRequest("tomorrow evening", NOW).dayMs, IST("2026-10-23T00:00:00"));
   assert.equal(parseRequest("hmm not sure", NOW), null);
 
-  const perDay = { "2026-10-27": 4 }; // Tuesday 27 Oct is full
+  const perDay = { "2026-10-27": 6 }; // Tuesday 27 Oct is full (six calls, L110)
   const deps = {
     now: () => NOW,
     offer: async (req) => (req ? pickFor(freeSlots({ now: NOW, perDay, from: req.dayMs }), req) : pickOffers(freeSlots({ now: NOW, perDay }))),
@@ -2709,4 +2710,20 @@ test("WhatsApp first contact (L109): a lead who gave her number and asked to con
   const out = await callTool("save_number", { who: "@kastur_nadar", number: "9769535235", whatsapp: true }, { find: async () => [{ channel: "Instagram", id: "1", name: "Kasturi Nadar", c: { username: "kastur_nadar" } }], saveNumber: async (f, n, o) => { seen.push([n, o.whatsapp]); return { ok: true, number: "+919769535235" }; } });
   assert.deepEqual(seen, [["9769535235", true]]);
   assert.match(out.content[0].text, /marked as asking for WhatsApp/);
+});
+
+test("Call dates (L110): six calls a day, so a week that is full at four still has times, and a day with six is skipped", async () => {
+  const { freeSlots, pickOffers, fmtIST, MAX_PER_DAY } = await import("../lib/calendar.mjs");
+  assert.equal(MAX_PER_DAY, 6);
+  // 29 Nov: the Founders' wedding runs Mon 30 Nov to Wed 2 Dec, and 3 to 6 Dec each hold four calls (a full week at the old limit of four).
+  const now = IST("2026-11-29T13:30:00");
+  const busy = [{ start: IST("2026-11-30T09:00:00"), end: IST("2026-12-02T22:00:00") }, { start: IST("2026-11-29T10:30:00"), end: IST("2026-11-29T17:30:00") }];
+  const four = { "2026-12-03": 4, "2026-12-04": 4, "2026-12-05": 4, "2026-12-06": 4 };
+  const free = freeSlots({ now, busy, perDay: four });
+  const days = new Set(free.map((s) => fmtIST(s).split(",").slice(0, 2).join(",")));
+  for (const d of ["Thu, 3 Dec", "Fri, 4 Dec", "Sat, 5 Dec", "Sun, 6 Dec"]) assert.ok(days.has(d), `${d} still has times`);
+  assert.ok(pickOffers(free).some((s) => /^(Thu, 3 Dec|Fri, 4 Dec)/.test(fmtIST(s))), "the dates offered come back from 7-10 Dec to this week");
+  // A day that has six is full.
+  const six = freeSlots({ now, busy, perDay: { ...four, "2026-12-03": 6 } });
+  assert.ok(!six.some((s) => fmtIST(s).startsWith("Thu, 3 Dec")));
 });

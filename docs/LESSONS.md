@@ -911,3 +911,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: a lead who gave her number and asked to connect on WhatsApp (the note "Asked to connect on WhatsApp" on her sheet row) gets the WhatsApp chat started by the agent: within 10 am to 8 pm, within one job run, the approved quiet follow-up template goes to her number. The real chat that was read is her Instagram chat, and Claude is handed it (contextCheck) before anything is sent. Nothing is sent when that chat cannot be read, when Claude says no, when she is already with us on WhatsApp, or when the chat is stopped. Her reply is answered in context (followOpen). The owner can mark such a lead with save_number whatsapp:true.
 - Test: WhatsApp first contact (L109)
 - Commit: 94bc83f
+
+## L110 Call dates were offered 8 to 12 days ahead: the Founders' calendar was full at four calls a day
+- Date: 2026-11-29
+- Chat: Vaibhav (and others). Times were offered on 7, 10 and 11 Dec while the leads wanted a call that week, and leads forget when the call is that far away.
+- Went wrong: not a mistake in the text. The Founders' calendar had a three-day wedding (30 Nov to 2 Dec), and 3 to 6 Dec each already held four calls, the daily limit copied from the Google appointment schedule. So the first open day was 7 Dec.
+- Rule: the agent books up to six calls a day (MAX_PER_DAY in lib/calendar.mjs, raised from four by the owner). The 30-minute buffer stays: the cap, not the buffer, was what filled those days. The Google appointment schedule is the owner's to change.
+- Test: Call dates (L110)
+- Commit: pending
