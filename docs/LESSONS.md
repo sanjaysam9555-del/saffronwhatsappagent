@@ -926,4 +926,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: operator-mcp.mjs used WA_ASKED_NOTE without importing it from lib/leadfields.mjs. The import was missing from the committed file and the tests never ran that line, so it only showed on the live connector.
 - Rule: a lib constant used in a function file must be imported there; a test now checks every function and lib file for it.
 - Test: Every lib constant a function file uses is imported there
-- Commit: pending
+- Commit: 80b620a
