@@ -887,3 +887,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: when the front desk cannot tell what a new lead wants but she has given a readable number and asked to connect on WhatsApp, her number is kept (her record and the sheet) and she is answered: thanked for the number, told yes we can connect on WhatsApp and that the team will message her there, and asked once what she is planning (whatsappAskText, lib/media.mjs, in the "open" case of ig-process-background). The owner's find now also finds a lead who has only been welcomed, and save_number keeps a number she gave in the chat for such a lead. The team is not alerted and the welcome is not changed for other messages (the owner's choice).
 - Test: A new lead who gives her number and asks for WhatsApp (L106)
 - Commit: 39011a6
+
+## L107 "You can share me here only" was passed over: the question moved on and the number stayed "Pending"
+- Date: 2026-11-29
+- Chat: Anjali Jaiswal (Instagram). Asked "May I have your mobile number...?", she wrote "You can share me here only". The agent asked "Which city or destination are you considering?" with no acknowledgement.
+- Went wrong: the rule for this existed since L85 (a refusal like "here only" is acknowledged with "No problem, we will continue right here." and kept as "Not shared"), but when Claude has read the chat, the message carries a marker (readIntent, added in L88). The number step counted that marker as "she answered something else", so the refusal branch was never reached: no acknowledgement, and the number stayed "Pending" (so it could be asked for again). Replaying her message with the marker reproduced the reply exactly.
+- Rule: markers that describe how Claude read a message (readIntent, confused) never count as an answer to another question; a refusal of the number is acknowledged and kept as "Not shared" whether or not Claude has read the chat (aboutOther, lib/qualify.mjs).
+- Test: Declining to give a number (L107)
+- Commit: c83079c

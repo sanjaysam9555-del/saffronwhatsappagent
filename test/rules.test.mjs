@@ -2589,3 +2589,19 @@ test("A new lead who gives her number and asks for WhatsApp (L106): her number i
   assert.match(r.content[0].text, /Saved \+919769535235 for Kasturi Nadar/); assert.deepEqual(saved, [["1", "9769535235"]]);
   assert.equal((await callTool("save_number", { who: "x", number: "1" }, { find: async () => [{ channel: "WhatsApp", id: "9", name: "A", c: {} }] })).isError, true, "Instagram chats only");
 });
+
+test("Declining to give a number (L107): when Claude has read the message, \"share me here only\" is still taken as a refusal and acknowledged, not passed over", async () => {
+  const { advance, newState } = await import("../lib/qualify.mjs");
+  const mk = () => ({ ...newState({ occasion: "Wedding", date: "April end" }, "Instagram", "instagram"), stage: "asking", asked: "number", greeted: true });
+  // Anjali: asked "May I have your mobile number...?", she wrote "You can share me here only". Claude's reading adds readIntent to what the handler passes in.
+  for (const ex of [{}, { readIntent: "answering" }, { readIntent: "other" }, { readIntent: "confused", confused: true }]) {
+    const r = advance(mk(), "You can share me here only", ex, "Anjali", "", "", "");
+    assert.match(r.reply, /^No problem, we will continue right here\./, `acknowledged (reading: ${JSON.stringify(ex)})`);
+    assert.match(r.reply, /Which city or destination/, "and the questions carry on");
+    assert.equal(r.q.fields.number, "Not shared", "a refusal is kept as one, so the number is not asked for again");
+  }
+  assert.equal(advance(mk(), "I don't want to share my number", { readIntent: "answering" }, "Anjali", "", "", "").q.fields.number, "Not shared");
+  // An answer to something else still carries on and asks the number once more, as before.
+  assert.equal(advance(mk(), "Delhi", { readIntent: "answering", location: "Delhi" }, "Anjali", "", "", "").q.fields.number, "Pending");
+  assert.equal(advance(mk(), "about 200 guests", { readIntent: "answering", guests: "200" }, "Anjali", "", "", "").q.fields.number, "Pending");
+});
