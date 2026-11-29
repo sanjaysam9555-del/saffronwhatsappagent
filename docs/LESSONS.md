@@ -902,4 +902,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: the front desk read him as a client and started the client questions. He is a business that wants to rent from us for its own event, and none of the client flow (questions, summary, call times) applies to him.
 - Rule: a business or professional (event manager, planner, agency, company, brand) who wants to hire, rent or buy from us for its own event or client, or offers a collaboration or to promote us, is a business enquiry: one reply that thanks them, asks only for the event details we do not already have (one safe question, from Claude's reading of the chat), says the team will get back to them as soon as possible and gives the number to call, then the chat is held for the team and the team is alerted (business-enquiry). No client questions, no summary, no call times, no Meet-or-phone question.
 - Test: Business enquiry (L108)
-- Commit: pending
+- Commit: b722fec
