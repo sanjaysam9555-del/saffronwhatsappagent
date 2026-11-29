@@ -2727,3 +2727,26 @@ test("Call dates (L110): six calls a day, so a week that is full at four still h
   const six = freeSlots({ now, busy, perDay: { ...four, "2026-12-03": 6 } });
   assert.ok(!six.some((s) => fmtIST(s).startsWith("Thu, 3 Dec")));
 });
+
+test("Every lib constant a function file uses is imported there (L111: WA_ASKED_NOTE was used in operator-mcp but never imported)", async () => {
+  const { readdirSync, readFileSync } = await import("node:fs");
+  const consts = new Set();
+  for (const f of readdirSync(new URL("../lib/", import.meta.url)).filter((x) => x.endsWith(".mjs"))) {
+    for (const m of readFileSync(new URL(`../lib/${f}`, import.meta.url), "utf8").matchAll(/^export const ([A-Z][A-Z0-9_]{3,}) =/gm)) consts.add(m[1]);
+  }
+  const bad = [];
+  for (const dir of ["../netlify/functions/", "../lib/"]) {
+    for (const f of readdirSync(new URL(dir, import.meta.url)).filter((x) => x.endsWith(".mjs"))) {
+      const full = readFileSync(new URL(`${dir}${f}`, import.meta.url), "utf8");
+      // code only: no comments, no quoted text, no process.env.NAME
+      const code = full.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "").replace(/process\.env\.[A-Z0-9_]+/g, "").replace(/"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`/g, '""');
+      const src = full;
+      for (const c of consts) {
+        if (!new RegExp(`\\b${c}\\b`).test(code)) continue;
+        const defined = new RegExp(`(const|let|var|function)\\s+${c}\\b`).test(src) || new RegExp(`import[^;]*\\b${c}\\b[^;]*from`, "s").test(src);
+        if (!defined) bad.push(`${dir}${f}: ${c}`);
+      }
+    }
+  }
+  assert.deepEqual(bad, []);
+});

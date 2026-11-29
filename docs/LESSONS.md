@@ -919,3 +919,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: the agent books up to six calls a day (MAX_PER_DAY in lib/calendar.mjs, raised from four by the owner). The 30-minute buffer stays: the cap, not the buffer, was what filled those days. The Google appointment schedule is the owner's to change.
 - Test: Call dates (L110)
 - Commit: 3debd7f
+
+## L111 The "save her number for WhatsApp" tool crashed after the deploy: a constant was used but never imported
+- Date: 2026-11-29
+- Chat: Kasturi (@kastur_nadar). After the L109 deploy, save_number with whatsapp:true answered "WA_ASKED_NOTE is not defined".
+- Went wrong: operator-mcp.mjs used WA_ASKED_NOTE without importing it from lib/leadfields.mjs. The import was missing from the committed file and the tests never ran that line, so it only showed on the live connector.
+- Rule: a lib constant used in a function file must be imported there; a test now checks every function and lib file for it.
+- Test: Every lib constant a function file uses is imported there
+- Commit: pending

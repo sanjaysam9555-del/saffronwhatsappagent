@@ -11,6 +11,7 @@ import { safeReply } from "../../lib/operator.mjs";
 import { withSendLock } from "../../lib/sendlock.mjs";
 import { listInstagramChats, probeInstagramSend, igApiOn } from "../../lib/igapi.mjs";
 import { reportText } from "../../lib/idbackfill.mjs";
+import { WA_ASKED_NOTE } from "../../lib/leadfields.mjs";
 import { getStore } from "@netlify/blobs";
 
 // The operator as a connector (L73). Add in Claude: Settings > Connectors > Add custom connector, address
