@@ -92,14 +92,17 @@ const deps = {
   answerLead: (waId) => ownerDeps.answerLast(waId),
   setPaused: (f, paused) => ownerDeps.setPaused(f, paused),
   // L106: the number a lead gave in the chat is kept for her (she may hold no questions yet, as a lead who only got the welcome). Sends nothing.
-  saveNumber: async (f, raw) => {
+  saveNumber: async (f, raw, { whatsapp = false } = {}) => {
     const ph = extractPhone(raw);
     if (ph.status !== "ok") return { ok: false, why: "that is not a phone number I can read" };
     const c = f.c || {};
     const have = c.q?.fields?.number;
-    if (have && !/^(pending|shared in this chat)$/i.test(String(have))) return { ok: false, why: `a number is already saved (${have})` };
+    const real = have && !/^(pending|shared in this chat|not shared)$/i.test(String(have));
+    // Marking her as asking for WhatsApp (L109) may repeat the number we already hold; a different number is never overwritten.
+    if (real && !(whatsapp && String(have).replace(/\D/g, "") === ph.number)) return { ok: false, why: `a number is already saved (${have})` };
     const number = `+${ph.number}`;
-    const q = c.q ? { ...c.q, fields: { ...c.q.fields, number } } : { ...newState({ number }, "Instagram", "instagram"), greeted: true, notes: "Number saved by the owner" };
+    let q = c.q ? { ...c.q, fields: { ...c.q.fields, number } } : { ...newState({ number }, "Instagram", "instagram"), greeted: true, notes: "Number saved by the owner" };
+    if (whatsapp && !String(q.notes || "").includes(WA_ASKED_NOTE)) q = { ...q, notes: [q.notes, WA_ASKED_NOTE].filter(Boolean).join(" / ").slice(0, 400) };
     await saveIg(f.id, { q, greeted: true });
     await upsertInstagramLead(f.id, f.name || (c.username ? `@${c.username}` : f.id), q, { notes: q.notes, lastMsg: "(number saved by the owner)" });
     return { ok: true, number };

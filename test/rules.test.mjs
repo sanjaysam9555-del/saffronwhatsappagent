@@ -2647,3 +2647,66 @@ test("Business enquiry (L108): an event manager who wants to rent furniture from
   assert.match(fs.readFileSync(new URL("../netlify/functions/ig-process-background.mjs", import.meta.url), "utf8"), /act\?\.kind === "business"\) \{ await businessNow\(act\)/);
   assert.match(fs.readFileSync(new URL("../netlify/functions/wati-process-background.mjs", import.meta.url), "utf8"), /act\.kind === "business"\) \{ await businessNow\(act\)/);
 });
+
+test("WhatsApp first contact (L109): a lead who gave her number and asked to connect on WhatsApp gets the WhatsApp chat started by the agent, with the Instagram chat as the chat that was read", async () => {
+  const { assess, WA_ASKED_NOTE } = await import("../lib/leadfields.mjs");
+  const { stage, CFG } = await import("../netlify/functions/lead-followup.mjs");
+  const { firstWhatsApp } = await import("../lib/wafirst.mjs");
+  const row = (notes, extra = {}) => { const r = []; r[0] = "Kasturi Nadar"; r[1] = "+919769535235"; r[10] = notes; r[16] = "601933160"; Object.assign(r, extra); return r; };
+  // The job: a lead who asked for WhatsApp is not left waiting 12 quiet hours, and nothing goes at night.
+  const asked = assess(row(WA_ASKED_NOTE));
+  assert.equal(asked.waAsked, true);
+  assert.equal(stage(asked, 60_000, true), "SEND_WA_FIRST", "within sending hours, at once");
+  assert.equal(stage(asked, 60_000, false), "WAIT", "not at night");
+  assert.equal(stage(asked, 20 * 3600_000, true), "SEND_WA_FIRST");
+  // Anyone else is unchanged.
+  const plain = assess(row("Number saved by the owner"));
+  assert.equal(plain.waAsked, false);
+  assert.equal(stage(plain, 60_000, true), "WAIT");
+  assert.notEqual(stage(assess(row("")), 60_000, true), "SEND_WA_FIRST");
+  assert.equal(assess([ "X", "", "", "", "", "", "", "", "", "", WA_ASKED_NOTE ]).waAsked, false, "no number, no WhatsApp message");
+  // firstWhatsApp: reads her Instagram chat, Claude checks it, the approved quiet template goes, and her reply is ours to answer.
+  const calls = [];
+  const mk = (over = {}) => ({
+    template: () => "quiet_followup_1",
+    getIg: async () => ({ username: "kastur_nadar" }),
+    getContact: async () => null,
+    getInstagramHistory: async () => [{ from: "customer", text: "Can we connect on WhatsApp", t: 1 }, { from: "us", text: "Thank you, Kasturi, we have your number.", t: 2 }],
+    getIgHistory: async () => [],
+    mergeHistory: (real, own) => [...(real || []), ...(own || [])],
+    contextCheck: async (a) => { calls.push(["check", a.channel, a.to, a.history.length]); return { send: true, why: "ok" }; },
+    saveContact: async (id, p) => { calls.push(["save", id, Object.keys(p).sort().join(",")]); },
+    sendTemplate: async (id, t, params, why) => { calls.push(["send", id, t, params.first_name, why]); },
+    now: () => 1000,
+    ...over,
+  });
+  const r = await firstWhatsApp({ waId: "919769535235", name: "Kasturi Nadar", mcId: "601933160" }, mk());
+  assert.equal(r.sent, true);
+  assert.deepEqual(calls.find((c) => c[0] === "check"), ["check", "WhatsApp", "919769535235", 2], "Claude was handed the Instagram chat");
+  assert.deepEqual(calls.find((c) => c[0] === "send"), ["send", "919769535235", "quiet_followup_1", "Kasturi", "whatsapp-first"]);
+  assert.ok(calls.some((c) => c[0] === "save" && /followOpen/.test(c[2])), "her reply is read in context");
+  assert.ok(calls.findIndex((c) => c[0] === "check") < calls.findIndex((c) => c[0] === "send"), "the check comes before the send");
+  // Nothing is sent when: no template, the Instagram chat cannot be read, Claude says no, she is already with us, or the chat is stopped.
+  const none = async (over) => { calls.length = 0; const x = await firstWhatsApp({ waId: "919769535235", name: "K", mcId: "1" }, mk(over)); assert.equal(x.sent, false); assert.ok(!calls.some((c) => c[0] === "send")); return x.why; };
+  assert.match(await none({ template: () => "" }), /no quiet follow-up template/);
+  assert.match(await none({ getInstagramHistory: async () => null }), /could not be read/);
+  assert.match(await none({ contextCheck: async () => ({ send: false, why: "she already got a call" }) }), /Claude said not to send/);
+  assert.match(await none({ getContact: async () => ({ lastIn: 5 }) }), /already on WhatsApp/);
+  assert.match(await none({ getContact: async () => ({ humanSpoke: true }) }), /already on WhatsApp/);
+  assert.match(await none({ getIg: async () => ({ username: "k", esc: true }) }), /stopped or with the team/);
+  // The job runs it inside the one-rule gate; the owner can mark a lead who asked for WhatsApp (save_number whatsapp:true), which keeps her number and never overwrites a different one.
+  const fs = await import("node:fs");
+  const job = fs.readFileSync(new URL("../netlify/functions/lead-followup.mjs", import.meta.url), "utf8");
+  assert.match(job, /action === "SEND_WA_FIRST"[\s\S]{0,400}firstWhatsApp\(/);
+  assert.match(job, /export default \(\) => withChat\(/);
+  const mcp = fs.readFileSync(new URL("../netlify/functions/operator-mcp.mjs", import.meta.url), "utf8");
+  assert.match(mcp, /whatsapp && String\(have\)\.replace\(\/\\D\/g, ""\) === ph\.number/);
+  assert.match(mcp, /if \(whatsapp && !String\(q\.notes \|\| ""\)\.includes\(WA_ASKED_NOTE\)\)/);
+  const ig = fs.readFileSync(new URL("../netlify/functions/ig-process-background.mjs", import.meta.url), "utf8");
+  assert.ok(ig.includes(`notes: "${WA_ASKED_NOTE}"`), "the WhatsApp request from the chat writes the same note the job looks for");
+  const { callTool } = await import("../lib/mcpops.mjs");
+  const seen = [];
+  const out = await callTool("save_number", { who: "@kastur_nadar", number: "9769535235", whatsapp: true }, { find: async () => [{ channel: "Instagram", id: "1", name: "Kasturi Nadar", c: { username: "kastur_nadar" } }], saveNumber: async (f, n, o) => { seen.push([n, o.whatsapp]); return { ok: true, number: "+919769535235" }; } });
+  assert.deepEqual(seen, [["9769535235", true]]);
+  assert.match(out.content[0].text, /marked as asking for WhatsApp/);
+});

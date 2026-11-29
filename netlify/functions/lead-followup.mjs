@@ -9,6 +9,8 @@ import { contextCheck } from "../../lib/presend.mjs";
 import { testAllows } from "../../lib/testmode.mjs";
 import { incr } from "../../lib/metrics.mjs";
 import { sheetsClient, live } from "../../lib/sheet.mjs";
+import { firstWhatsApp } from "../../lib/wafirst.mjs";
+import { getInstagramHistory, mergeHistory } from "../../lib/igapi.mjs";
 import { COL, assess, rowFields, confirmParams, summaryLine, joinList, firstName, igNudgeText, suggestNudge, summaryChoice, waStateAfterSummary, waStateAfterFinish, chatHolds } from "../../lib/leadfields.mjs";
 import { newState, orderOf } from "../../lib/qualify.mjs";
 import { getIg, saveIg, getIgHistory } from "../../lib/igstate.mjs";
@@ -41,6 +43,7 @@ const NUDGE_TAB = "IG Nudges"; // Name | Priority | Missing | Their last text | 
 // What to do with one row. Pure, so the confirmed timings are testable.
 export function stage(a, quiet, inWindow, ctx = {}, cfg = CFG) {
   if (a.complete) return quiet <= cfg.instant || inWindow ? "SEND_SUMMARY" : "WAIT";
+  if (a.waAsked) return inWindow ? "SEND_WA_FIRST" : "WAIT"; // she asked to connect on WhatsApp and gave her number: the agent starts that chat now, not after 12 quiet hours (L109)
   if (quiet < cfg.quietAfter) return "WAIT";
   if (a.question) return "NUDGE_LIST"; // a person must answer it
   if (a.waId) return inWindow ? "SEND_FINISH" : "WAIT"; // they gave a number: take it to WhatsApp
@@ -104,6 +107,20 @@ const runGated = async () => {
         if (isLive) { await incr(metric); await afterSend?.(); }
       } catch (e) { console.error(`row ${sheetRow}:`, e.message); mark("FAILED", e.message.slice(0, 100)); }
     };
+
+    if (action === "SEND_WA_FIRST") {
+      if (sent >= max || !(await allow(`precheck:wafirst:${a.waId}`, 2 * H))) continue;
+      try {
+        const r = await firstWhatsApp({ waId: a.waId, name: row[COL.name], mcId }, {
+          template: () => (process.env.QUIET_TEMPLATES || "").split(",").map((x) => x.trim()).filter(Boolean)[0] || "",
+          getIg, getContact, getInstagramHistory, getIgHistory, mergeHistory, contextCheck, saveContact,
+          sendTemplate: sendTemplateMessage,
+        });
+        console.log(`row ${sheetRow}: WhatsApp first contact ${r.sent ? "sent" : `not sent (${r.why})`}`);
+        if (r.sent) { sent++; mark("WA_FIRST_SENT"); if (isLive) await incr("wa_first_contacts"); }
+      } catch (e) { console.error(`row ${sheetRow}: WhatsApp first contact failed:`, e.message); }
+      continue;
+    }
 
     // Read the chat before anything goes out: the team may already be talking to them (a call took place), they may be mid-questions with the agent or have
     // just written. Unreadable chat: send nothing. (L34)
