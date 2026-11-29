@@ -2605,3 +2605,45 @@ test("Declining to give a number (L107): when Claude has read the message, \"sha
   assert.equal(advance(mk(), "Delhi", { readIntent: "answering", location: "Delhi" }, "Anjali", "", "", "").q.fields.number, "Pending");
   assert.equal(advance(mk(), "about 200 guests", { readIntent: "answering", guests: "200" }, "Anjali", "", "", "").q.fields.number, "Pending");
 });
+
+test("Business enquiry (L108): an event manager who wants to rent furniture from us is not run through the client flow, gets one reply and the team is told", async () => {
+  process.env.ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY || "test";
+  const op = await import("../lib/operator.mjs");
+  const { businessReply } = await import("../lib/rules.mjs");
+  const { TEAM_CALL_NUMBER } = await import("../lib/facts.mjs");
+  const withTool = async (name, input, fn) => {
+    const real = globalThis.fetch;
+    globalThis.fetch = async () => ({ ok: true, json: async () => ({ content: [{ type: "tool_use", name, input }] }) });
+    try { return await fn(); } finally { globalThis.fetch = real; }
+  };
+  const route = (input) => withTool("acknowledge_business_enquiry", input, () => op.routeMessage({ channel: "Instagram", profileName: "Vaibhav Singh Bisht", text: "Hi this is vaibhav singh and I am a event manager i have an event on 6th dec for which I need some furniture on rent if you could provide me I will help you to promote you" }));
+  // Claude names the tool; the question it adds is kept only when it is one safe question.
+  assert.deepEqual(await route({ name: "Vaibhav", ask: "Could you tell us which furniture you need, in what quantity, and the venue?" }), { kind: "business", name: "Vaibhav", ask: "Could you tell us which furniture you need, in what quantity, and the venue?" });
+  assert.equal((await route({ name: "Vaibhav", ask: "Our rentals start at ₹5 lakh, what do you need?" })).ask, "", "no price in the question");
+  assert.equal((await route({ name: "Vaibhav", ask: "What do you need? Which venue?" })).ask, "", "one question only");
+  assert.equal((await route({ name: "Vaibhav" })).ask, "", "nothing to ask when they gave it all");
+  // The reply: thanks, the one question, the team will reply as soon as possible, a number to call. No Meet or phone question, no call times, no Founders' call.
+  const r = businessReply({ name: "Vaibhav", ask: "Could you tell us which furniture you need, in what quantity, and the venue?" });
+  assert.match(r, /^Hello Vaibhav, thank you for reaching out to Saffron Collective\. /);
+  assert.match(r, /which furniture you need/);
+  assert.match(r, /Our team will get back to you as soon as possible\. If you need anything, you can call us directly on /);
+  assert.match(TEAM_CALL_NUMBER, /^\+?[\d ]{10,16}$/, "a real number to call is set");
+  assert.ok(r.includes(TEAM_CALL_NUMBER));
+  assert.doesNotMatch(r, /Meet|phone call|Founders|slot|Which city/i);
+  assert.equal((r.match(/\u{1F33C}/gu) || []).length, 1, "one flower");
+  assert.doesNotMatch(businessReply({}), /undefined|null|\{\{/);
+  // The router offers the tool and tells Claude when to use it; both handlers act on it: one reply, the chat held for the team, the team alerted.
+  const fs = await import("node:fs");
+  const opSrc = fs.readFileSync(new URL("../lib/operator.mjs", import.meta.url), "utf8");
+  assert.match(opSrc, /toolDef\("acknowledge_business_enquiry"/);
+  assert.match(opSrc, /use acknowledge_business_enquiry\. Never ask the client questions, never offer call times/);
+  for (const [f, hold] of [["ig-process-background", /esc: true[\s\S]{0,120}escReason: "business-enquiry"/], ["wati-process-background", /esc: true[\s\S]{0,120}needs_human_reason: "business-enquiry"|needs_human_reason: "business-enquiry"/]]) {
+    const src = fs.readFileSync(new URL(`../netlify/functions/${f}.mjs`, import.meta.url), "utf8");
+    assert.match(src, /businessNow = async/, f);
+    assert.match(src, hold, f);
+    assert.match(src, /businessReply\(\{ name: b\.name \|\| who, ask: b\.ask \}\)/, f);
+    assert.match(src, /reason: "business-enquiry"/, f);
+  }
+  assert.match(fs.readFileSync(new URL("../netlify/functions/ig-process-background.mjs", import.meta.url), "utf8"), /act\?\.kind === "business"\) \{ await businessNow\(act\)/);
+  assert.match(fs.readFileSync(new URL("../netlify/functions/wati-process-background.mjs", import.meta.url), "utf8"), /act\.kind === "business"\) \{ await businessNow\(act\)/);
+});

@@ -2,7 +2,7 @@ import { withChat, noteRead, exemptFromGate, noteInbound, noteWhy, runTrace, cal
 import { logNoReply } from "../../lib/noreply.mjs";
 import { contextCheck } from "../../lib/presend.mjs";
 import { getRecentMessages } from "../../lib/wati.mjs";
-import { decide, ESCALATION_ACK, CLIENT, GREETING, OPTOUT, vendorWelcome, vendorReminder, jobReply, jobFollowReply, isOptOut, maybeOptOut } from "../../lib/rules.mjs";
+import { decide, ESCALATION_ACK, CLIENT, GREETING, OPTOUT, vendorWelcome, vendorReminder, businessReply, jobReply, jobFollowReply, isOptOut, maybeOptOut } from "../../lib/rules.mjs";
 import { hardMoney, isPriceQuestion, priceAnswer, isInclusionsQuestion, inclusionsAnswer, isPackageAsk, PACKAGE_CLARIFY, packageReply, HOLD_QUESTION, budgetLakhs, MIN_BUDGET_LAKHS, budgetQuestionKind } from "../../lib/facts.mjs";
 import { guidesFor, guideText, readingFor } from "../../lib/guides.mjs";
 import { extractPhone } from "../../lib/phone.mjs";
@@ -511,6 +511,12 @@ const runGated = async (req) => {
         if (await allow(`igreply:${sid}:vendor_signup`, 6 * HOUR)) { await send(vendorWelcome({ name: v.name || who, business: v.business })); await incr("vendor_links_sent"); }
         await logNeedsTeam({ channel: "Instagram", contact: label, name: name || label, reason: "looks-like-vendor", lastMsg: text });
       };
+      // A business that wants to hire or rent from us (an event manager needing furniture): one reply, then the team. No client questions or call times (Vaibhav, L108).
+      const businessNow = async (b) => {
+        await saveIg(sid, { kind: "business", greeted: true, esc: true, escAt: Date.now(), escReason: "business-enquiry" });
+        if (await allow(`igreply:${sid}:business`, 24 * HOUR)) { await send(businessReply({ name: b.name || who, ask: b.ask })); await incr("business_enquiries"); }
+        await logNeedsTeam({ channel: "Instagram", contact: label, name: name || label, reason: "business-enquiry", lastMsg: text, reply: "(asked for the event details, gave the number to call; the agent stays out)" });
+      };
       const HANDOVER_REASON = HANDOVER_REASON_IG;
       // The real chat from Instagram when it can be read (it includes what the team typed by hand); otherwise our own rolling record.
       let real = null;
@@ -522,6 +528,7 @@ const runGated = async (req) => {
       const history = mergeHistory(real, await getIgHistory(sid, { skipNewest: text }));
       const act = operatorOn() ? await routeMessage({ channel: "Instagram", profileName: name || username, text, history, state: { greeted: c.greeted } }) : null;
       if (act?.kind === "vendor") { await vendorWelcomeNow(act); return ok(); }
+      if (act?.kind === "business") { await businessNow(act); return ok(); }
       if (act?.kind === "job") { await jobSeekerNow(act.name); return ok(); }
       if (act?.kind === "intro") { // someone new at a business we probably already work with: a thank-you, no link, and the team updates the vendor record
         await saveIg(sid, { kind: "vendor", greeted: true });

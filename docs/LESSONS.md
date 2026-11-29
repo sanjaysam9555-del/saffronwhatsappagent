@@ -895,3 +895,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: markers that describe how Claude read a message (readIntent, confused) never count as an answer to another question; a refusal of the number is acknowledged and kept as "Not shared" whether or not Claude has read the chat (aboutOther, lib/qualify.mjs).
 - Test: Declining to give a number (L107)
 - Commit: 51397b2
+
+## L108 An event manager who only wanted furniture on rent was run through the wedding-client flow
+- Date: 2026-11-29
+- Chat: Vaibhav Singh Bisht (Instagram). "I am a event manager, I have an event on 6th dec for which I need some furniture on rent, if you could provide me I will help you to promote you." The agent answered "our Founders will answer it on the call", asked city, number and guests, showed a summary, asked Meet or phone, offered call times on 7, 10 and 11 Dec (after his event), and ended with the generic "A member of our team will get back to you shortly" when he objected.
+- Went wrong: the front desk read him as a client and started the client questions. He is a business that wants to rent from us for its own event, and none of the client flow (questions, summary, call times) applies to him.
+- Rule: a business or professional (event manager, planner, agency, company, brand) who wants to hire, rent or buy from us for its own event or client, or offers a collaboration or to promote us, is a business enquiry: one reply that thanks them, asks only for the event details we do not already have (one safe question, from Claude's reading of the chat), says the team will get back to them as soon as possible and gives the number to call, then the chat is held for the team and the team is alerted (business-enquiry). No client questions, no summary, no call times, no Meet-or-phone question.
+- Test: Business enquiry (L108)
+- Commit: pending

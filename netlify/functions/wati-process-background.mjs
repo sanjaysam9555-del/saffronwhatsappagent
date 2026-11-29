@@ -1,7 +1,7 @@
 import { withChat, noteInbound, noteWhy, runTrace, callerOf } from "../../lib/readgate.mjs";
 import { logNoReply } from "../../lib/noreply.mjs";
 import { contextCheck } from "../../lib/presend.mjs";
-import { decide, ESCALATION_ACK, CLIENT, vendorWelcome, vendorReminder, jobReply, jobFollowReply, RESUME_FILE, maybeOptOut } from "../../lib/rules.mjs";
+import { decide, ESCALATION_ACK, CLIENT, vendorWelcome, vendorReminder, businessReply, jobReply, jobFollowReply, RESUME_FILE, maybeOptOut } from "../../lib/rules.mjs";
 import { operatorOn, routeMessage, ownerCommand, isOwner, COMMAND_PREFIX } from "../../lib/operator.mjs";
 import { ownerDeps } from "../../lib/operatordeps.mjs";
 import { hardMoney, isPriceQuestion, priceAnswer, isInclusionsQuestion, inclusionsAnswer, isPackageAsk, PACKAGE_CLARIFY, packageReply, HOLD_QUESTION, budgetLakhs, MIN_BUDGET_LAKHS, budgetQuestionKind } from "../../lib/facts.mjs";
@@ -224,7 +224,15 @@ const runGated = async (req) => {
     if (await allow(`reply:${waId}:job`, 24 * HOUR)) { await agentSend(jobReply({ name: who0 || who })); await incr("job_enquiries"); }
     await logNeedsTeam({ waId, name, reason: "job-enquiry", lastMsg: text, reply: "(thank-you sent, no link)" });
   };
+  // A business that wants to hire or rent from us (an event manager needing furniture): one reply, then the team. No client questions or call times (Vaibhav, L108).
+  const businessNow = async (b) => {
+    await saveContact(waId, { kind: "business", greeted: true, esc: true, escText: text.slice(0, 160), escAt: Date.now() });
+    await updateContactAttributes(waId, { needs_human: "true", needs_human_reason: "business-enquiry" });
+    if (await allow(`reply:${waId}:business`, 24 * HOUR)) { await agentSend(businessReply({ name: b.name || who, ask: b.ask })); await incr("business_enquiries"); }
+    await logNeedsTeam({ waId, name, reason: "business-enquiry", lastMsg: text, reply: "(asked for the event details, gave the number to call; the agent stays out)" });
+  };
   const applyRoute = async (act) => {
+    if (act.kind === "business") { await businessNow(act); return true; }
     if (act.kind === "job") { await jobSeekerNow(act.name); return true; }
     if (act.kind === "vendor") { // a vendor gets a greeting and the sign-up link, like any other vendor
       await saveContact(waId, { kind: "vendor" });
