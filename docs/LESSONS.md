@@ -935,3 +935,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: the services facts say what Full, Partial and Day-of cover, and that a couple who has booked some things can take only what they still need (no prices: they stay with the fixed answers). A short "Like...", "such as..." or "for example..." line that follows the lead's own question is part of that question: it is answered with it and never handed to the team as a complaint, on both channels.
 - Test: What else do you do (L112)
 - Commit: e05316c
+
+## L113 She had already said her city, and we asked for it again
+- Date: 2026-11-30
+- Chat: Poonam Singh (Instagram, wedding 22 Feb, Buxar, Bihar). She sent "22feb" and "Buxar Bihar city" together; the agent saved the date, asked for her number, then asked "Which city or destination are you considering?" after she shared it.
+- Went wrong: only the date was saved from the two lines sent together, and the plain-code fallback can only find a date, never a bare place name, so the city was lost and asked again. She saw it and stopped replying. (The chat Claude reads also does not show Instagram's phone-number card, so a message that said "I have noted your number" was refused by the check until the number was left out.)
+- Rule: before the next question is asked, Claude looks once through the lead's own earlier messages for details still missing and saves what it finds, on both channels. A detail the chat already holds is never asked again.
+- Test: Poonam (L113)
+- Commit: pending

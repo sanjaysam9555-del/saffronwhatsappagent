@@ -112,3 +112,4 @@ send_vendor_link, send_message, show_chat, pause_agent, resume_agent, answer_lea
 - Up to six Founders' calls a day are booked (MAX_PER_DAY = 6 in lib/calendar.mjs, the owner's choice, L110); the 30-minute buffer between calls stays; hours, 4 hours' notice and the weekly windows are unchanged
 - Every constant a function file takes from lib/ is imported in that file (a test checks all of them, L111); after a deploy that adds a connector option, try it once before telling Swati it works
 - A question about what else we do is answered from the services facts (what Full, Partial and Day-of cover, no prices); a short "Like..." or "such as..." line after the lead's own question is part of it, never a complaint (L112)
+- Before the next question, details the lead already told us earlier and we do not hold are saved from the chat (fillFromChat), so nothing the chat already answers is asked again (L113)

@@ -2781,3 +2781,32 @@ test("What else do you do (L112): the services are answerable from the facts, an
     assert.match(readFileSync(new URL(`../netlify/functions/${f}.mjs`, import.meta.url), "utf8"), /read\?\.complaint && q\.stage !== "new" && !continuesQuestion\(text, chat1\)/);
   }
 });
+
+test("Poonam (L113): a detail the lead told us earlier is saved from the chat, so it is never asked again", async () => {
+  const { chatFillPrompt, checkChatFill, missingDetails, CHATFILL_SYSTEM } = await import("../lib/understand.mjs");
+  const { advance, newState } = await import("../lib/qualify.mjs");
+  // what we held after "22feb" and "Buxar Bihar city" arrived together: the city was lost
+  const q = { ...newState({ occasion: "Wedding", date: "22feb", number: "+917071580513" }, "Instagram", "instagram"), stage: "asking", asked: "location", greeted: true };
+  assert.deepEqual(missingDetails(q.fields, {}), ["location", "requirement", "guests"]);
+  assert.deepEqual(missingDetails(q.fields, { location: "Buxar Bihar" }), ["requirement", "guests"]);
+  // Claude sees only the lead's own lines, and only the missing keys are taken from its answer
+  const history = [{ from: "customer", text: "I am getting married." }, { from: "us", text: "Which city or destination are you considering? (our own words are never shown)" }, { from: "customer", text: "Buxar Bihar city" }];
+  const prompt = chatFillPrompt({ text: "070715 80513", history, missing: ["location", "guests"] });
+  assert.match(prompt, /THEM: Buxar Bihar city/);
+  assert.doesNotMatch(prompt, /Which city or destination/);
+  assert.match(CHATFILL_SYSTEM, /Never guess/);
+  assert.deepEqual(checkChatFill({ location: "Buxar Bihar", guests: null, date: "9 March" }, ["location", "guests"]), { location: "Buxar Bihar" }); // date was not asked for; null is dropped
+  assert.deepEqual(checkChatFill({ location: "not stated" }, ["location"]), {});
+  assert.deepEqual(checkChatFill({ location: "x".repeat(70) }, ["location"]), {});
+  // with the city saved, the next question is the guest count, not the city again
+  const r = advance(q, "070715 80513", { location: "Buxar Bihar", number: "+917071580513" }, "Poonam");
+  assert.equal(r.q.fields.location, "Buxar Bihar");
+  assert.doesNotMatch(r.reply, /city or destination/i);
+  assert.match(r.reply, /guests/i);
+  // both channels look in the chat before asking again
+  const { readFileSync } = await import("node:fs");
+  for (const f of ["ig-process-background", "wati-process-background"]) {
+    const src = readFileSync(new URL(`../netlify/functions/${f}.mjs`, import.meta.url), "utf8");
+    assert.match(src, /fillFromChat\(\{ text, history: chat1, missing: gap \}\)/, f);
+  }
+});

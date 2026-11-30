@@ -13,13 +13,13 @@ import { recordQuestion, answerFromPlaybook, logExchange } from "../../lib/playb
 import { sendSessionMessage, updateContactAttributes, getRecentMessages } from "../../lib/wati.mjs";
 import { readChat, isOwnFixedText, followOpenFor } from "../../lib/team.mjs";
 import { testAllows } from "../../lib/testmode.mjs";
-import { draftReply, extractFields, understandChat, draftOpening, draftAck, draftHold, draftAfter, classifySenderDetail, draftBudgetAnswer, draftClarify, draftFlowAnswer } from "../../lib/claude.mjs";
+import { draftReply, extractFields, fillFromChat, understandChat, draftOpening, draftAck, draftHold, draftAfter, classifySenderDetail, draftBudgetAnswer, draftClarify, draftFlowAnswer } from "../../lib/claude.mjs";
 import { lookupContact } from "../../lib/planning-studio.mjs";
 import { allow } from "../../lib/state.mjs";
 import { getContact, saveContact, AGENT_ECHO_MS } from "../../lib/contacts.mjs";
 import { holdContact } from "../../lib/qualify.mjs";
 import { introReply } from "../../lib/rules.mjs";
-import { isRepeatOut, isNearRepeat, oneEmoji, paragraphs, askedUs, continuesQuestion } from "../../lib/understand.mjs";
+import { isRepeatOut, isNearRepeat, oneEmoji, paragraphs, askedUs, continuesQuestion, missingDetails } from "../../lib/understand.mjs";
 import { checkOutgoing, questionAlreadyOpen } from "../../lib/guard.mjs";
 import { answeredByChat, readKey } from "../../lib/dupe.mjs";
 import { withoutCurrent } from "../../lib/igapi.mjs";
@@ -510,6 +510,8 @@ const runGated = async (req) => {
       const chat1 = read?.complaint || asking ? withoutCurrent((await getRecentMessages(waId, 12)) || [], text) : []; // one real chat for the complaint check and the question below (L112)
       if (read?.complaint && q.stage !== "new" && !continuesQuestion(text, chat1)) { await toHuman("complaint"); return ok(); }
       const extracted = q.stage === "asking" || q.stage === "new" || (q.stage === "confirm" && (CORRECTION.test(text) || q.fixAsked || read?.intent === "correcting")) ? (!GREETING.test(text) && !dupAnswered ? await extractFields(text, q.asked, read) : {}) : {};
+      // Something they already told us earlier in the chat that we do not hold is saved now, so it is never asked again (Poonam, L113).
+      if (asking && !dupAnswered && !GREETING.test(text)) { const gap = missingDetails(q.fields, extracted); if (gap.length) { const more = await fillFromChat({ text, history: chat1, missing: gap }); for (const k of gap) if (more[k] && !extracted[k]) extracted[k] = more[k]; } }
       if (read?.intent) extracted.readIntent = read.intent; // what Claude made of the message: only "answering" lets the words be saved as the answer (L88)
       if (read?.intent === "confused") extracted.confused = true; // they did not understand us: said again in simpler words (L37)
       let opener = "";
