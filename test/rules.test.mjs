@@ -2810,3 +2810,24 @@ test("Poonam (L113): a detail the lead told us earlier is saved from the chat, s
     assert.match(src, /fillFromChat\(\{ text, history: chat1, missing: gap \}\)/, f);
   }
 });
+
+test("Call confirmations (L114): a lead who booked on Instagram and has no WhatsApp chat is confirmed using her Instagram chat, not refused as 'could not be read'", async () => {
+  const { confirmHistory } = await import("../lib/confirmread.mjs");
+  const { contextCheck } = await import("../lib/presend.mjs");
+  const ig = [{ from: "customer", text: "Saturday noon sounds great." }, { from: "us", text: "All set! Your call with our Founders is booked." }];
+  const wa = [{ from: "us", text: "Earlier WhatsApp message" }];
+  // the case from the logs: nothing readable on WhatsApp (null), or no chat at all ([]): the Instagram chat is the chat that was read
+  assert.deepEqual(confirmHistory({ wa: null, ig }), ig);
+  assert.deepEqual(confirmHistory({ wa: [], ig }), ig);
+  // a WhatsApp chat that holds messages is always the one Claude reads
+  assert.deepEqual(confirmHistory({ wa, ig }), wa);
+  // neither readable: nothing is sent (the one rule still holds)
+  assert.equal(confirmHistory({ wa: null, ig: null }), null);
+  assert.equal(confirmHistory({ wa: [], ig: [] }), null);
+  assert.equal((await contextCheck({ channel: "WhatsApp", to: "919557574457", history: confirmHistory({ wa: null, ig: null }), planned: "x" })).send, false);
+  // the Instagram handler builds the history this way before the confirmation goes
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../netlify/functions/ig-process-background.mjs", import.meta.url), "utf8");
+  assert.match(src, /confirmHistory\(\{ wa, ig: Array\.isArray\(wa\) && wa\.length \? null : await chatHistory\(""\) \}\)/);
+  assert.doesNotMatch(src, /history: await getRecentMessages\(waId, 20\), planned: `Approved call-confirmation/);
+});

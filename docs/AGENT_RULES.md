@@ -113,3 +113,4 @@ send_vendor_link, send_message, show_chat, pause_agent, resume_agent, answer_lea
 - Every constant a function file takes from lib/ is imported in that file (a test checks all of them, L111); after a deploy that adds a connector option, try it once before telling Swati it works
 - A question about what else we do is answered from the services facts (what Full, Partial and Day-of cover, no prices); a short "Like..." or "such as..." line after the lead's own question is part of it, never a complaint (L112)
 - Before the next question, details the lead already told us earlier and we do not hold are saved from the chat (fillFromChat), so nothing the chat already answers is asked again (L113)
+- The WhatsApp call confirmation for an Instagram booking reads her WhatsApp chat, or her Instagram chat when there is none (confirmHistory); a booked call is never left unconfirmed because the WhatsApp chat is empty (L114)

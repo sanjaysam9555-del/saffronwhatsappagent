@@ -943,3 +943,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: before the next question is asked, Claude looks once through the lead's own earlier messages for details still missing and saves what it finds, on both channels. A detail the chat already holds is never asked again.
 - Test: Poonam (L113)
 - Commit: e503219
+
+## L114 Booked calls on Instagram never got their WhatsApp confirmation
+- Date: 2026-12-01
+- Chat: Raj Saxena (Instagram, call booked Sat 5 Dec, 12:00 pm). The chat says "We will also share the call details with you on WhatsApp", and nothing came. The logs show the same for every Instagram booking they cover: "WhatsApp call confirmation not sent (the chat could not be read)".
+- Went wrong: the confirmation read only the lead's WhatsApp chat. A lead who booked on Instagram and has never written on WhatsApp has no chat there that can be read, so the one-rule check refused every confirmation. The reminders read the same chat, so they are held back too until a WhatsApp chat exists.
+- Rule: when there is no readable WhatsApp chat, the Instagram chat where she booked is the real chat that is read and given to Claude before the confirmation template goes (lib/confirmread.mjs). A WhatsApp chat that holds messages is still the one read first; nothing is sent when neither chat can be read.
+- Test: Call confirmations (L114)
+- Commit: pending

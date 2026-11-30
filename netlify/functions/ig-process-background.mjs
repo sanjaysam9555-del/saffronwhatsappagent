@@ -1,5 +1,6 @@
 import { withChat, noteRead, exemptFromGate, noteInbound, noteWhy, runTrace, callerOf, setRescue, runRescue } from "../../lib/readgate.mjs";
 import { logNoReply } from "../../lib/noreply.mjs";
+import { confirmHistory } from "../../lib/confirmread.mjs";
 import { contextCheck } from "../../lib/presend.mjs";
 import { getRecentMessages } from "../../lib/wati.mjs";
 import { decide, ESCALATION_ACK, CLIENT, GREETING, OPTOUT, vendorWelcome, vendorReminder, businessReply, jobReply, jobFollowReply, isOptOut, maybeOptOut } from "../../lib/rules.mjs";
@@ -230,7 +231,10 @@ const runGated = async (req) => {
       const waId = /pending|not shared/i.test(num) ? "" : num.replace(/\D/g, "");
       if (!tpl || !q?.callBooked || q.waConfirmSent || waId.length < 8 || waId.length > 15) return q;
       // The one rule: their WhatsApp chat is read and Claude sees it with the planned confirmation before it goes.
-      const vw = await contextCheck({ channel: "WhatsApp", to: waId, history: await getRecentMessages(waId, 20), planned: `Approved call-confirmation template for the call on ${q.callBooked.label} with their details`, purpose: "the Instagram lead booked a call and gave their number; the confirmation goes to their WhatsApp" });
+      // No WhatsApp chat yet (she booked on Instagram and never wrote there): the Instagram chat is the real chat that is read and given to Claude (L114).
+      const wa = await getRecentMessages(waId, 20).catch(() => null);
+      const history = confirmHistory({ wa, ig: Array.isArray(wa) && wa.length ? null : await chatHistory("") });
+      const vw = await contextCheck({ channel: "WhatsApp", to: waId, history, planned: `Approved call-confirmation template for the call on ${q.callBooked.label} with their details`, purpose: "the Instagram lead booked a call and gave their number; the confirmation goes to their WhatsApp (if they have no WhatsApp chat with us yet, the chat shown is their Instagram chat, where they booked)" });
       if (!vw.send) { console.log(`ig ${sid}: WhatsApp call confirmation not sent (${vw.why})`); await logNeedsTeam({ channel: "Instagram", contact: label, name: name || label, reason: "call-confirmation-failed", lastMsg: `Not sent: ${vw.why}` }).catch(() => {}); return q; }
       await sendTemplateMessage(waId, tpl, callBookedParams(name, q.fields, q.callBooked.label, readingFor(q.fields)), "call-confirmation");
       await incr("call_confirmations_sent");
