@@ -934,4 +934,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: our facts did not say what each planning option covers, so Claude handed the question over and the fixed "Founders will answer it properly on the call" went out, with no call booked, and the same planning question again. His next line, "Like venue, caterers, band, photographers.", finished his own question but was read alone as a complaint and got the generic "A member of our team will get back to you shortly". Nothing answered him, and he saw both messages and waited.
 - Rule: the services facts say what Full, Partial and Day-of cover, and that a couple who has booked some things can take only what they still need (no prices: they stay with the fixed answers). A short "Like...", "such as..." or "for example..." line that follows the lead's own question is part of that question: it is answered with it and never handed to the team as a complaint, on both channels.
 - Test: What else do you do (L112)
-- Commit: pending
+- Commit: e05316c
