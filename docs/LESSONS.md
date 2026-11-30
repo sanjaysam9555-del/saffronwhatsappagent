@@ -950,4 +950,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: the confirmation read only the lead's WhatsApp chat. A lead who booked on Instagram and has never written on WhatsApp has no chat there that can be read, so the one-rule check refused every confirmation. The reminders read the same chat, so they are held back too until a WhatsApp chat exists.
 - Rule: when there is no readable WhatsApp chat, the Instagram chat where she booked is the real chat that is read and given to Claude before the confirmation template goes (lib/confirmread.mjs). A WhatsApp chat that holds messages is still the one read first; nothing is sent when neither chat can be read.
 - Test: Call confirmations (L114)
-- Commit: pending
+- Commit: 8602e8a
