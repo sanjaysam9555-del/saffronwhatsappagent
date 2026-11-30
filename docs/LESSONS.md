@@ -942,4 +942,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: only the date was saved from the two lines sent together, and the plain-code fallback can only find a date, never a bare place name, so the city was lost and asked again. She saw it and stopped replying. (The chat Claude reads also does not show Instagram's phone-number card, so a message that said "I have noted your number" was refused by the check until the number was left out.)
 - Rule: before the next question is asked, Claude looks once through the lead's own earlier messages for details still missing and saves what it finds, on both channels. A detail the chat already holds is never asked again.
 - Test: Poonam (L113)
-- Commit: pending
+- Commit: e503219
