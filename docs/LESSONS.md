@@ -927,3 +927,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: a lib constant used in a function file must be imported there; a test now checks every function and lib file for it.
 - Test: Every lib constant a function file uses is imported there
 - Commit: 80b620a
+
+## L112 "What else do you plan?" got "the Founders will answer on the call", and his next line was read as a complaint
+- Date: 2026-11-30
+- Chat: Dr. Vaibhav Agrawal (Instagram, wedding 9-10 Feb 2027, about 500 guests). He asked what we do besides decor (venue, caterers, band, photographers) because he had booked some things already.
+- Went wrong: our facts did not say what each planning option covers, so Claude handed the question over and the fixed "Founders will answer it properly on the call" went out, with no call booked, and the same planning question again. His next line, "Like venue, caterers, band, photographers.", finished his own question but was read alone as a complaint and got the generic "A member of our team will get back to you shortly". Nothing answered him, and he saw both messages and waited.
+- Rule: the services facts say what Full, Partial and Day-of cover, and that a couple who has booked some things can take only what they still need (no prices: they stay with the fixed answers). A short "Like...", "such as..." or "for example..." line that follows the lead's own question is part of that question: it is answered with it and never handed to the team as a complaint, on both channels.
+- Test: What else do you do (L112)
+- Commit: pending

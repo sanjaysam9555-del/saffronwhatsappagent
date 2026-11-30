@@ -19,7 +19,7 @@ import { allow } from "../../lib/state.mjs";
 import { getContact, saveContact, AGENT_ECHO_MS } from "../../lib/contacts.mjs";
 import { holdContact } from "../../lib/qualify.mjs";
 import { introReply } from "../../lib/rules.mjs";
-import { isRepeatOut, isNearRepeat, oneEmoji, paragraphs, askedUs } from "../../lib/understand.mjs";
+import { isRepeatOut, isNearRepeat, oneEmoji, paragraphs, askedUs, continuesQuestion } from "../../lib/understand.mjs";
 import { checkOutgoing, questionAlreadyOpen } from "../../lib/guard.mjs";
 import { answeredByChat, readKey } from "../../lib/dupe.mjs";
 import { withoutCurrent } from "../../lib/igapi.mjs";
@@ -507,7 +507,8 @@ const runGated = async (req) => {
         const recent = withoutCurrent((await getRecentMessages(waId, 12)) || [], text);
         read = await understandChat({ text, name: who, history: recent, q, asked: q.asked });
       }
-      if (read?.complaint && q.stage !== "new") { await toHuman("complaint"); return ok(); }
+      const chat1 = read?.complaint || asking ? withoutCurrent((await getRecentMessages(waId, 12)) || [], text) : []; // one real chat for the complaint check and the question below (L112)
+      if (read?.complaint && q.stage !== "new" && !continuesQuestion(text, chat1)) { await toHuman("complaint"); return ok(); }
       const extracted = q.stage === "asking" || q.stage === "new" || (q.stage === "confirm" && (CORRECTION.test(text) || q.fixAsked || read?.intent === "correcting")) ? (!GREETING.test(text) && !dupAnswered ? await extractFields(text, q.asked, read) : {}) : {};
       if (read?.intent) extracted.readIntent = read.intent; // what Claude made of the message: only "answering" lets the words be saved as the answer (L88)
       if (read?.intent === "confused") extracted.confused = true; // they did not understand us: said again in simpler words (L37)
@@ -515,9 +516,9 @@ const runGated = async (req) => {
       if (firstTouch && !GREETING.test(text)) opener = (await draftOpening({ text, name: who, greeted: c.greeted })) || "";
       const priceText = !(asking && !dupAnswered) ? "" : inclQ ? inclusionsAnswer(text) : totalKind ? await draftBudgetAnswer({ text, name: who, history: withoutCurrent((await getRecentMessages(waId, 12)) || [], text), kind: totalKind }) : packageQ ? packageReply(q) : priceQ ? priceAnswer(text) : "";
       let askText = ""; // something they ask that no price rule covers: answered from the facts, otherwise a Founder will, and the team is told (Prachi, L92)
-      const asksUs = askedUs(read, text); // Claude's reading first; a message built as a question is never read as nothing (Chinmai, L98)
+      const asksUs = askedUs(read, text, chat1); // Claude's reading first; a message built as a question is never read as nothing (Chinmai, L98)
       if (asking && !dupAnswered && asksUs && !priceText && !guides.length) {
-        askText = (await draftFlowAnswer({ text, name: who, history: withoutCurrent((await getRecentMessages(waId, 12)) || [], text), fields: q.fields, pending: "" })) || HOLD_QUESTION;
+        askText = (await draftFlowAnswer({ text, name: who, history: chat1, fields: q.fields, pending: "" })) || HOLD_QUESTION;
         if (askText === HOLD_QUESTION) await logNeedsTeam({ waId, name, reason: "lead-question", lastMsg: asksUs, reply: "(told a Founder will answer on the call; the questions carry on, the agent stays on the chat)" });
       }
       const pre = asking && !dupAnswered ? [priceText, guides.length ? guideText(guides) : "", askText].filter(Boolean).join("\n\n") : "";

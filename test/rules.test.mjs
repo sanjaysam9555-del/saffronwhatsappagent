@@ -2108,7 +2108,7 @@ test("Chinmai: 'What all do you guys plan?' is a question we answer, even when C
   assert.match(r.reply, /guests/i);
   // both channels use it
   const { readFileSync } = await import("node:fs");
-  for (const f of ["../netlify/functions/ig-process-background.mjs", "../netlify/functions/wati-process-background.mjs"]) assert.match(readFileSync(new URL(f, import.meta.url), "utf8"), /askedUs\(read, text\)/, f);
+  for (const f of ["../netlify/functions/ig-process-background.mjs", "../netlify/functions/wati-process-background.mjs"]) assert.match(readFileSync(new URL(f, import.meta.url), "utf8"), /askedUs\(read, text, chat1\)/, f);
 });
 
 test("Rupali: 'this is my fiancé's number' is not her city, and 'and jim Corbett' adds a second place instead of being dropped", async () => {
@@ -2749,4 +2749,35 @@ test("Every lib constant a function file uses is imported there (L111: WA_ASKED_
     }
   }
   assert.deepEqual(bad, []);
+});
+
+test("What else do you do (L112): the services are answerable from the facts, and 'Like venue, caterers...' finishes the lead's question instead of being a complaint", async () => {
+  const { SERVICE_FACTS, checkFlowAnswer, HOLD_QUESTION } = await import("../lib/facts.mjs");
+  const { continuesQuestion, askedUs } = await import("../lib/understand.mjs");
+  // the facts Claude answers from now say what each option covers, for a couple who has booked some things already
+  assert.match(SERVICE_FACTS, /Partial Planning[^.]*vendor shortlisting[^.]*caterers, band and photographers/);
+  assert.match(SERVICE_FACTS, /Full Wedding Planning[^.]*venue sourcing/);
+  assert.match(SERVICE_FACTS, /already arranged some things/);
+  assert.doesNotMatch(SERVICE_FACTS, /₹|lakh/); // still no figures: prices stay with the fixed answers
+  // a services answer in the words of the facts passes the check, so the hold line is not used for it
+  assert.ok(checkFlowAnswer("Beyond decor we plan weddings fully or in parts. Partial Planning covers vendor shortlisting and vetting across categories such as caterers, band and photographers, and we can work around what you have already arranged."));
+  assert.notEqual(HOLD_QUESTION, "");
+  // the two messages as they arrived
+  const history = [
+    { from: "customer", text: "Can you explain me what other things you do/plan other than decor. Because few things we have booked already" },
+    { from: "us", text: "That is a good question, and our Founders will answer it properly on the call." },
+    { from: "customer", text: "Like venue, caterers, band, photographers." },
+  ];
+  const q1 = history[0].text;
+  assert.equal(continuesQuestion("Like venue, caterers, band, photographers.", history), q1.slice(0, 160));
+  assert.equal(askedUs({ intent: "complaint", complaint: true }, "Like venue, caterers, band, photographers.", history), q1.slice(0, 160));
+  // a real complaint that happens to start with "like" is still a complaint; a fragment after a statement is not a question
+  assert.equal(continuesQuestion("Like I said, you did not read my message", history), "");
+  assert.equal(continuesQuestion("Like venue, caterers", [{ from: "customer", text: "My wedding is in February." }]), "");
+  assert.equal(continuesQuestion("Around 500", history), "");
+  // both handlers use it before handing a complaint to the team
+  const { readFileSync } = await import("node:fs");
+  for (const f of ["ig-process-background", "wati-process-background"]) {
+    assert.match(readFileSync(new URL(`../netlify/functions/${f}.mjs`, import.meta.url), "utf8"), /read\?\.complaint && q\.stage !== "new" && !continuesQuestion\(text, chat1\)/);
+  }
 });

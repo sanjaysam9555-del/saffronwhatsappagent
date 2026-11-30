@@ -29,7 +29,7 @@ import { incr } from "../../lib/metrics.mjs";
 import { acquireLock } from "../../lib/lock.mjs";
 import { operatorOn, routeMessage } from "../../lib/operator.mjs";
 import { introReply } from "../../lib/rules.mjs";
-import { isRepeatOut, isNearRepeat, oneEmoji, paragraphs, FIELD_KEYS, askedUs } from "../../lib/understand.mjs";
+import { isRepeatOut, isNearRepeat, oneEmoji, paragraphs, FIELD_KEYS, askedUs, continuesQuestion } from "../../lib/understand.mjs";
 import { checkOutgoing, dropQuestion, questionAlreadyOpen } from "../../lib/guard.mjs";
 import { igApiOn, lookupMetaId, getInstagramHistory, getLatestCustomerText, recoverLatest, findNumberInChat, withoutCurrent, debugInstagramApi, mergeHistory } from "../../lib/igapi.mjs";
 
@@ -572,7 +572,8 @@ const runGated = async (req) => {
     let read = null;
     const readable = ["new", "asking", "confirm", "call"].includes(q.stage) || (["slots", "email"].includes(q.stage) && text.trim().split(/\s+/).length > 3);
     if (readable && !GREETING.test(text)) read = await understandChat({ text, name: who, history: await chatHistory(text), q, asked: q.asked });
-    if (read?.complaint && q.stage !== "new") { await toHuman("complaint"); return ok(); }
+    const chat1 = read?.complaint || asking ? await chatHistory(text) : []; // the same real chat for the complaint check and the question below (L112)
+    if (read?.complaint && q.stage !== "new" && !continuesQuestion(text, chat1)) { await toHuman("complaint"); return ok(); }
     const extracted = (asking || (q.stage === "confirm" && (CORRECTION.test(text) || q.fixAsked || read?.intent === "correcting"))) && !GREETING.test(text) ? await extractFields(text, q.asked === "number" ? null : q.asked, read) : {};
     delete extracted.number;
     if (ph.status === "ok") extracted.number = `+${ph.number}`;
@@ -584,9 +585,9 @@ const runGated = async (req) => {
     const priceText = inclQ ? inclusionsAnswer(text) : totalKind ? await draftBudgetAnswer({ text, name: who, history: await chatHistory(text), kind: totalKind }) : packageQ ? packageReply(q) : priceQ ? priceAnswer(text) : "";
     // Something they ask that no price rule covers ("do you do weddings in Ranakpur?", "help me understand the difference..."): Claude answers from the facts, otherwise we say a Founder will, and the team is told (Prachi, L92).
     let askText = "";
-    const asksUs = askedUs(read, text); // Claude's reading first; a message built as a question is never read as nothing (Chinmai, L98)
+    const asksUs = askedUs(read, text, chat1); // Claude's reading first; a message built as a question is never read as nothing (Chinmai, L98)
     if (asking && asksUs && !priceText && !guides.length) {
-      askText = (await draftFlowAnswer({ text, name: who, history: await chatHistory(text), fields: q.fields, pending: "" })) || HOLD_QUESTION;
+      askText = (await draftFlowAnswer({ text, name: who, history: chat1, fields: q.fields, pending: "" })) || HOLD_QUESTION;
       if (askText === HOLD_QUESTION) await logNeedsTeam({ channel: "Instagram", contact: label, name: name || label, reason: "lead-question", lastMsg: asksUs, reply: "(told a Founder will answer on the call; the questions carry on, the agent stays on the chat)" });
     }
     const pre = asking ? [priceText, guides.length ? guideText(guides) : "", askText].filter(Boolean).join("\n\n") : "";
