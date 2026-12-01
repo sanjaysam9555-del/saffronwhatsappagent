@@ -958,4 +958,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: the number was looked for only in the one message being answered. The run that answered "SURE" had the number message in the chat it read, but a number is taken only from the newest message, and the next run was dropped as already read, so the number was never saved.
 - Rule: when no number is saved and none is in the newest message, the lead's own recent short messages are looked through for one (not someone else's number, not our words), so a number she has already typed is never asked for again.
 - Test: Dr. Shivani (L115)
-- Commit: pending
+- Commit: 6661415
