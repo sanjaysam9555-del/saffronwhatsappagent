@@ -2940,3 +2940,43 @@ test("Already answered (L116): before a question goes out, the chat is checked a
     assert.ok(src.indexOf("r = await skipAnswered") < Math.max(src.lastIndexOf("send(r.reply"), src.lastIndexOf("agentSend(r.reply")), `${f}: the check runs before the reply is sent`);
   }
 });
+
+test("Mansi (L117): a first message is never sent the vendor link on words, Claude reads it (a client who writes \"vendors\", a vendor who never says it)", async () => {
+  const { readFileSync } = await import("node:fs");
+  for (const f of ["ig-process-background.mjs", "wati-process-background.mjs"]) {
+    const src = readFileSync(new URL(`../netlify/functions/${f}`, import.meta.url), "utf8");
+    // the word rules decide only when the front desk is switched off
+    assert.match(src, /const vendorByWords = d\.intent === "vendor_signup" && !operatorOn\(\);/, f);
+    assert.doesNotMatch(src, /vendorByWords = [^\n]*d\.strong/, f);
+    // we sent the link, Claude reads a client: the flag is cleared and a person apologises
+    assert.match(src, /act\??\.kind === "client"[^\n]*(saveContact|saveIg)\([^\n]*kind: ""/, f);
+    assert.match(src, /vendor-flag-wrong/, f);
+  }
+  assert.match(readFileSync(new URL("../netlify/functions/ig-process-background.mjs", import.meta.url), "utf8"), /d\.intent === "vendor_signup" && !operatorOn\(\)\) \{ await remind/);
+  const { describe } = await import("../lib/needsteam.mjs");
+  assert.match(describe("vendor-flag-wrong")[0], /apologise/i);
+
+  // what Claude is given: her whole message, the chat and the choice between a client and a business offering services
+  const { routeMessage } = await import("../lib/operator.mjs");
+  const realFetch = globalThis.fetch, key = process.env.ANTHROPIC_API_KEY;
+  process.env.ANTHROPIC_API_KEY = "test";
+  let body;
+  const say = (name, input = {}) => { globalThis.fetch = async (_u, o) => { body = JSON.parse(o.body); return { ok: true, json: async () => ({ content: [{ type: "tool_use", name, input }] }) }; }; };
+  try {
+    const mansi = "Hi came across your Instagram page. Wanted to check for more details. We have a temple wedding. Venue is locked and are exploring options with someone who could help us manage the venue, vendors, etc.";
+    say("start_client_questions");
+    assert.deepEqual(await routeMessage({ channel: "WhatsApp", profileName: "Mansi Singh", text: mansi, history: [] }), { kind: "client" });
+    assert.match(body.messages[0].content, /temple wedding/);
+    assert.match(body.messages[0].content, /manage the venue, vendors/);
+    const names = body.tools.map((t) => t.name);
+    assert.ok(names.includes("start_client_questions") && names.includes("send_vendor_welcome"));
+    // a vendor who never uses the word is still a vendor when Claude reads an offering
+    say("send_vendor_welcome", { name: "Rohit", business: "Royal Tents" });
+    const v = await routeMessage({ channel: "WhatsApp", text: "Hello, we supply tents, mandaps and floral decor for weddings. Portfolio attached.", history: [] });
+    assert.equal(v.kind, "vendor");
+    assert.match(body.tools.find((t) => t.name === "send_vendor_welcome").description, /offering services|freelancer/i);
+    // Claude cannot decide: no link goes out on words, the other Claude reader and then a person decide
+    globalThis.fetch = async () => ({ ok: false, status: 500, text: async () => "" });
+    assert.equal(await routeMessage({ channel: "WhatsApp", text: mansi, history: [] }), null);
+  } finally { globalThis.fetch = realFetch; if (key === undefined) delete process.env.ANTHROPIC_API_KEY; else process.env.ANTHROPIC_API_KEY = key; }
+});

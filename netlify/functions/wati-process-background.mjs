@@ -390,7 +390,7 @@ const runGated = async (req) => {
     const sheetLead = canQualify && !inFlow && !c.q && c.lastOut ? await findLead(waId) : null;
     // The sign-up link goes out on words alone only for an unmistakable offer of services (or when the AI front desk is off). Anything softer ("link", "join",
     // "register": a client asking for the Meet link, someone joining from abroad) is read by the front desk in context, with the chat (L34).
-    const vendorByWords = d.intent === "vendor_signup" && (d.strong || !operatorOn());
+    const vendorByWords = d.intent === "vendor_signup" && !operatorOn(); // never on words alone while the front desk is on: Claude reads the message and the chat and decides (L117)
     const firstTouch = canQualify && !inFlow && !c.q && !sheetLead && !CLIENT.test(text) && !vendorByWords;
     if (moneyish && !firstTouch) {
       await toHuman("money-or-commitment");
@@ -624,6 +624,8 @@ const runGated = async (req) => {
     if (operatorOn() && (isVendor || (!c.esc && !c.humanSpoke))) {
       const act = await routeMessage({ channel: "WhatsApp", profileName: name, text, history: (await getRecentMessages(waId, 12)) || [], state: { kind: isVendor ? "vendor" : c.kind, stage: c.q?.stage, greeted: c.greeted, fields: c.q?.fields } });
       if (act?.kind === "price") { if (await allow(`reply:${waId}:price`, 6 * HOUR)) await agentSend(inclQ ? inclusionsAnswer(text) : packageQ ? PACKAGE_CLARIFY : totalKind ? await draftBudgetAnswer({ text, name: who, history: (await getRecentMessages(waId, 12)) || [], kind: totalKind }) : priceAnswer(text)); return ok(); }
+      // We sent the vendor link, and Claude reads this person as a client planning an event ("Not relevant. Not a vendor"): the flag is cleared and a person apologises (L117).
+      if (isVendor && !c.jobSeeker && act?.kind === "client") { await saveContact(waId, { kind: "", greeted: true }); await toHuman("vendor-flag-wrong", false); return ok(); }
       if (act && act.kind !== "client" && (await applyRoute(act))) return ok();
     }
     // Older rules: simple rules, then Claude for light replies, otherwise a human.

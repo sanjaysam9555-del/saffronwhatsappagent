@@ -444,18 +444,19 @@ const runGated = async (req) => {
     const guides = guidesFor(text).filter((g) => !(inclQ && g.url.endsWith("/wedding-services"))); // a page on the website answers this in detail: share the link
     const moneyish = (hardMoney(text) && !guides.length) || (!inFlow && /\b(available|availability|book|booking)\b/i.test(text));
     // Sign-up link on words alone only for an unmistakable offer of services (see the WhatsApp handler, L34).
-    const vendorByWords = d.intent === "vendor_signup" && (d.strong || !operatorOn());
+    const vendorByWords = d.intent === "vendor_signup" && !operatorOn(); // never on words alone while the front desk is on: Claude reads the message and the chat and decides (L117)
     const firstTouch = canQualify && !inFlow && !c.q && !CLIENT.test(text) && !vendorByWords;
 
     // A vendor who already has the link writes again: read it in context and answer. Never ignore them.
     if (isVendor) {
       const remind = async () => { if (await allow(`igreply:${sid}:vendor_reminder`, 3 * HOUR)) { await send(vendorReminder()); await incr("ig_vendor_reminders"); } };
-      if (d.intent === "vendor_signup") { await remind(); return ok(); } // the same pitch again: point them to the link above
+      if (d.intent === "vendor_signup" && !operatorOn()) { await remind(); return ok(); } // the same pitch again: point them to the link above (Claude reads it when the front desk is on, L117)
       let vh = null;
       if (operatorOn() && igApiOn()) { const real = await getInstagramHistory({ username }); vh = real && real.length ? withoutCurrent(real, text) : null; }
       if (!vh) vh = await getIgHistory(sid, { skipNewest: text });
       const act = operatorOn() ? await routeMessage({ channel: "Instagram", profileName: name || username, text, history: vh, state: { kind: "vendor", greeted: true } }) : null;
       if (act?.kind === "reply") { if (await allow(`igreply:${sid}:vendor_op`, 3 * HOUR)) { await send(act.text, { near: true }); await incr("operator_replies"); } }
+      else if (act?.kind === "client" && !c.jobSeeker) { await saveIg(sid, { kind: "", greeted: true }); await toHuman("vendor-flag-wrong", false); } // we sent the link and Claude reads a client: the flag is cleared and a person apologises (L117)
       else if (act?.kind === "handover") await toHuman(HANDOVER_REASON_IG[act.reason] || "unclear", true, act.hold);
       else if (act?.kind === "quiet") console.log(`operator stayed quiet for ig vendor ${sid}: ${act.why}`);
       else await remind();

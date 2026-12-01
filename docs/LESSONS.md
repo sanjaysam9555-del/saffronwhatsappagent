@@ -967,3 +967,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: the last step before a question goes out is generic. Claude is given the lead's own earlier messages and the exact question, and says whether it was already answered. If so the answer is saved (it must be short, the right kind of answer, and really in the lead's own words; a number must be hers, not someone else's) and the flow moves to the next question, up to twice. If the check cannot run (no key, timeout, error) the message goes out as before, so it can stop a repeat but never block a message.
 - Test: Already answered (L116)
 - Commit: 14de7c1
+
+## L117 A client who wrote "vendors" was sent the vendor sign-up link
+- Date: 2026-12-01
+- Chat: Mansi Singh (WhatsApp, temple wedding, venue locked). Her first message said they wanted someone "who could help us manage the venue, vendors, etc." and the agent answered with "Thank you for your interest in working with Saffron Collective! Please create your vendor profile here". She replied "Not relevant. Not a vendor". The team then apologised and booked a call for tomorrow at 2 pm.
+- Went wrong: a fixed word rule decided who she was. The word "vendors" sent the link on its own, and Claude never read the message (the run left no log lines). The chat was then flagged vendor, so her next message would have got the vendor reminder, and she would have stayed out of the client questions. A first attempt at a fix only narrowed the word list, which was wrong: real vendors rarely say "I am a vendor", they just describe what they offer, so a word list cannot tell them apart.
+- Rule: nothing sends the vendor link on words while the front desk is on. Claude reads the message and the chat and decides what the person wants (a client planning an event, or a business offering something). The word rules decide only when the front desk is switched off. If we sent the link and Claude then reads the person as a client, the vendor flag is cleared and a person apologises.
+- Test: Mansi (L117)
+- Commit: pending
