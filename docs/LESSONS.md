@@ -966,4 +966,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: each fix looked for one kind of detail in one place (the newest message, then the recent chat for numbers, L113 for event details). Nothing checked the question that was about to be sent against what the lead had already said, so any other detail could still be asked twice.
 - Rule: the last step before a question goes out is generic. Claude is given the lead's own earlier messages and the exact question, and says whether it was already answered. If so the answer is saved (it must be short, the right kind of answer, and really in the lead's own words; a number must be hers, not someone else's) and the flow moves to the next question, up to twice. If the check cannot run (no key, timeout, error) the message goes out as before, so it can stop a repeat but never block a message.
 - Test: Already answered (L116)
-- Commit: pending
+- Commit: 14de7c1
