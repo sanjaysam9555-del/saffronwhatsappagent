@@ -975,3 +975,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: nothing sends the vendor link on words while the front desk is on. Claude reads the message and the chat and decides what the person wants (a client planning an event, or a business offering something). The word rules decide only when the front desk is switched off. If we sent the link and Claude then reads the person as a client, the vendor flag is cleared and a person apologises.
 - Test: Mansi (L117)
 - Commit: db233f2
+
+## L118 She answered the offered times with questions and her own times, and got a fixed "we will get back to you"
+- Date: 2026-12-01
+- Chat: Subonita (Instagram, wedding in Rishikesh 15-16 Feb 2027, about 80 guests). After the call times were offered she wrote a long reply: is the team available for 15-16 Feb, what is the indicative fee for her trimmed scope, and she would take Thursday evening or Saturday early afternoon, otherwise Option 1 (Sun 6 Dec, 1:30 pm), once those are confirmed. The agent answered "Of course. Our team will get back to you shortly with a time that suits you."
+- Went wrong: her reply was matched against the three offered times, found no match, and the "a time we did not offer" path sent its fixed line when no other times were free. Nothing read the message, so both questions, her preferred times and her fallback were ignored, and it sounded as if the team would only come back with a time.
+- Rule: a reply to the offered times that is long, or asks about availability or our fee, is read by Claude first (readSlotReply). The reply is put together in code from short pieces that come from her own words: our Founders will check availability for her dates and/or share an indicative fee before we lock in a call, and her preferred times are noted as she wrote them. Nothing is promised and no figure is given. The team is alerted as an availability/fee question with her ask and times in the lead's notes. If Claude cannot read it, or she asks something else, the call-time rules carry on as before. (English only for now.)
+- Test: Subonita (L118)
+- Commit: pending

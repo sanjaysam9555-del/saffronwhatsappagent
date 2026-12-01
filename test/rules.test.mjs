@@ -2980,3 +2980,78 @@ test("Mansi (L117): a first message is never sent the vendor link on words, Clau
     assert.equal(await routeMessage({ channel: "WhatsApp", text: mansi, history: [] }), null);
   } finally { globalThis.fetch = realFetch; if (key === undefined) delete process.env.ANTHROPIC_API_KEY; else process.env.ANTHROPIC_API_KEY = key; }
 });
+
+test("Subonita (L118): a long reply to the offered call times is read first; availability and fee asks and her own times are kept, not answered with a fixed line", async () => {
+  const { consultTurn, slotReplyText, substantialReply } = await import("../lib/consult.mjs");
+  const { checkSlotRead, slotReadPrompt } = await import("../lib/understand.mjs");
+  const { readSlotReply } = await import("../lib/claude.mjs");
+  const reply = "Thanks so much for the quick response! Before we lock in a call slot, could you please quickly confirm two things?\n\n1. Is your team available in Rishikesh for 15th and 16th February 2027?\n2. Given our streamlined scope (on-ground coordination/execution across both days, decor design & execution, and core/activity vendor sourcing - since venue, hospitality/RSVP, invites, and hair/makeup are already sorted, could you share a rough indicative range for your planning/coordination fee?\n\nOnce confirmed, do you have any availability this Thursday evening (3 Dec) or Saturday early afternoon (5 Dec)? If not, Option 1 on Sunday, 6 Dec at 1:30 pm works on our end and we'd love to lock that in once the above are confirmed!\n\nBest,\nSubonita";
+  const ist = (d, h, m = 0) => Date.UTC(2026, 11, d, h, m) - 5.5 * 3600_000;
+  const slots = [ist(6, 13, 30), ist(7, 15, 30), ist(10, 12)];
+  const now = () => Date.UTC(2026, 11, 1, 14, 30);
+  const base = () => ({ stage: "slots", slots, lang: "en", fields: { occasion: "Wedding", date: "15-16 Feb 2027", location: "Rishikesh", guests: "80", requirement: "Both" }, notes: "" });
+  const claudeSays = { asksAvailability: true, asksFee: true, asksOther: false, when: "15th and 16th February 2027 in Rishikesh", times: "Thursday evening (3 Dec) or Saturday early afternoon (5 Dec), else Option 1 on Sunday, 6 Dec at 1:30 pm" };
+  let asked = 0;
+  const deps = (say) => ({ who: "Subonita", now, readReply: async () => { asked++; return say === null ? null : checkSlotRead(say, reply); }, offer: async () => [], book: async () => { throw new Error("must not book"); } });
+
+  assert.equal(substantialReply(reply), true);
+  assert.equal(substantialReply("2"), false);
+  assert.equal(substantialReply("Is that IST?"), false);
+  // her reply: what the Founders will do, and her times kept in her words; nothing promised and no figure
+  const r = await consultTurn(base(), reply, deps(claudeSays));
+  assert.equal(r.kind, "call-other-time");
+  assert.equal(r.escalate, "pricing-or-availability-question"); // the team is told, urgent
+  assert.equal(r.q.stage, "done");
+  assert.match(r.reply, /^Thank you Subonita, we have noted all of this\./);
+  assert.match(r.reply, /Our Founders will check availability for 15th and 16th February 2027 in Rishikesh and share an indicative fee for this scope before we lock in a call\./);
+  assert.match(r.reply, /We have noted your preference: Thursday evening \(3 Dec\) or Saturday early afternoon \(5 Dec\), else Option 1 on Sunday, 6 Dec at 1:30 pm\./);
+  assert.doesNotMatch(r.reply, /Of course|get back to you shortly with a time/);
+  assert.doesNotMatch(r.reply, /₹|\blakhs?\b|\bwe are available\b|\bbooked\b/i);
+  assert.equal((r.reply.match(/\u{1F33C}/gu) || []).length, 1);
+  assert.match(r.q.notes, /asked availability for 15th and 16th February 2027 in Rishikesh; asked for a fee range; call preference: Thursday evening/);
+  assert.match(r.q.wantedTime, /^Thanks so much/);
+
+  // fee only, and availability only
+  assert.match(slotReplyText({ who: "Anu", fee: true }), /Our Founders will share an indicative fee for this scope before we lock in a call\./);
+  assert.match(slotReplyText({ availability: true, when: "12 Feb" }), /^Thank you, we have noted[\s\S]*check availability for 12 Feb before/);
+
+  // Claude cannot read it, or it asks something else: the call-time rules carry on exactly as before
+  asked = 0;
+  const off = await consultTurn(base(), reply, deps(null));
+  assert.equal(asked, 1);
+  assert.notEqual(off.kind, "call-other-time-read");
+  assert.doesNotMatch(off.reply || "", /noted all of this/);
+  const other = await consultTurn(base(), reply, deps({ ...claudeSays, asksOther: true }));
+  assert.doesNotMatch(other.reply || "", /noted all of this/);
+  // a clean pick, a time-zone question and a short question never go through this
+  asked = 0;
+  await consultTurn(base(), "2", deps(claudeSays)).catch(() => {});
+  await consultTurn(base(), "Is that IST?", deps(claudeSays)).catch(() => {});
+  await consultTurn(base(), "Is there a sooner spot?", deps(claudeSays)).catch(() => {});
+  assert.equal(asked, 0);
+
+  // only pieces from her own words are kept
+  assert.equal(checkSlotRead({ ...claudeSays, when: "20 March in Goa" }, reply).when, "");
+  assert.equal(checkSlotRead({ asksAvailability: false, asksFee: false, asksOther: false }, reply), null);
+  assert.equal(checkSlotRead({ ...claudeSays, times: "x ".repeat(90) }, reply).times, "");
+
+  // what Claude is given: her whole reply, the times we offered and the chat
+  const realFetch = globalThis.fetch, key = process.env.ANTHROPIC_API_KEY;
+  process.env.ANTHROPIC_API_KEY = "test";
+  let sent;
+  globalThis.fetch = async (_u, o) => { sent = JSON.parse(o.body); return { ok: true, json: async () => ({ content: [{ text: JSON.stringify(claudeSays) }] }) }; };
+  try {
+    const got = await readSlotReply({ text: reply, history: [{ from: "us", text: "Here are a few available slots" }], slots });
+    assert.equal(got.fee, true);
+    assert.match(sent.messages[0].content, /indicative range for your planning\/coordination fee/);
+    assert.match(sent.messages[0].content, /Option 1: 2026-12-06 13:30 IST/);
+    globalThis.fetch = async () => ({ ok: false });
+    assert.equal(await readSlotReply({ text: reply, history: [], slots }), null);
+  } finally { globalThis.fetch = realFetch; if (key === undefined) delete process.env.ANTHROPIC_API_KEY; else process.env.ANTHROPIC_API_KEY = key; }
+
+  const { readFileSync } = await import("node:fs");
+  for (const f of ["ig-process-background.mjs", "wati-process-background.mjs"]) {
+    const src = readFileSync(new URL(`../netlify/functions/${f}`, import.meta.url), "utf8");
+    assert.match(src, /const consultDeps = \{[^\n]*who, [^\n]*readReply: async \(a\) => readSlotReply\(/, f);
+  }
+});
