@@ -974,4 +974,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: a fixed word rule decided who she was. The word "vendors" sent the link on its own, and Claude never read the message (the run left no log lines). The chat was then flagged vendor, so her next message would have got the vendor reminder, and she would have stayed out of the client questions. A first attempt at a fix only narrowed the word list, which was wrong: real vendors rarely say "I am a vendor", they just describe what they offer, so a word list cannot tell them apart.
 - Rule: nothing sends the vendor link on words while the front desk is on. Claude reads the message and the chat and decides what the person wants (a client planning an event, or a business offering something). The word rules decide only when the front desk is switched off. If we sent the link and Claude then reads the person as a client, the vendor flag is cleared and a person apologises.
 - Test: Mansi (L117)
-- Commit: pending
+- Commit: db233f2
