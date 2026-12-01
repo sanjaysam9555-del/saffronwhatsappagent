@@ -959,3 +959,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: when no number is saved and none is in the newest message, the lead's own recent short messages are looked through for one (not someone else's number, not our words), so a number she has already typed is never asked for again.
 - Test: Dr. Shivani (L115)
 - Commit: 6661415
+
+## L116 The agent asked for things the lead had already told it
+- Date: 2026-12-01
+- Chat: Dr. Shivani (Instagram). She had typed her number in an earlier message and was asked for it twice more. Swati's point: the agent does not look at the earlier messages before it answers, and a person who had read them would have seen the number.
+- Went wrong: each fix looked for one kind of detail in one place (the newest message, then the recent chat for numbers, L113 for event details). Nothing checked the question that was about to be sent against what the lead had already said, so any other detail could still be asked twice.
+- Rule: the last step before a question goes out is generic. Claude is given the lead's own earlier messages and the exact question, and says whether it was already answered. If so the answer is saved (it must be short, the right kind of answer, and really in the lead's own words; a number must be hers, not someone else's) and the flow moves to the next question, up to twice. If the check cannot run (no key, timeout, error) the message goes out as before, so it can stop a repeat but never block a message.
+- Test: Already answered (L116)
+- Commit: pending

@@ -2862,3 +2862,81 @@ test("Dr. Shivani (L115): a number typed earlier in the chat is taken, so she is
   const src = readFileSync(new URL("../netlify/functions/ig-process-background.mjs", import.meta.url), "utf8");
   assert.match(src, /ph0\.status === "none" && asking && !haveNumber \? numberFromChat\(chat1, text\) : ph0/);
 });
+
+test("Already answered (L116): before a question goes out, the chat is checked and an answer the lead already gave is saved, not asked again", async () => {
+  const { checkAnswered, askedPrompt } = await import("../lib/understand.mjs");
+  const { skipAnswered } = await import("../lib/claude.mjs");
+  const { advance, newState } = await import("../lib/qualify.mjs");
+  const chat = [
+    { from: "customer", text: "Hi, wedding in Hyderabad next Feb, around 200 guests" },
+    { from: "us", text: "Lovely! May I have your mobile number?" },
+    { from: "customer", text: "7981656459" },
+  ];
+  // what Claude is shown: the lead's lines and the exact question, never our own words
+  const prompt = askedPrompt({ asked: "location", question: "Which city or destination?", history: chat, text: "ok" });
+  assert.match(prompt, /Which city or destination\?/);
+  assert.match(prompt, /THEM: Hi, wedding in Hyderabad/);
+  assert.doesNotMatch(prompt, /May I have your mobile number/);
+  // its answer is kept only when it is plain and really comes from the lead's own lines
+  assert.equal(checkAnswered({ answered: true, value: "Hyderabad" }, "location", chat, "ok"), "Hyderabad");
+  assert.equal(checkAnswered({ answered: true, value: "Mumbai" }, "location", chat, "ok"), ""); // invented
+  assert.equal(checkAnswered({ answered: false, value: "Hyderabad" }, "location", chat, "ok"), "");
+  assert.equal(checkAnswered({ answered: true, value: "x".repeat(90) }, "location", chat, "ok"), "");
+  assert.equal(checkAnswered({ answered: true, value: "7981656459" }, "number", chat, "ok"), "+917981656459");
+  assert.equal(checkAnswered({ answered: true, value: "9811122233" }, "number", chat, "ok"), ""); // not typed by the lead
+  assert.equal(checkAnswered({ answered: true, value: "9811122233" }, "number", [{ from: "customer", text: "my sister's number is 9811122233" }], "ok"), ""); // someone else's
+  assert.equal(checkAnswered({ answered: true, value: "Hyderabad" }, "guests", chat, "ok"), ""); // a city is never saved as a guest count
+  assert.equal(checkAnswered({ answered: true, value: "around 200" }, "guests", chat, "ok"), "around 200");
+  assert.equal(checkAnswered({ answered: true, value: "next Feb" }, "date", chat, "ok"), "next Feb");
+  assert.equal(checkAnswered({ answered: true, value: "both" }, "requirement", [{ from: "customer", text: "planning and decor" }], "ok"), "both");
+
+  const realFetch = globalThis.fetch, key = process.env.ANTHROPIC_API_KEY;
+  process.env.ANTHROPIC_API_KEY = "test";
+  let calls = 0;
+  const say = (obj) => { globalThis.fetch = async () => { calls++; return { ok: true, json: async () => ({ content: [{ text: JSON.stringify(obj) }] }) }; }; };
+  try {
+    const base = () => ({ ...newState({ occasion: "Wedding", date: "Next Feb 2027" }, "WhatsApp", "whatsapp"), stage: "asking", asked: "location", greeted: true });
+    const redo = (extra) => advance(base(), "I have shared you", { readIntent: "other", ...extra }, "Shivani"); // a message that does not answer the question we asked
+    const first = redo({});
+    assert.equal(first.kind, "ask");
+    assert.equal(first.q.asked, "location");
+    // already answered: the city is saved and the guests question follows
+    say({ answered: true, value: "Hyderabad" });
+    const r = await skipAnswered(first, redo, { history: chat, text: "ok" });
+    assert.equal(r.q.fields.location, "Hyderabad");
+    assert.notEqual(r.q.asked, "location");
+    assert.doesNotMatch(r.reply, /city or destination/i);
+    // two answers in the chat: both are saved and the flow moves past both, nothing is dropped
+    globalThis.fetch = async (_u, o) => { const asked = /What it asks for: the guest count/.test(JSON.parse(o.body).messages[0].content) ? "around 200" : "Hyderabad"; return { ok: true, json: async () => ({ content: [{ text: JSON.stringify({ answered: true, value: asked }) }] }) }; };
+    const two = await skipAnswered(first, redo, { history: chat, text: "ok" });
+    assert.equal(two.q.fields.location, "Hyderabad");
+    assert.equal(two.q.fields.guests, "around 200");
+    // not answered: the question goes out as before
+    say({ answered: false, value: null });
+    assert.equal((await skipAnswered(first, redo, { history: chat, text: "ok" })).q.asked, "location");
+    // it fails open: no key, a bad reply or a network error all leave the message as it was
+    delete process.env.ANTHROPIC_API_KEY;
+    assert.equal((await skipAnswered(first, redo, { history: chat, text: "ok" })).q.asked, "location");
+    process.env.ANTHROPIC_API_KEY = "test";
+    globalThis.fetch = async () => ({ ok: false });
+    assert.equal((await skipAnswered(first, redo, { history: chat, text: "ok" })).q.asked, "location");
+    globalThis.fetch = async () => { throw new Error("network"); };
+    assert.equal((await skipAnswered(first, redo, { history: chat, text: "ok" })).q.asked, "location");
+    // nothing earlier from the lead to look in: no call is made at all
+    say({ answered: true, value: "Hyderabad" });
+    calls = 0;
+    assert.equal((await skipAnswered(first, redo, { history: [{ from: "us", text: "Hello" }], text: "ok" })).q.asked, "location");
+    assert.equal(calls, 0);
+    // only a question can be skipped, never a summary or a confirmation
+    const done = { kind: "summary", q: { ...first.q, asked: null }, reply: "x" };
+    assert.equal(await skipAnswered(done, redo, { history: chat, text: "ok" }), done);
+  } finally { globalThis.fetch = realFetch; if (key === undefined) delete process.env.ANTHROPIC_API_KEY; else process.env.ANTHROPIC_API_KEY = key; }
+
+  // both handlers run the check on the reply just before it is sent
+  const { readFileSync } = await import("node:fs");
+  for (const f of ["ig-process-background.mjs", "wati-process-background.mjs"]) {
+    const src = readFileSync(new URL(`../netlify/functions/${f}`, import.meta.url), "utf8");
+    assert.match(src, /r = await skipAnswered\(r, \(extra\) => advance\(q, text, \{ \.\.\.extracted, \.\.\.extra \}/, f);
+    assert.ok(src.indexOf("r = await skipAnswered") < Math.max(src.lastIndexOf("send(r.reply"), src.lastIndexOf("agentSend(r.reply")), `${f}: the check runs before the reply is sent`);
+  }
+});

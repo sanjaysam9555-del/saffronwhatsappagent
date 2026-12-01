@@ -13,7 +13,7 @@ import { recordQuestion, answerFromPlaybook, logExchange } from "../../lib/playb
 import { sendSessionMessage, updateContactAttributes, getRecentMessages } from "../../lib/wati.mjs";
 import { readChat, isOwnFixedText, followOpenFor } from "../../lib/team.mjs";
 import { testAllows } from "../../lib/testmode.mjs";
-import { draftReply, extractFields, fillFromChat, understandChat, draftOpening, draftAck, draftHold, draftAfter, classifySenderDetail, draftBudgetAnswer, draftClarify, draftFlowAnswer } from "../../lib/claude.mjs";
+import { draftReply, extractFields, fillFromChat, skipAnswered, understandChat, draftOpening, draftAck, draftHold, draftAfter, classifySenderDetail, draftBudgetAnswer, draftClarify, draftFlowAnswer } from "../../lib/claude.mjs";
 import { lookupContact } from "../../lib/planning-studio.mjs";
 import { allow } from "../../lib/state.mjs";
 import { getContact, saveContact, AGENT_ECHO_MS } from "../../lib/contacts.mjs";
@@ -563,13 +563,16 @@ const runGated = async (req) => {
         } catch (e) { console.error("fast-track call offer failed:", e.message); }
       }
       let r = advance(q, dupAnswered ? "" : text, extracted, name, opener, "", pre);
+      let ackUsed = "";
       // A personal reaction only where it adds something: their location, an extra detail they added, or a vague/unsure answer.
       // Everywhere else the next question simply follows, so it never feels over-done.
       const worthReacting = q.asked === "location" || r.kind === "addition" || /\b(not sure|don'?t know|maybe|undecided|tbd|haven'?t decided|pata nahi|abhi nahi)\b/i.test(text);
       if (!firstTouch && !dupAnswered && !pre && worthReacting && ["ask", "summary", "addition"].includes(r.kind) && !GREETING.test(text)) {
         const ack = await draftAck({ text, name: who, kind: r.kind, asked: q.asked, fields: r.q.fields });
-        if (ack) r = advance(q, text, extracted, name, opener, ack);
+        if (ack) { ackUsed = ack; r = advance(q, text, extracted, name, opener, ack); }
       }
+      // L116: the last check before a question goes out: has the lead already answered it earlier in the chat? If so it is saved and the next question follows.
+      if (!dupAnswered) r = await skipAnswered(r, (extra) => advance(q, text, { ...extracted, ...extra }, name, opener, ackUsed, pre), { history: chat1, getHistory: async () => withoutCurrent((await getRecentMessages(waId, 12)) || [], text), text });
 
       if (r.kind === "clarify") r = { ...r, reply: await draftClarify({ text, name: who, history: withoutCurrent((await getRecentMessages(waId, 12)) || [], text), fields: r.q.fields, stage: r.q.stage, asked: r.q.asked, pending: r.q.stage === "asking" ? pendingQuestion(r.q) : "", fixed: r.reply }) }; // what we noted, what is missing and why, from the real chat (L45)
       if (r.kind === "escalate") { await saveContact(waId, { q: holdContact(q, { email: extractEmail(text) }) }); await toHuman("lead-question"); return ok(); }

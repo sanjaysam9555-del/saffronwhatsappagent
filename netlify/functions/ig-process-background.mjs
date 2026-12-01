@@ -11,7 +11,7 @@ import { sendTemplateMessage } from "../../lib/wati.mjs";
 import { callBookedParams } from "../../lib/leadfields.mjs";
 import { recordQuestion, answerFromPlaybook, logExchange } from "../../lib/playbook.mjs";
 import { holdContact, resumeOnNumber, resumeOnCallAnswer, resumeAfterAddition } from "../../lib/qualify.mjs";
-import { extractFields, fillFromChat, understandChat, draftOpening, draftAck, draftHold, draftAfter, classifySenderDetail, draftBudgetAnswer, draftClarify, draftFlowAnswer } from "../../lib/claude.mjs";
+import { extractFields, fillFromChat, skipAnswered, understandChat, draftOpening, draftAck, draftHold, draftAfter, classifySenderDetail, draftBudgetAnswer, draftClarify, draftFlowAnswer } from "../../lib/claude.mjs";
 import { newState, advance, prefersText, numberInChat, pendingQuestion, serviceLine, ORDER, doneContext, applyAfter, CORRECTION } from "../../lib/qualify.mjs";
 import { calendarEnabled, offerSlots, bookConsult, moveConsult, addGuest, slotStillFree } from "../../lib/calendar.mjs";
 import { recordCall, callRecord, touchCall } from "../../lib/calls.mjs";
@@ -641,10 +641,14 @@ const runGated = async (req) => {
       } catch (e) { console.error("fast-track call offer failed:", e.message); }
     }
     let r = advance(q, text, extracted, name, opener, "", pre);
+    let ackUsed = "";
     const worthReacting = q.asked === "location" || r.kind === "addition" || /\b(not sure|don'?t know|maybe|undecided|tbd|haven'?t decided)\b/i.test(text);
     if (!firstTouch && !pre && worthReacting && ["ask", "summary", "addition"].includes(r.kind) && !GREETING.test(text)) {
       const ack = await draftAck({ text, name: who, kind: r.kind, asked: q.asked, fields: r.q.fields });
-      if (ack) r = advance(q, text, extracted, name, opener, ack);
+      if (ack) { ackUsed = ack; r = advance(q, text, extracted, name, opener, ack); }
+    }
+    { // L116: the last check before a question goes out: has the lead already answered it earlier in the chat? If so it is saved and the next question follows.
+      r = await skipAnswered(r, (extra) => advance(q, text, { ...extracted, ...extra }, name, opener, ackUsed, pre), { history: chat1, getHistory: () => chatHistory(text), text });
     }
     if (r.kind === "clarify") r = { ...r, reply: await draftClarify({ text, name: who, history: await chatHistory(text), fields: r.q.fields, stage: r.q.stage, asked: r.q.asked, pending: r.q.stage === "asking" ? pendingQuestion(r.q) : "", fixed: r.reply }) }; // what we noted, what is missing and why, from the real chat (L45)
     if (r.kind === "escalate") { await saveIg(sid, { q: holdContact(q, { number: ph.status === "ok" ? `+${ph.number}` : "", email: extractEmail(text) }) }); await toHuman("lead-question"); return ok(); }
