@@ -6,7 +6,7 @@ import { getRecentMessages } from "../../lib/wati.mjs";
 import { decide, ESCALATION_ACK, CLIENT, GREETING, OPTOUT, vendorWelcome, vendorReminder, businessReply, jobReply, jobFollowReply, isOptOut, maybeOptOut } from "../../lib/rules.mjs";
 import { hardMoney, isPriceQuestion, priceAnswer, isInclusionsQuestion, inclusionsAnswer, isPackageAsk, PACKAGE_CLARIFY, packageReply, HOLD_QUESTION, budgetLakhs, MIN_BUDGET_LAKHS, budgetQuestionKind } from "../../lib/facts.mjs";
 import { guidesFor, guideText, readingFor } from "../../lib/guides.mjs";
-import { extractPhone } from "../../lib/phone.mjs";
+import { numberFromChat, extractPhone } from "../../lib/phone.mjs";
 import { sendTemplateMessage } from "../../lib/wati.mjs";
 import { callBookedParams } from "../../lib/leadfields.mjs";
 import { recordQuestion, answerFromPlaybook, logExchange } from "../../lib/playbook.mjs";
@@ -570,7 +570,7 @@ const runGated = async (req) => {
     if (c.greeted && !q.greeted) q = { ...q, greeted: true };
     if (c.refShared && !q.refNoted) q = { ...q, refNoted: true, notes: [q.notes, REF_NOTE].filter(Boolean).join(" / ") };
     const asking = q.stage === "new" || q.stage === "asking";
-    const ph = extractPhone(text);
+    const ph0 = extractPhone(text);
     // Read first: Claude reads the recent chat, what we hold and the newest message before any rule answers.
     // Short replies in the booking steps ("2", "ok") need no reading.
     let read = null;
@@ -578,6 +578,9 @@ const runGated = async (req) => {
     if (readable && !GREETING.test(text)) read = await understandChat({ text, name: who, history: await chatHistory(text), q, asked: q.asked });
     const chat1 = read?.complaint || asking ? await chatHistory(text) : []; // the same real chat for the complaint check and the question below (L112)
     if (read?.complaint && q.stage !== "new" && !continuesQuestion(text, chat1)) { await toHuman("complaint"); return ok(); }
+    // A number they already typed in an earlier message of this chat, not yet saved, is taken now: never asked for again (Dr. Shivani, L115).
+    const haveNumber = q.fields?.number && !/pending|not shared|shared in this chat/i.test(String(q.fields.number));
+    const ph = ph0.status === "none" && asking && !haveNumber ? numberFromChat(chat1, text) : ph0;
     const extracted = (asking || (q.stage === "confirm" && (CORRECTION.test(text) || q.fixAsked || read?.intent === "correcting"))) && !GREETING.test(text) ? await extractFields(text, q.asked === "number" ? null : q.asked, read) : {};
     delete extracted.number;
     // Something they already told us earlier in the chat that we do not hold is saved now, so it is never asked again (Poonam, L113).

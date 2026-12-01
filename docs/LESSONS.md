@@ -951,3 +951,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: when there is no readable WhatsApp chat, the Instagram chat where she booked is the real chat that is read and given to Claude before the confirmation template goes (lib/confirmread.mjs). A WhatsApp chat that holds messages is still the one read first; nothing is sent when neither chat can be read.
 - Test: Call confirmations (L114)
 - Commit: 8602e8a
+
+## L115 She had typed her number, and we asked for it twice more
+- Date: 2026-12-01
+- Chat: Dr. Shivani (Instagram, wedding Feb 2027, Hyderabad). She sent "SURE" and "7981656459" one after the other. The agent answered "SURE" with "Whenever you are ready, may I have your mobile number...", the number message was set aside ("our reply already follows this message and the run before had read it"), and after "I have shared you" it explained why a number helps and moved on. She finally sent the number again as a contact card.
+- Went wrong: the number was looked for only in the one message being answered. The run that answered "SURE" had the number message in the chat it read, but a number is taken only from the newest message, and the next run was dropped as already read, so the number was never saved.
+- Rule: when no number is saved and none is in the newest message, the lead's own recent short messages are looked through for one (not someone else's number, not our words), so a number she has already typed is never asked for again.
+- Test: Dr. Shivani (L115)
+- Commit: pending

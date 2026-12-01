@@ -2831,3 +2831,34 @@ test("Call confirmations (L114): a lead who booked on Instagram and has no Whats
   assert.match(src, /confirmHistory\(\{ wa, ig: Array\.isArray\(wa\) && wa\.length \? null : await chatHistory\(""\) \}\)/);
   assert.doesNotMatch(src, /history: await getRecentMessages\(waId, 20\), planned: `Approved call-confirmation/);
 });
+
+test("Dr. Shivani (L115): a number typed earlier in the chat is taken, so she is not asked for it again after she has given it", async () => {
+  const { numberFromChat, extractPhone } = await import("../lib/phone.mjs");
+  const { advance, newState } = await import("../lib/qualify.mjs");
+  // the chat as it was: "SURE" then the number, answered once ("whenever you are ready...") and then "I have shared you"
+  const chat = [
+    { from: "customer", text: "Next yr Feb" },
+    { from: "us", text: "May I have your mobile number, so our Founders can share the right details for the quote/design?" },
+    { from: "customer", text: "SURE" },
+    { from: "customer", text: "7981656459" },
+    { from: "us", text: "Thank you! Whenever you are ready, may I have your mobile number so our Founders can confirm a few details?" },
+  ];
+  assert.equal(extractPhone("I have shared you").status, "none"); // her newest message alone holds no number
+  assert.deepEqual(numberFromChat(chat, "I have shared you"), { status: "ok", number: "917981656459" });
+  assert.deepEqual(numberFromChat(chat.slice(0, 3), "SURE"), { status: "none" }); // not typed yet
+  // someone else's number, or a long message, is not hers
+  assert.equal(numberFromChat([{ from: "customer", text: "my sister's number is 9811122233" }], "ok").status, "none");
+  assert.equal(numberFromChat([{ from: "customer", text: "call my sister on 9811122233" }], "ok").status, "none");
+  assert.equal(numberFromChat([{ from: "customer", text: "I would like to plan a wedding in Udaipur for about 300 guests, you can ring 9811122233 after seven" }], "ok").status, "none");
+  assert.equal(numberFromChat([{ from: "us", text: "Please call 9811122233" }], "ok").status, "none"); // our own words are never taken
+  // with the number saved the next question is the city, not the number again
+  const q = { ...newState({ occasion: "Wedding", date: "Next yr Feb 2027" }, "Instagram", "instagram"), stage: "asking", asked: "number", greeted: true };
+  const r = advance(q, "I have shared you", { number: "+917981656459" }, "Shivani");
+  assert.equal(r.q.fields.number, "+917981656459");
+  assert.doesNotMatch(r.reply, /mobile number/i);
+  assert.match(r.reply, /city or destination/i);
+  // the Instagram handler takes the number from the chat before it answers
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../netlify/functions/ig-process-background.mjs", import.meta.url), "utf8");
+  assert.match(src, /ph0\.status === "none" && asking && !haveNumber \? numberFromChat\(chat1, text\) : ph0/);
+});
