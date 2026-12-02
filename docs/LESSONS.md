@@ -1022,4 +1022,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: nothing yet; this entry records the rules so the feature cannot drift. Instagram cannot take video through ManyChat, so it goes through Meta's Instagram API; WhatsApp goes through Wati's sendSessionFile.
 - Rule: only after the agent books a call (cr.booked), once per lead (q.introVideoSent), as the line "Here is something about us, as a short introduction to Saffron Collective. Please have a look. 🌼" followed by the video, in the same chat the call was booked in. Instagram bookers still get the WhatsApp confirmation template without the video. Both sends pass assertContext, a failure is logged and counted (intro_videos_failed) and never touches the booking. "Details" and portfolio asks do not get the video for now.
 - Test: Intro video (L123)
-- Commit: pending
+- Commit: a9f14b3
