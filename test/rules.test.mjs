@@ -3055,3 +3055,88 @@ test("Subonita (L118): a long reply to the offered call times is read first; ava
     assert.match(src, /const consultDeps = \{[^\n]*who, [^\n]*readReply: async \(a\) => readSlotReply\(/, f);
   }
 });
+
+test("Aasheesh (L119): a day name in the reply to the offered times is not a choice; Claude reads what she wants first, and nothing is booked on a guess", async () => {
+  const { consultTurn, BEFORE_DAY } = await import("../lib/consult.mjs");
+  const { chooseSlot } = await import("../lib/consult.mjs");
+  const { checkSlotIntent, slotIntentPrompt } = await import("../lib/understand.mjs");
+  const { readSlotIntent } = await import("../lib/claude.mjs");
+  const ist = (d, h, m = 0) => Date.UTC(2026, 11, d, h, m) - 5.5 * 3600_000;
+  const slots = [ist(6, 14, 30), ist(7, 16, 30), ist(10, 12)];
+  const now = () => Date.UTC(2026, 11, 2, 5, 30);
+  const said = "Okay anything before Sunday in that case?";
+  const base = () => ({ stage: "slots", slots, lang: "en", callPref: "meet", fields: { number: "+16478939348", occasion: "Wedding" }, notes: "" });
+  // the mistake: this was read as a choice of the Sunday time, and a call was booked
+  assert.equal(chooseSlot(said, slots, now()), 0);
+  let booked = 0, intents = 0;
+  const deps = (intent) => ({ who: "Aasheesh", now, offer: async () => [], stillFree: async () => true, book: async () => { booked++; throw new Error("must not book"); },
+    ...(intent === undefined ? {} : { readIntent: async () => { intents++; return intent; } }) });
+
+  // Claude reads it: she wants something earlier. Nothing is booked, nothing is sent for Sunday.
+  const r = await consultTurn(base(), said, deps(checkSlotIntent({ intent: "earlier", option: null }, 3)));
+  assert.equal(booked, 0);
+  assert.equal(r.kind, "call-other-time");
+  assert.equal(r.escalate, "call-time-request");
+  assert.match(r.reply, /earliest times we have/);
+  assert.doesNotMatch(r.reply, /All set|booked|meet\.google/i);
+  assert.equal(r.q.stage, "done");
+  // Claude could not read it: "before Sunday" is still never a choice of Sunday
+  for (const t of [said, "Anything before Sunday please", "can we do earlier than the 6th", "any slot before 6 Dec?"]) {
+    assert.equal(BEFORE_DAY.test(t), true, t);
+    const x = await consultTurn(base(), t, deps(null));
+    assert.equal(x.kind, "call-other-time", t);
+    assert.doesNotMatch(x.reply, /All set|booked/i, t);
+  }
+  assert.equal(booked, 0);
+  // a clear choice still works, with Claude's reading or without it
+  assert.equal(BEFORE_DAY.test("Monday works for me"), false);
+  assert.equal(BEFORE_DAY.test("Sun 6 Dec 2:30 pm please"), false);
+  assert.equal(BEFORE_DAY.test("any time before 5pm on Monday is good"), false);
+  // Claude says she picked option 2; the two readings agree (or the old one found nothing): that time is the one asked for
+  const pickDeps = { ...deps(checkSlotIntent({ intent: "pick", option: 2 }, 3)), book: async () => ({ ok: true }) };
+  const p = await consultTurn(base(), "Monday works for me", pickDeps);
+  assert.notEqual(p.kind, "call-other-time");
+  assert.equal(p.q.chosen, slots[1]);
+  // the two readings disagree: nothing is chosen
+  const dis = await consultTurn(base(), "Sunday works", deps(checkSlotIntent({ intent: "pick", option: 2 }, 3)));
+  assert.equal(dis.q.chosen, undefined);
+  assert.equal(booked, 0);
+  // a bare "2" needs no reading
+  intents = 0;
+  await consultTurn(base(), "2", { ...pickDeps }).catch(() => {});
+  await consultTurn(base(), "the second one", { ...pickDeps }).catch(() => {});
+  assert.equal(intents, 0);
+  // she names another day: the times around it are looked for
+  let offered = 0;
+  const o = await consultTurn(base(), "none of these work, how about next week", { ...deps(checkSlotIntent({ intent: "other" }, 3)), offer: async () => { offered++; return []; } });
+  assert.ok(offered >= 1);
+  assert.equal(o.kind, "call-other-time");
+
+  // Claude's answer is kept only when it is clear and valid
+  assert.deepEqual(checkSlotIntent({ intent: "earlier" }, 3), { kind: "earlier" });
+  assert.deepEqual(checkSlotIntent({ intent: "pick", option: 3 }, 3), { kind: "pick", index: 2 });
+  assert.equal(checkSlotIntent({ intent: "pick", option: 9 }, 3), null);
+  assert.equal(checkSlotIntent({ intent: "unclear" }, 3), null);
+  assert.equal(checkSlotIntent({ intent: "book it now" }, 3), null);
+
+  // what Claude is given: her words, the times we offered, the chat
+  const realFetch = globalThis.fetch, key = process.env.ANTHROPIC_API_KEY;
+  process.env.ANTHROPIC_API_KEY = "test";
+  let sent;
+  globalThis.fetch = async (_u, o) => { sent = JSON.parse(o.body); return { ok: true, json: async () => ({ content: [{ text: '{"intent":"earlier","option":null}' }] }) }; };
+  try {
+    const got = await readSlotIntent({ text: said, history: [{ from: "us", text: "Reply with the number that suits you" }], slots });
+    assert.deepEqual(got, { kind: "earlier" });
+    assert.match(sent.messages[0].content, /anything before Sunday in that case/);
+    assert.match(sent.messages[0].content, /Option 1: Sun, 06 Dec 2026 14:30 IST/);
+    assert.match(sent.system, /A day name alone is NOT a pick/);
+    globalThis.fetch = async () => ({ ok: false });
+    assert.equal(await readSlotIntent({ text: said, history: [], slots }), null);
+  } finally { globalThis.fetch = realFetch; if (key === undefined) delete process.env.ANTHROPIC_API_KEY; else process.env.ANTHROPIC_API_KEY = key; }
+
+  const { readFileSync } = await import("node:fs");
+  for (const f of ["ig-process-background.mjs", "wati-process-background.mjs"]) {
+    const src = readFileSync(new URL(`../netlify/functions/${f}`, import.meta.url), "utf8");
+    assert.match(src, /const consultDeps = \{[^\n]*readIntent: async \(a\) => readSlotIntent\(/, f);
+  }
+});

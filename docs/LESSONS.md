@@ -983,3 +983,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: a reply to the offered times that is long, or asks about availability or our fee, is read by Claude first (readSlotReply). The reply is put together in code from short pieces that come from her own words: our Founders will check availability for her dates and/or share an indicative fee before we lock in a call, and her preferred times are noted as she wrote them. Nothing is promised and no figure is given. The team is alerted as an availability/fee question with her ask and times in the lead's notes. If Claude cannot read it, or she asks something else, the call-time rules carry on as before. (English only for now.)
 - Test: Subonita (L118)
 - Commit: 3add02c
+
+## L119 "Anything before Sunday?" was read as choosing Sunday, and a call was booked
+- Date: 2026-12-02
+- Chat: Aasheesh Sharma (Instagram, in Toronto, "late on a Saturday night"). The times offered were Sun 6 Dec 2:30 pm, Mon 7 Dec 4:30 pm and Thu 10 Dec 12:00 pm. She replied "Okay anything before Sunday in that case?" and the agent booked Sunday 6 Dec 2:30 pm and sent the confirmation.
+- Went wrong: the reply was matched against the offered times by words only. "Sunday" matched exactly one offered time, so it was booked. "Anything before" was never read, so she was asking for the opposite and got a call she had not chosen.
+- Rule: a reply to the offered times is read by Claude first (readSlotIntent), with her whole message, the times we offered and the chat. Claude says whether she is picking one, wants earlier, wants later or other times, is asking a question, or is declining. A day name is not a pick when she asks for something before, after or other than it. A time is booked only when Claude and the old matching agree, or when the old matching found nothing and Claude read a clear pick. A bare "2" or "the second one" needs no reading. If Claude cannot read it, "before/earlier than <day or date>" (BEFORE_DAY) is still never a choice of that day. Fails open to the old rules.
+- Test: Aasheesh (L119)
+- Commit: pending
