@@ -106,7 +106,7 @@ test("Swati: a package request without a kind gets the clarifying question, in c
   assert.equal(r.text, `Sorry for the wait, Hansika.\n\n${PACKAGE_CLARIFY}`);
   for (const f of ["ig-process-background", "wati-process-background"]) {
     const src = readFileSync(new URL(`../netlify/functions/${f}.mjs`, import.meta.url), "utf8");
-    assert.match(src, /const packageQ = !inclQ && !hardMoney\(text\) && !budgetQuestionKind\(text\) && budgetLakhs\(text\) === null && \(isPackageAsk\(text\) \|\| read0\?\.asksPackage === true\)/);
+    assert.match(src, /const packageQ = !inclQ && !hardMoney\(text\) && !budgetQuestionKind\(text\) && budgetLakhs\(text\) === null && packageAsked\(text, read0\)/);
     assert.match(src, /packageQ && \(await allow\(/); // the finished chat (call booked)
     assert.match(src, /packageQ && \["confirm", "call"\]/); // after the summary
     assert.match(src, /packageQ \? packageReply\(q\) : priceQ \? priceAnswer\(text\)/); // while the questions are asked

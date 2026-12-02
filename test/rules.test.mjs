@@ -3294,7 +3294,7 @@ test("Intro video (L123): after the agent books a call, the lead gets the introd
       noteRead("919999999999"); claudeSaw([]);
       let r = await run(booked);
       assert.equal(r.ok, true);
-      assert.deepEqual(r.log, [["line", INTRO_LINE]]);
+      assert.deepEqual(r.log, [["line", INTRO_LINE], ["note"]]); // the line, then the success note (L125)
       r = await run({ ...booked, introVideoSent: true }); // never twice
       assert.equal(r.ok, false); assert.equal(r.log.length, 0);
       r = await run({}); // no booked call: nothing
@@ -3338,4 +3338,36 @@ test("Intro video (L123): after the agent books a call, the lead gets the introd
   }
   assert.ok(statSync(new URL("../public/media/saffron-intro.mp4", import.meta.url)).size < 16 * 1024 * 1024);
   assert.match(readFileSync(new URL("../netlify.toml", import.meta.url), "utf8"), /publish = "public"/);
+});
+
+test("Divyansh (L124): Claude's reading decides whether it is a 'package details' ask; 'customized packages near Rishikesh' is a question for us, not a request for the package list", async () => {
+  const { packageAsked, isPackageAsk, PACKAGE_CLARIFY } = await import("../lib/facts.mjs");
+  const text = "Do you offer customized packages near Rishikesh?";
+  assert.equal(isPackageAsk(text), true); // the word list alone would have asked "entire wedding, décor or planning?"
+  assert.equal(packageAsked(text, { asksPackage: false }), false); // Claude read it as a question about us: the list does not override it
+  assert.equal(packageAsked("send me the package details", { asksPackage: true }), true);
+  assert.equal(packageAsked("send me the package details", null), true); // Claude could not read: the word list is the net
+  assert.equal(packageAsked("Mostly july 2027", null), false);
+  const { readFileSync } = await import("node:fs");
+  for (const f of ["ig-process-background", "wati-process-background"]) {
+    const src = readFileSync(new URL(`../netlify/functions/${f}.mjs`, import.meta.url), "utf8");
+    assert.match(src, /const packageQ = .*packageAsked\(text, read0\)/, f);
+    assert.doesNotMatch(src, /isPackageAsk\(text\)\s*\|\|/, f);
+  }
+  assert.match(readFileSync(new URL("../lib/understand.mjs", import.meta.url), "utf8"), /customized packages near Rishikesh/);
+  assert.ok(PACKAGE_CLARIFY);
+});
+
+test("Intro video (L125): Meta gets 60 seconds to fetch the video, a timeout says it may still arrive, and a success is logged", async () => {
+  const iv = await import("../lib/introvideo.mjs");
+  assert.ok(iv.INSTAGRAM_VIDEO_WAIT_MS >= 60_000);
+  const { withChat, noteRead, claudeSaw } = await import("../lib/readgate.mjs");
+  const log = [], env = { ...process.env };
+  try {
+    process.env.DRY_RUN = "true";
+    await withChat(async () => { noteRead("919999999999"); claudeSaw([]); await iv.introAfterBooking({ q: { callBooked: { label: "x" } }, channel: "whatsapp", id: "919999999999", sendLine: async () => {}, log: (m) => log.push(m) }); });
+  } finally { for (const k of Object.keys(process.env)) if (!(k in env)) delete process.env[k]; Object.assign(process.env, env); }
+  assert.ok(log.some((m) => /intro video sent to whatsapp/.test(m)));
+  const { readFileSync } = await import("node:fs");
+  assert.match(readFileSync(new URL("../lib/introvideo.mjs", import.meta.url), "utf8"), /it may still arrive, so it is not sent again/);
 });

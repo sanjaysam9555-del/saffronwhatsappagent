@@ -1023,3 +1023,19 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: only after the agent books a call (cr.booked), once per lead (q.introVideoSent), as the line "Here is something about us, as a short introduction to Saffron Collective. Please have a look. 🌼" followed by the video, in the same chat the call was booked in. Instagram bookers still get the WhatsApp confirmation template without the video. Both sends pass assertContext, a failure is logged and counted (intro_videos_failed) and never touches the booking. "Details" and portfolio asks do not get the video for now.
 - Test: Intro video (L123)
 - Commit: a9f14b3
+
+## L124 "Do you offer customized packages near Rishikesh?" got the package-type question; Rishikesh, his answer to the city question, was ignored
+- Date: 2026-12-02
+- Chat: Divyansh Mishra (@div_yayayay). We asked "Which city or destination are you considering?"; he wrote "Do you offer customized packages near Rishikesh?". The agent replied "Happy to share the right details. Are you looking for a package for the entire wedding, a décor package, or a planning package?" and never took Rishikesh as the destination or answered his question.
+- Went wrong: the word list (isPackageAsk: "packages") fired on its own, even though Claude's reading of the message did not call it a package-details ask. The code was `isPackageAsk(text) || read.asksPackage`, so the word list could override Claude.
+- Rule: when Claude read the message, asks_package is Claude's answer alone; the word list is only the net when Claude could not read (packageAsked in lib/facts.mjs). Claude's prompt says "do you offer ... near <place>" is a question for us, not a request for the package list, so it goes down the normal path: the place is saved as the answer to the city question, and the question is answered from the facts or the Founders are told.
+- Test: Divyansh (L124)
+- Commit: pending
+
+## L125 The intro video timed out for an Instagram booking and nothing showed whether the video arrived
+- Date: 2026-12-02
+- Chat: Laghima Tiwari (@laghima.tiwari), booked at about 9:18 pm IST. The log said "intro video not sent ... The operation was aborted due to timeout". Siddak Kaur booked later with no error logged, but a success was never logged either, so "no error" could not be told from "delivered".
+- Went wrong: Meta fetches the 9 MB file from our site before it answers, and 25 seconds was not enough; and successes left no trace.
+- Rule: Meta gets 60 seconds to take the video (INSTAGRAM_VIDEO_WAIT_MS); on a timeout the video may still arrive, so it is never sent again; every successful intro video is logged ("intro video sent to ...").
+- Test: Intro video (L125)
+- Commit: pending
