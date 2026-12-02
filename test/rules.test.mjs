@@ -3140,3 +3140,27 @@ test("Aasheesh (L119): a day name in the reply to the offered times is not a cho
     assert.match(src, /const consultDeps = \{[^\n]*readIntent: async \(a\) => readSlotIntent\(/, f);
   }
 });
+
+test("Aasheesh WhatsApp (L120): the pre-send check has room to think and still answer, so a booked call's WhatsApp confirmation is not held for an empty answer", async () => {
+  const { contextCheck, GATE_TOKENS } = await import("../lib/presend.mjs");
+  assert.ok(GATE_TOKENS >= 1000);
+  const keep = { key: process.env.ANTHROPIC_API_KEY, fetch: globalThis.fetch, err: console.error };
+  console.error = () => {};
+  try {
+    process.env.ANTHROPIC_API_KEY = "test";
+    const chat = [{ from: "customer", text: "Let's do Google meet" }, { from: "agent", text: "Here are a few times" }];
+    // the model thinks first: a small allowance is used up by the thinking block, as in the real log (stop_reason=max_tokens blocks=thinking output_tokens=300)
+    const thinkFirst = (need) => async (_u, o) => {
+      const max = JSON.parse(o.body).max_tokens;
+      return max < need
+        ? { ok: true, json: async () => ({ stop_reason: "max_tokens", usage: { output_tokens: max }, content: [{ type: "thinking", thinking: "..." }] }) }
+        : { ok: true, json: async () => ({ stop_reason: "tool_use", usage: { output_tokens: need }, content: [{ type: "thinking", thinking: "..." }, { type: "tool_use", name: "send_it", input: { why: "fits" } }] }) };
+    };
+    globalThis.fetch = thinkFirst(600);
+    const r = await contextCheck({ channel: "WhatsApp", to: "16478939348", history: chat, planned: "Approved call-confirmation template" });
+    assert.equal(r.send, true);
+    // still closed when Claude never answers
+    globalThis.fetch = thinkFirst(1e9);
+    assert.equal((await contextCheck({ channel: "WhatsApp", to: "16478939348", history: chat, planned: "x" })).send, false);
+  } finally { process.env.ANTHROPIC_API_KEY = keep.key; if (keep.key === undefined) delete process.env.ANTHROPIC_API_KEY; globalThis.fetch = keep.fetch; console.error = keep.err; }
+});

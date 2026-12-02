@@ -991,3 +991,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: a reply to the offered times is read by Claude first (readSlotIntent), with her whole message, the times we offered and the chat. Claude says whether she is picking one, wants earlier, wants later or other times, is asking a question, or is declining. A day name is not a pick when she asks for something before, after or other than it. A time is booked only when Claude and the old matching agree, or when the old matching found nothing and Claude read a clear pick. A bare "2" or "the second one" needs no reading. If Claude cannot read it, "before/earlier than <day or date>" (BEFORE_DAY) is still never a choice of that day. Fails open to the old rules.
 - Test: Aasheesh (L119)
 - Commit: a6471b5
+
+## L120 The WhatsApp confirmation for a booked call was held because the pre-send check came back empty
+- Date: 2026-12-02
+- Chat: Aasheesh Sharma (Instagram). The agent booked a call and told her "We will also share the call details with you on WhatsApp". The log for that run: "operator: Claude gave no tool call; stop_reason=max_tokens blocks=thinking output_tokens=300", then "WhatsApp call confirmation not sent (Claude could not check the chat)". Nothing reached her WhatsApp and nobody was told except through the needs-team list.
+- Went wrong: the pre-send check was given 300 tokens. Claude began with a thinking block that used all 300, so it never reached the send_it / do_not_send tool; the second try had the same limit. The check failed closed, as designed, but only because of the size of the allowance. This is a different cause from L114 (no WhatsApp chat), which was already fixed and worked here: Claude was given her Instagram chat.
+- Rule: the pre-send check has 1500 tokens (GATE_TOKENS) so it can think and still call a tool. It still fails closed if Claude gives no answer. Other small Claude calls fail open to the old rules, so they cost quality, not a message. After a deploy, the next real booking is the live check.
+- Test: Aasheesh WhatsApp (L120)
+- Commit: pending
