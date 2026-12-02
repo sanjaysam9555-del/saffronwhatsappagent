@@ -998,4 +998,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: the pre-send check was given 300 tokens. Claude began with a thinking block that used all 300, so it never reached the send_it / do_not_send tool; the second try had the same limit. The check failed closed, as designed, but only because of the size of the allowance. This is a different cause from L114 (no WhatsApp chat), which was already fixed and worked here: Claude was given her Instagram chat.
 - Rule: the pre-send check has 1500 tokens (GATE_TOKENS) so it can think and still call a tool. It still fails closed if Claude gives no answer. Other small Claude calls fail open to the old rules, so they cost quality, not a message. After a deploy, the next real booking is the live check.
 - Test: Aasheesh WhatsApp (L120)
-- Commit: pending
+- Commit: 13a03c1
