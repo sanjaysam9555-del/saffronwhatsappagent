@@ -990,4 +990,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: the reply was matched against the offered times by words only. "Sunday" matched exactly one offered time, so it was booked. "Anything before" was never read, so she was asking for the opposite and got a call she had not chosen.
 - Rule: a reply to the offered times is read by Claude first (readSlotIntent), with her whole message, the times we offered and the chat. Claude says whether she is picking one, wants earlier, wants later or other times, is asking a question, or is declining. A day name is not a pick when she asks for something before, after or other than it. A time is booked only when Claude and the old matching agree, or when the old matching found nothing and Claude read a clear pick. A bare "2" or "the second one" needs no reading. If Claude cannot read it, "before/earlier than <day or date>" (BEFORE_DAY) is still never a choice of that day. Fails open to the old rules.
 - Test: Aasheesh (L119)
-- Commit: pending
+- Commit: a6471b5
