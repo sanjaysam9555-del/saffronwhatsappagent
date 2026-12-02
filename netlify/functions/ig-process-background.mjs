@@ -28,6 +28,7 @@ import { testAllows } from "../../lib/testmode.mjs";
 import { allow } from "../../lib/state.mjs";
 import { incr } from "../../lib/metrics.mjs";
 import { acquireLock } from "../../lib/lock.mjs";
+import { introAfterBooking } from "../../lib/introvideo.mjs";
 import { operatorOn, routeMessage } from "../../lib/operator.mjs";
 import { introReply } from "../../lib/rules.mjs";
 import { isRepeatOut, isNearRepeat, oneEmoji, paragraphs, FIELD_KEYS, askedUs, continuesQuestion, missingDetails } from "../../lib/understand.mjs";
@@ -620,6 +621,10 @@ const runGated = async (req) => {
           await keepCall(nq, cr.booked, cr.booked.eventId);
           const sent = await confirmOnWhatsApp(nq);
           if (sent.waConfirmSent) await saveIg(sid, { q: sent });
+          // The introduction video, once, in this chat, after the booking message (L123). Never blocks the booking.
+          const base = sent.waConfirmSent ? sent : nq;
+          if (await introAfterBooking({ q: base, channel: "instagram", id: sid, username, sendLine: (m) => send(m, { repeatOk: true }), isStopping: () => stopping })) { await incr("intro_videos_sent"); await saveIg(sid, { q: { ...base, introVideoSent: true } }); }
+          else if (base.callBooked && !base.introVideoSent) await incr("intro_videos_failed");
         }
         if (cr.moved) { await incr("calls_moved"); await keepCall(nq, cr.moved, cr.moved.eventId); }
         if (cr.escalate) await toHuman(cr.escalate, false);

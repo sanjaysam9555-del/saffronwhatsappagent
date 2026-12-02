@@ -3275,3 +3275,67 @@ test("Deepshree (L122): Claude's answer is the text blocks, so a thinking block 
     assert.doesNotMatch(readFileSync(new URL(`../lib/${f}`, import.meta.url), "utf8"), /content\?\.\[0\]\?\.text/, f);
   }
 });
+
+test("Intro video (L123): after the agent books a call, the lead gets the introduction line and the video once, in the chat they booked in; a failure never touches the booking", async () => {
+  const { introAfterBooking, sendWhatsAppVideo, sendInstagramVideo, INTRO_LINE, introUrl } = await import("../lib/introvideo.mjs");
+  const { withChat, noteRead, claudeSaw } = await import("../lib/readgate.mjs");
+  const { checkOutgoing } = await import("../lib/guard.mjs");
+  // the line itself: passes the guards, at most one flower, no price or promise
+  assert.equal(checkOutgoing({ msg: INTRO_LINE, lastIn: "Friday 4 pm works", prev: {}, repeatOk: true }).action, "send");
+  assert.ok((INTRO_LINE.match(/\p{Extended_Pictographic}/gu) || []).length <= 1);
+  assert.doesNotMatch(INTRO_LINE, /₹|rs\.?\s?\d|lakh|free|guarantee/i);
+  // sent once, after a booking, and only the line + the video go
+  const booked = { callBooked: { label: "Fri 4 pm" } };
+  const run = async (q, extra = {}) => { const log = []; const ok = await introAfterBooking({ q, channel: "whatsapp", id: "919999999999", sendLine: async (m) => log.push(["line", m]), log: () => log.push(["note"]), ...extra }); return { ok, log }; };
+  const real = globalThis.fetch, env = { ...process.env };
+  try {
+    process.env.DRY_RUN = "true";
+    await withChat(async () => {
+      noteRead("919999999999"); claudeSaw([]);
+      let r = await run(booked);
+      assert.equal(r.ok, true);
+      assert.deepEqual(r.log, [["line", INTRO_LINE]]);
+      r = await run({ ...booked, introVideoSent: true }); // never twice
+      assert.equal(r.ok, false); assert.equal(r.log.length, 0);
+      r = await run({}); // no booked call: nothing
+      assert.equal(r.ok, false); assert.equal(r.log.length, 0);
+      r = await run(booked, { isStopping: () => true }); // the line was held back: no video on its own
+      assert.equal(r.ok, false);
+      r = await run(booked, { sendLine: async () => { throw new Error("boom"); } }); // a failure is swallowed
+      assert.equal(r.ok, false);
+    });
+    // outside a run (the one rule) nothing goes
+    assert.equal(await introAfterBooking({ q: booked, channel: "whatsapp", id: "919999999999", sendLine: async () => {}, log: () => {} }), false);
+    // WhatsApp: the file is uploaded to the open session, caption in the query, file as multipart, no JSON content type
+    process.env.DRY_RUN = "false"; process.env.WATI_BASE_URL = "https://wati.test/123"; process.env.WATI_API_TOKEN = "tok";
+    const calls = [];
+    globalThis.fetch = async (u, o = {}) => { calls.push({ u: String(u), o }); return String(u).includes("/media/") ? { ok: true, arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer } : { ok: true, text: async () => "{}" }; };
+    await withChat(async () => { noteRead("919999999999"); claudeSaw([]); await sendWhatsAppVideo("919999999999"); });
+    assert.equal(calls[0].u, introUrl());
+    assert.match(calls[1].u, /\/api\/v1\/sendSessionFile\/919999999999\?caption=/);
+    assert.ok(calls[1].o.body instanceof FormData && calls[1].o.body.get("file"));
+    assert.equal(calls[1].o.headers["Content-Type"], undefined);
+    await assert.rejects(sendWhatsAppVideo("919999999999"), (e) => e.name === "ContextNotRead");
+    // Instagram: Meta's API, a video attachment by URL (ManyChat cannot send video on Instagram)
+    process.env.INSTAGRAM_ACCESS_TOKEN = "igtok";
+    const { useConvCache } = await import("../lib/igapi.mjs");
+    useConvCache({ get: async () => ({ convId: "c1", theirId: "777" }), set: async () => {}, del: async () => {} });
+    calls.length = 0;
+    globalThis.fetch = async (u, o = {}) => { calls.push({ u: String(u), o }); return { ok: true, json: async () => ({ message_id: "m1" }) }; };
+    await withChat(async () => { noteRead("sid1"); claudeSaw([]); await sendInstagramVideo({ sid: "sid1", username: "lead" }); });
+    const b = JSON.parse(calls[0].o.body);
+    assert.equal(b.recipient.id, "777");
+    assert.equal(b.message.attachment.type, "video");
+    assert.equal(b.message.attachment.payload.url, introUrl());
+    await assert.rejects(sendInstagramVideo({ sid: "sid1", username: "lead" }), (e) => e.name === "ContextNotRead");
+  } finally { globalThis.fetch = real; for (const k of Object.keys(process.env)) if (!(k in env)) delete process.env[k]; Object.assign(process.env, env); }
+  // wiring: both handlers send it only inside the booked branch, the file is small enough for WhatsApp (16 MB) and is what the site serves
+  const { readFileSync, statSync } = await import("node:fs");
+  for (const f of ["ig-process-background", "wati-process-background"]) {
+    const src = readFileSync(new URL(`../netlify/functions/${f}.mjs`, import.meta.url), "utf8");
+    assert.equal((src.match(/introAfterBooking\(/g) || []).length, 1, f);
+    assert.match(src, /if \(cr\.booked\) \{[\s\S]{0,900}introAfterBooking\(/, f);
+  }
+  assert.ok(statSync(new URL("../public/media/saffron-intro.mp4", import.meta.url)).size < 16 * 1024 * 1024);
+  assert.match(readFileSync(new URL("../netlify.toml", import.meta.url), "utf8"), /publish = "public"/);
+});

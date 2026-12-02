@@ -36,6 +36,7 @@ import { findLead, saveLead, live } from "../../lib/sheet.mjs";
 import { GREETING } from "../../lib/rules.mjs";
 import { incr } from "../../lib/metrics.mjs";
 import { acquireLock } from "../../lib/lock.mjs";
+import { introAfterBooking } from "../../lib/introvideo.mjs";
 import { teamChatReason } from "../../lib/callflag.mjs";
 
 const HOUR = 3600_000;
@@ -541,7 +542,12 @@ const runGated = async (req) => {
           await saveContact(waId, { q: nq });
           await saveLead(waId, name, nq, { notes: nq.notes, country: country.name });
           await agentSend(cr.reply);
-          if (cr.booked) { await incr("calls_booked"); await keepCall(nq, cr.booked, cr.booked.eventId); }
+          if (cr.booked) {
+            await incr("calls_booked"); await keepCall(nq, cr.booked, cr.booked.eventId);
+            // The introduction video, once, in this chat, after the booking message (L123). Never blocks the booking.
+            if (await introAfterBooking({ q: nq, channel: "whatsapp", id: waId, sendLine: (m) => agentSend(m), isStopping: () => stopping })) { await incr("intro_videos_sent"); await saveContact(waId, { q: { ...nq, introVideoSent: true } }); }
+            else if (nq.callBooked && !nq.introVideoSent) await incr("intro_videos_failed");
+          }
           if (cr.moved) { await incr("calls_moved"); await keepCall(nq, cr.moved, cr.moved.eventId); }
           if (cr.escalate) await toHuman(cr.escalate, false);
           return ok();

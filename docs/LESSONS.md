@@ -1015,3 +1015,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: Claude's answer is always the text blocks joined (textOf in lib/claude.mjs); nothing reads content[0] alone, and a test fails if anything does. The hold message is written from the last 8 messages of the chat as well as the newest one, says what they just asked, and never repeats what we already told them; the fixed line is the last resort.
 - Test: Deepshree (L122)
 - Commit: 2beb7f4
+
+## L123 The introduction video after a booked call (a request, not a mistake)
+- Date: 2026-12-02
+- Chat: Swati asked that every lead whose call the agent books also gets the Saffron introduction video, in the chat they booked in.
+- Went wrong: nothing yet; this entry records the rules so the feature cannot drift. Instagram cannot take video through ManyChat, so it goes through Meta's Instagram API; WhatsApp goes through Wati's sendSessionFile.
+- Rule: only after the agent books a call (cr.booked), once per lead (q.introVideoSent), as the line "Here is something about us, as a short introduction to Saffron Collective. Please have a look. 🌼" followed by the video, in the same chat the call was booked in. Instagram bookers still get the WhatsApp confirmation template without the video. Both sends pass assertContext, a failure is logged and counted (intro_videos_failed) and never touches the booking. "Details" and portfolio asks do not get the video for now.
+- Test: Intro video (L123)
+- Commit: pending
