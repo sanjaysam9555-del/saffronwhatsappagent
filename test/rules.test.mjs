@@ -3185,3 +3185,93 @@ test("Aasheesh WhatsApp (L120): no Claude call is given a cap under 1000 tokens,
   try { await readSlotIntent({ text: "anything before Sunday", history: [], slots: [Date.now()] }); assert.ok(cap >= 1000, `cap ${cap}`); }
   finally { globalThis.fetch = real; if (key === undefined) delete process.env.ANTHROPIC_API_KEY; else process.env.ANTHROPIC_API_KEY = key; }
 });
+
+test("Deepshree (L121): 'Whatsapp call would be fine?' is read as a WhatsApp call, not sent to a person; 'right now' is noted, the times still go out and the team is told", async () => {
+  const { advance } = await import("../lib/qualify.mjs");
+  const { startConsult, consultTurn } = await import("../lib/consult.mjs");
+  const { checkCallRead, callReadPrompt } = await import("../lib/understand.mjs");
+  const { readCallPref } = await import("../lib/claude.mjs");
+  const said = "Whatsapp call would be fine?";
+  const base = () => ({ stage: "call", confirmed: true, lang: "en", fields: { number: "+919560820959", occasion: "Wedding", location: "rishikesh" }, notes: "" });
+  // the mistake: the word list found no video or phone word, and the question mark sent it to a person
+  assert.equal(advance(base(), said, {}, "Deepshree").kind, "escalate");
+  // Claude reads it
+  const r = advance(base(), said, { callRead: checkCallRead({ pref: "whatsapp", right_now: false }) }, "Deepshree");
+  assert.equal(r.kind, "call-pref");
+  assert.equal(r.q.callPref, "phone");
+  assert.equal(r.q.callChannel, "whatsapp");
+  assert.match(r.q.notes, /WhatsApp call/);
+  assert.match(r.reply, /WhatsApp call works for us/);
+  assert.doesNotMatch(r.reply, /get back to you shortly/);
+  // "right now" is noted, never promised
+  const rn = advance(base(), "Sure! Can you call me right now or tell me the time?", { callRead: checkCallRead({ pref: "phone", right_now: true }) }, "Deepshree");
+  assert.equal(rn.kind, "call-pref");
+  assert.equal(rn.q.rightNow, true);
+  assert.match(rn.q.notes, /right now/);
+  // the times are offered in her words: a WhatsApp call, and the ask noted
+  const slots = [Date.UTC(2026, 11, 3, 8, 30), Date.UTC(2026, 11, 4, 10)];
+  const offered = await startConsult(rn.q, { offer: async () => slots, waId: "919560820959" });
+  assert.match(offered.reply, /soon as possible, and our team will check if a Founder is free today/);
+  assert.doesNotMatch(offered.reply, /will be available|is free now|you are booked/i);
+  const wa = await startConsult(r.q, { offer: async () => slots, waId: "919560820959" });
+  assert.match(wa.reply, /times for the WhatsApp call with our Founders/);
+  // booking: the confirmation and the calendar both say WhatsApp
+  let got;
+  const booked = await consultTurn({ ...wa.q, email: "x@y.in" }, "1", { who: "Deepshree", now: () => Date.UTC(2026, 11, 2, 5, 30), offer: async () => [], stillFree: async () => true, book: async (a) => { got = a; return { ok: true, meetLink: "", eventId: "e1" }; } });
+  assert.equal(got.channel, "whatsapp");
+  assert.match(booked.reply, /They will call you on WhatsApp, /);
+  assert.match((await import("node:fs")).readFileSync(new URL("../lib/calendar.mjs", import.meta.url), "utf8"), /Prefers a WhatsApp call/);
+
+  // Claude's answer is kept only when it is a clear kind of call
+  assert.deepEqual(checkCallRead({ pref: "whatsapp", right_now: true }), { pref: "whatsapp", rightNow: true });
+  assert.equal(checkCallRead({ pref: "other", right_now: false }), null);
+  assert.equal(checkCallRead({ pref: "teleport" }), null);
+  assert.equal(checkCallRead(null), null);
+  // what Claude is given: her reply and the chat; and it fails open
+  const real = globalThis.fetch, key = process.env.ANTHROPIC_API_KEY;
+  process.env.ANTHROPIC_API_KEY = "test";
+  let sent;
+  globalThis.fetch = async (_u, o) => { sent = JSON.parse(o.body); return { ok: true, json: async () => ({ content: [{ text: '{"pref":"whatsapp","right_now":false}' }] }) }; };
+  try {
+    assert.deepEqual(await readCallPref({ text: said, history: [{ from: "us", text: "Would you prefer a Google Meet video call or a phone call?" }] }), { pref: "whatsapp", rightNow: false });
+    assert.match(sent.messages[0].content, /Whatsapp call would be fine/);
+    assert.match(sent.messages[0].content, /Google Meet video call or a phone call/);
+    assert.ok(sent.max_tokens >= 1000);
+    globalThis.fetch = async () => ({ ok: false });
+    assert.equal(await readCallPref({ text: said, history: [] }), null);
+  } finally { globalThis.fetch = real; if (key === undefined) delete process.env.ANTHROPIC_API_KEY; else process.env.ANTHROPIC_API_KEY = key; }
+  assert.match(callReadPrompt({ text: said, history: [] }), /Their reply/);
+
+  const { readFileSync } = await import("node:fs");
+  for (const f of ["ig-process-background.mjs", "wati-process-background.mjs"]) {
+    const src = readFileSync(new URL(`../netlify/functions/${f}`, import.meta.url), "utf8");
+    assert.match(src, /extracted\.callRead = await readCallPref\(/, f);
+    assert.match(src, /reason: "call-right-now"/, f);
+    assert.match(src, /draftHold\(\{ text, name: who, history: /, f);
+  }
+});
+
+test("Deepshree (L122): Claude's answer is the text blocks, so a thinking block first cannot empty it; the hold message is written from the whole chat", async () => {
+  const { textOf, draftHold, readSlotIntent } = await import("../lib/claude.mjs");
+  assert.equal(textOf({ content: [{ type: "thinking", thinking: "hmm" }, { type: "text", text: '{"a":1}' }] }), '{"a":1}');
+  assert.equal(textOf({ content: [{ type: "thinking", thinking: "hmm" }] }), "");
+  assert.equal(textOf(null), "");
+  const real = globalThis.fetch, key = process.env.ANTHROPIC_API_KEY;
+  process.env.ANTHROPIC_API_KEY = "test";
+  let sent;
+  const thinkingFirst = (text) => async (_u, o) => { sent = JSON.parse(o.body); return { ok: true, json: async () => ({ content: [{ type: "thinking", thinking: "..." }, { type: "text", text }] }) }; };
+  try {
+    globalThis.fetch = thinkingFirst("Thank you, Deepshree. We have noted that you would like to speak with us right away.\n\nA member of our team will personally get back to you shortly. 🌼");
+    const h = await draftHold({ text: "Can you call me right now?", name: "Deepshree", history: [{ from: "customer", text: "Whatsapp call would be fine?" }, { from: "us", text: "Thank you for your message." }] });
+    assert.match(h, /right away/);
+    assert.match(sent.messages[0].content, /THEM: Whatsapp call would be fine\?/);
+    assert.match(sent.messages[0].content, /Their newest message: Can you call me right now/);
+    globalThis.fetch = thinkingFirst('{"intent":"earlier","option":null}');
+    assert.deepEqual(await readSlotIntent({ text: "anything before Sunday", history: [], slots: [Date.now()] }), { kind: "earlier" });
+  } finally { globalThis.fetch = real; if (key === undefined) delete process.env.ANTHROPIC_API_KEY; else process.env.ANTHROPIC_API_KEY = key; }
+  // no call reads only the first block any more
+  const { readFileSync, readdirSync } = await import("node:fs");
+  for (const f of readdirSync(new URL("../lib/", import.meta.url)).filter((x) => x.endsWith(".mjs"))) {
+    assert.doesNotMatch(readFileSync(new URL(`../lib/${f}`, import.meta.url), "utf8"), /content\?\.\[0\]\?\.text/, f);
+  }
+});

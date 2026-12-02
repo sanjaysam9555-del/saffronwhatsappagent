@@ -13,7 +13,7 @@ import { recordQuestion, answerFromPlaybook, logExchange } from "../../lib/playb
 import { sendSessionMessage, updateContactAttributes, getRecentMessages } from "../../lib/wati.mjs";
 import { readChat, isOwnFixedText, followOpenFor } from "../../lib/team.mjs";
 import { testAllows } from "../../lib/testmode.mjs";
-import { draftReply, extractFields, fillFromChat, skipAnswered, readSlotReply, readSlotIntent, understandChat, draftOpening, draftAck, draftHold, draftAfter, classifySenderDetail, draftBudgetAnswer, draftClarify, draftFlowAnswer } from "../../lib/claude.mjs";
+import { draftReply, extractFields, fillFromChat, skipAnswered, readSlotReply, readSlotIntent, readCallPref, understandChat, draftOpening, draftAck, draftHold, draftAfter, classifySenderDetail, draftBudgetAnswer, draftClarify, draftFlowAnswer } from "../../lib/claude.mjs";
 import { lookupContact } from "../../lib/planning-studio.mjs";
 import { allow } from "../../lib/state.mjs";
 import { getContact, saveContact, AGENT_ECHO_MS } from "../../lib/contacts.mjs";
@@ -209,7 +209,7 @@ const runGated = async (req) => {
     }
     await saveContact(waId, { esc: true, escText: text.slice(0, 160), escAt: Date.now() });
     await updateContactAttributes(waId, { needs_human: "true", needs_human_reason: reason });
-    if (ack && (await allow(`ack:${waId}`, 6 * HOUR))) await agentSend(hold || (await draftHold({ text, name: who })) || ESCALATION_ACK);
+    if (ack && (await allow(`ack:${waId}`, 6 * HOUR))) await agentSend(hold || (await draftHold({ text, name: who, history: withoutCurrent((await getRecentMessages(waId, 12)) || [], text) })) || ESCALATION_ACK);
     await incr("escalations");
     console.log(`ESCALATE ${waId} (${reason}): ${text.slice(0, 120)}`);
     await logNeedsTeam({ waId, name, reason, lastMsg: text, reply: ack ? "(holding reply sent)" : "" });
@@ -510,6 +510,7 @@ const runGated = async (req) => {
       const chat1 = read?.complaint || asking ? withoutCurrent((await getRecentMessages(waId, 12)) || [], text) : []; // one real chat for the complaint check and the question below (L112)
       if (read?.complaint && q.stage !== "new" && !continuesQuestion(text, chat1)) { await toHuman("complaint"); return ok(); }
       const extracted = q.stage === "asking" || q.stage === "new" || (q.stage === "confirm" && (CORRECTION.test(text) || q.fixAsked || read?.intent === "correcting")) ? (!GREETING.test(text) && !dupAnswered ? await extractFields(text, q.asked, read) : {}) : {};
+      if (q.stage === "call" && !GREETING.test(text) && !dupAnswered) extracted.callRead = await readCallPref({ text, history: withoutCurrent((await getRecentMessages(waId, 12)) || [], text) }); // which kind of call she meant, read by Claude, not by word lists (Deepshree, L121)
       // Something they already told us earlier in the chat that we do not hold is saved now, so it is never asked again (Poonam, L113).
       if (asking && !dupAnswered && !GREETING.test(text)) { const gap = missingDetails(q.fields, extracted); if (gap.length) { const more = await fillFromChat({ text, history: chat1, missing: gap }); for (const k of gap) if (more[k] && !extracted[k]) extracted[k] = more[k]; } }
       if (read?.intent) extracted.readIntent = read.intent; // what Claude made of the message: only "answering" lets the words be saved as the answer (L88)
@@ -576,6 +577,7 @@ const runGated = async (req) => {
 
       if (r.kind === "clarify") r = { ...r, reply: await draftClarify({ text, name: who, history: withoutCurrent((await getRecentMessages(waId, 12)) || [], text), fields: r.q.fields, stage: r.q.stage, asked: r.q.asked, pending: r.q.stage === "asking" ? pendingQuestion(r.q) : "", fixed: r.reply }) }; // what we noted, what is missing and why, from the real chat (L45)
       if (r.kind === "escalate") { await saveContact(waId, { q: holdContact(q, { email: extractEmail(text) }) }); await toHuman("lead-question"); return ok(); }
+      if (r.kind === "call-pref" && r.q?.rightNow) await logNeedsTeam({ waId, name, reason: "call-right-now", lastMsg: text }).catch(() => {}); // the agent carries on with the times; the team is told (L121)
       if (r.kind === "call-pref" && calendarEnabled()) { // offer real times; if that fails the team does it by hand, as before
         try {
           const sc = await startConsult({ ...r.q, fields: { ...r.q.fields, number: `+${waId}` } }, consultDeps);

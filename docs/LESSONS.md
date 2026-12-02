@@ -999,3 +999,19 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: the pre-send check has 1500 tokens (GATE_TOKENS) so it can think and still call a tool. It still fails closed if Claude gives no answer. Every other Claude call also has at least 1000 tokens (room() in lib/claude.mjs, a floor in callTools and in playbook.mjs): a thinking block counts against the cap, and the small ones fail open, so they would quietly cost the reading of a lead's reply. A test fails if any call goes back under 1000. After a deploy, the next real booking is the live check.
 - Test: Aasheesh WhatsApp (L120) (two tests)
 - Commit: 13a03c1, 35eeed4
+
+## L121 "Whatsapp call would be fine?" was sent to a person, and "right now" got a fixed "we will get back to you"
+- Date: 2026-12-02
+- Chat: Deepshree Rana (Instagram, wedding in Rishikesh, 100-120 guests). We asked "Google Meet video call or a phone call?"; she wrote "Whatsapp call would be fine?" and "There's network issue in my area right now". She got "Thank you for your message. A member of our team will get back to you shortly." and then wrote "Can you call me right now or please give me the time around which I will receive the call", which nobody answered for about five hours. Harshit Shukla asked "Or Is it possible right now?" after his call was booked and got the same fixed line.
+- Went wrong: the answer to the call question was read from a word list (video, meet, google, phone, "call me"...). "Whatsapp call" matched none, and any question mark in the call step sent the chat to a person. Nothing read what she meant.
+- Rule: in the call step Claude reads the reply first (readCallPref): Meet, phone, WhatsApp, either, or not clear, and whether she asks to talk right now. A WhatsApp call is accepted (the Founders can do it): it is booked as a call to her number, the times are offered as "the WhatsApp call", the confirmation says "They will call you on WhatsApp", and the calendar event says so. "Right now" is noted in the lead's notes, the times still go out with "our team will check if a Founder is free today", the team gets a call-right-now alert, and nothing more is promised. If Claude cannot read it, the old rules carry on. English only for now.
+- Test: Deepshree (L121)
+- Commit: pending
+
+## L122 Claude's answer was read from the first block only, so a thinking block first emptied it; the hold message never saw the chat
+- Date: 2026-12-02
+- Chat: Aasheesh Sharma, Harshit Shukla and Deepshree Rana all got exactly the fixed line "Thank you for your message. A member of our team will get back to you shortly." The code first asks Claude to write a hold that shows it understood, and falls back to that line when the draft is empty. It was empty in all three.
+- Went wrong: 19 places read Claude's answer as content[0].text. This model can put a thinking block first (the log showed blocks=thinking), which has no text, so the answer read as empty and the call quietly failed open. The hold draft was also given only the latest message, never the chat.
+- Rule: Claude's answer is always the text blocks joined (textOf in lib/claude.mjs); nothing reads content[0] alone, and a test fails if anything does. The hold message is written from the last 8 messages of the chat as well as the newest one, says what they just asked, and never repeats what we already told them; the fixed line is the last resort.
+- Test: Deepshree (L122)
+- Commit: pending

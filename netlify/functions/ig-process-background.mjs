@@ -11,7 +11,7 @@ import { sendTemplateMessage } from "../../lib/wati.mjs";
 import { callBookedParams } from "../../lib/leadfields.mjs";
 import { recordQuestion, answerFromPlaybook, logExchange } from "../../lib/playbook.mjs";
 import { holdContact, resumeOnNumber, resumeOnCallAnswer, resumeAfterAddition } from "../../lib/qualify.mjs";
-import { extractFields, fillFromChat, skipAnswered, readSlotReply, readSlotIntent, understandChat, draftOpening, draftAck, draftHold, draftAfter, classifySenderDetail, draftBudgetAnswer, draftClarify, draftFlowAnswer } from "../../lib/claude.mjs";
+import { extractFields, fillFromChat, skipAnswered, readSlotReply, readSlotIntent, readCallPref, understandChat, draftOpening, draftAck, draftHold, draftAfter, classifySenderDetail, draftBudgetAnswer, draftClarify, draftFlowAnswer } from "../../lib/claude.mjs";
 import { newState, advance, prefersText, numberInChat, pendingQuestion, serviceLine, ORDER, doneContext, applyAfter, CORRECTION } from "../../lib/qualify.mjs";
 import { calendarEnabled, offerSlots, bookConsult, moveConsult, addGuest, slotStillFree } from "../../lib/calendar.mjs";
 import { recordCall, callRecord, touchCall } from "../../lib/calls.mjs";
@@ -215,7 +215,7 @@ const runGated = async (req) => {
       await recordQuestion({ channel: "Instagram", text });
     }
     await saveIg(sid, { esc: true, escAt: Date.now(), escReason: reason });
-    if (ack && (await allow(`igack:${sid}`, 6 * HOUR))) await send(hold || (await draftHold({ text, name: who })) || ESCALATION_ACK);
+    if (ack && (await allow(`igack:${sid}`, 6 * HOUR))) await send(hold || (await draftHold({ text, name: who, history: await chatHistory(text) })) || ESCALATION_ACK);
     await incr("ig_escalations");
     console.log(`ESCALATE ig ${sid} (${reason}): ${text.slice(0, 120)}`);
     await logNeedsTeam({ channel: "Instagram", contact: label, name: name || label, reason, lastMsg: text, reply: ack ? "(holding reply sent)" : "" });
@@ -584,6 +584,7 @@ const runGated = async (req) => {
     const ph = ph0.status === "none" && asking && !haveNumber ? numberFromChat(chat1, text) : ph0;
     const extracted = (asking || (q.stage === "confirm" && (CORRECTION.test(text) || q.fixAsked || read?.intent === "correcting"))) && !GREETING.test(text) ? await extractFields(text, q.asked === "number" ? null : q.asked, read) : {};
     delete extracted.number;
+    if (q.stage === "call" && !GREETING.test(text)) extracted.callRead = await readCallPref({ text, history: await chatHistory(text) }); // which kind of call she meant, read by Claude, not by word lists (Deepshree, L121)
     // Something they already told us earlier in the chat that we do not hold is saved now, so it is never asked again (Poonam, L113).
     if (asking && !GREETING.test(text)) { const gap = missingDetails(q.fields, extracted); if (gap.length) { const more = await fillFromChat({ text, history: chat1, missing: gap }); for (const k of gap) if (more[k] && !extracted[k]) extracted[k] = more[k]; } }
     if (ph.status === "ok") extracted.number = `+${ph.number}`;
@@ -653,6 +654,7 @@ const runGated = async (req) => {
     }
     if (r.kind === "clarify") r = { ...r, reply: await draftClarify({ text, name: who, history: await chatHistory(text), fields: r.q.fields, stage: r.q.stage, asked: r.q.asked, pending: r.q.stage === "asking" ? pendingQuestion(r.q) : "", fixed: r.reply }) }; // what we noted, what is missing and why, from the real chat (L45)
     if (r.kind === "escalate") { await saveIg(sid, { q: holdContact(q, { number: ph.status === "ok" ? `+${ph.number}` : "", email: extractEmail(text) }) }); await toHuman("lead-question"); return ok(); }
+    if (r.kind === "call-pref" && r.q?.rightNow) await logNeedsTeam({ channel: "Instagram", contact: label, name: name || label, reason: "call-right-now", lastMsg: text }).catch(() => {}); // the agent carries on with the times; the team is told (L121)
     if (r.kind === "call-pref" && calendarEnabled()) { // offer real times; if that fails the team does it by hand, as before
       try {
         const sc = await startConsult(r.q, consultDeps);
