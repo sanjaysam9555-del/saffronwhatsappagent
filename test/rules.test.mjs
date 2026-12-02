@@ -3164,3 +3164,24 @@ test("Aasheesh WhatsApp (L120): the pre-send check has room to think and still a
     assert.equal((await contextCheck({ channel: "WhatsApp", to: "16478939348", history: chat, planned: "x" })).send, false);
   } finally { process.env.ANTHROPIC_API_KEY = keep.key; if (keep.key === undefined) delete process.env.ANTHROPIC_API_KEY; globalThis.fetch = keep.fetch; console.error = keep.err; }
 });
+
+test("Aasheesh WhatsApp (L120): no Claude call is given a cap under 1000 tokens, because thinking uses the cap and the answer never comes", async () => {
+  const { readFileSync, readdirSync } = await import("node:fs");
+  const files = [...readdirSync(new URL("../lib/", import.meta.url)).map((f) => `lib/${f}`), ...readdirSync(new URL("../netlify/functions/", import.meta.url)).map((f) => `netlify/functions/${f}`)].filter((f) => f.endsWith(".mjs"));
+  let seen = 0;
+  for (const f of files) {
+    for (const m of readFileSync(new URL(`../${f}`, import.meta.url), "utf8").matchAll(/\bmax_tokens:\s*([^\n]+?)(?:,\s*(?:system|messages|tools|tool_choice)\b|,?\s*$)/gm)) {
+      seen++;
+      assert.match(m[1], /room\(|Math\.max\([^)]*1000\)|maxTokens\b/, `${f}: max_tokens: ${m[1]}`);
+    }
+  }
+  assert.ok(seen >= 15, `found ${seen} calls`);
+  // and a real call: the slot-intent read used to ask for 60
+  const { readSlotIntent } = await import("../lib/claude.mjs");
+  const real = globalThis.fetch, key = process.env.ANTHROPIC_API_KEY;
+  process.env.ANTHROPIC_API_KEY = "test";
+  let cap = 0;
+  globalThis.fetch = async (_u, o) => { cap = JSON.parse(o.body).max_tokens; return { ok: true, json: async () => ({ content: [{ text: '{"intent":"earlier","option":null}' }] }) }; };
+  try { await readSlotIntent({ text: "anything before Sunday", history: [], slots: [Date.now()] }); assert.ok(cap >= 1000, `cap ${cap}`); }
+  finally { globalThis.fetch = real; if (key === undefined) delete process.env.ANTHROPIC_API_KEY; else process.env.ANTHROPIC_API_KEY = key; }
+});
