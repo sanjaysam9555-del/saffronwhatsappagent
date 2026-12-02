@@ -1006,7 +1006,7 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: the answer to the call question was read from a word list (video, meet, google, phone, "call me"...). "Whatsapp call" matched none, and any question mark in the call step sent the chat to a person. Nothing read what she meant.
 - Rule: in the call step Claude reads the reply first (readCallPref): Meet, phone, WhatsApp, either, or not clear, and whether she asks to talk right now. A WhatsApp call is accepted (the Founders can do it): it is booked as a call to her number, the times are offered as "the WhatsApp call", the confirmation says "They will call you on WhatsApp", and the calendar event says so. "Right now" is noted in the lead's notes, the times still go out with "our team will check if a Founder is free today", the team gets a call-right-now alert, and nothing more is promised. If Claude cannot read it, the old rules carry on. English only for now.
 - Test: Deepshree (L121)
-- Commit: pending
+- Commit: 2beb7f4
 
 ## L122 Claude's answer was read from the first block only, so a thinking block first emptied it; the hold message never saw the chat
 - Date: 2026-12-02
@@ -1014,4 +1014,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: 19 places read Claude's answer as content[0].text. This model can put a thinking block first (the log showed blocks=thinking), which has no text, so the answer read as empty and the call quietly failed open. The hold draft was also given only the latest message, never the chat.
 - Rule: Claude's answer is always the text blocks joined (textOf in lib/claude.mjs); nothing reads content[0] alone, and a test fails if anything does. The hold message is written from the last 8 messages of the chat as well as the newest one, says what they just asked, and never repeats what we already told them; the fixed line is the last resort.
 - Test: Deepshree (L122)
-- Commit: pending
+- Commit: 2beb7f4
