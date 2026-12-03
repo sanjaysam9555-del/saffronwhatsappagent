@@ -1046,4 +1046,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: Claude answered from facts that did not say we own no property or that planning includes the venue search. The location answer carried no venue line at all. The "Noted, thank you!" short thank-you is added whenever the same question is asked again, even when we had just answered their question. The last already-answered check (L116) needed the saved word "Wedding" to appear in the lead's own words, which "getting married" never does.
 - Rule: SERVICE_FACTS says we do not own or run a property, venue or resort, and that as part of planning we help look for one. The first location answer carries one fixed line, VENUE_HELP, then the next question (once only). "Noted, thank you!" is never added when we have answered their question. The already-answered check accepts Claude's "Wedding" when the lead's words are about marrying (grounded in what they said, not spelled the same).
 - Test: Anil and Vartika (L126)
-- Commit: pending
+- Commit: 869b900
