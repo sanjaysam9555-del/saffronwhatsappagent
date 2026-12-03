@@ -3371,3 +3371,26 @@ test("Intro video (L125): Meta gets 60 seconds to fetch the video, a timeout say
   const { readFileSync } = await import("node:fs");
   assert.match(readFileSync(new URL("../lib/introvideo.mjs", import.meta.url), "utf8"), /it may still arrive, so it is not sent again/);
 });
+
+test("Anil and Vartika (L126): the venue is explained (we own no property, planning includes finding one), 'Noted, thank you!' is never added after we answered, and 'getting married' counts as the wedding", async () => {
+  const { SERVICE_FACTS } = await import("../lib/facts.mjs");
+  const { newState, advance, VENUE_HELP } = await import("../lib/qualify.mjs");
+  const { checkAnswered } = await import("../lib/understand.mjs");
+  // what Claude answers from now says we own no property and help find a venue
+  assert.match(SERVICE_FACTS, /does not own or run a property, venue or resort/);
+  assert.match(SERVICE_FACTS, /as part of planning we help them look for a venue/);
+  // Anil: he asked where our property is; the answer stands alone, no "Noted, thank you!", then the question
+  const a = newState(); a.stage = "asking"; a.asked = "occasion"; a.greeted = true;
+  const ra = advance(a, "Where your property situated", { readIntent: "question" }, "Anil", "", "", "We are planners and do not own a property of our own.");
+  assert.doesNotMatch(ra.reply, /Noted, thank you/);
+  assert.match(ra.reply, /do not own a property/);
+  // "Someone in my family is getting married" is the wedding: the last check accepts Claude's answer
+  assert.equal(checkAnswered({ answered: true, value: "Wedding" }, "occasion", [{ from: "customer", text: "Someone in my family is getting married" }], "Where your property situated"), "Wedding");
+  assert.equal(checkAnswered({ answered: true, value: "Wedding" }, "occasion", [{ from: "customer", text: "I want a cake" }], "ok"), ""); // still grounded in their words
+  // Vartika: she names a destination; the reply reacts, says planning includes the venue search, then asks the next question; once only
+  const s = newState(); s.stage = "asking"; s.asked = "location"; s.fields = { occasion: "Wedding", date: "Feb 2027", number: "+919999999999" };
+  const r = advance(s, "Rishikesh", { location: "Rishikesh", readIntent: "answering" }, "Vartika", "", "Rishikesh, such a serene and beautiful choice for a wedding! 🌼", "");
+  assert.equal(r.reply, `Rishikesh, such a serene and beautiful choice for a wedding! 🌼\n\n${VENUE_HELP}\n\nRoughly how many guests are you expecting?`);
+  const r2 = advance(r.q, "around 200", { guests: "around 200", readIntent: "answering" }, "Vartika", "", "", "");
+  assert.doesNotMatch(r2.reply, new RegExp(VENUE_HELP));
+});

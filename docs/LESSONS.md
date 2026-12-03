@@ -1039,3 +1039,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: Meta gets 60 seconds to take the video (INSTAGRAM_VIDEO_WAIT_MS); on a timeout the video may still arrive, so it is never sent again; every successful intro video is logged ("intro video sent to ...").
 - Test: Intro video (L125)
 - Commit: 262a908
+
+## L126 "Where your property situated" never got the explanation that we own no property; "Rishikesh" never got the venue-help line; "Noted, thank you!" sat after a real answer
+- Date: 2026-12-03
+- Chat: Anil Bhalla (@anil.bhalla.756) opened with "Someone in my family is getting married", the occasion was still asked (twice), and his "Where your property situated" got where the company is based, then "Noted, thank you!", then the same occasion question. Vartika Saxena named Rishikesh; the reply reacted and asked the guest count, and a person had to follow up three hours later to say planning includes finding a venue.
+- Went wrong: Claude answered from facts that did not say we own no property or that planning includes the venue search. The location answer carried no venue line at all. The "Noted, thank you!" short thank-you is added whenever the same question is asked again, even when we had just answered their question. The last already-answered check (L116) needed the saved word "Wedding" to appear in the lead's own words, which "getting married" never does.
+- Rule: SERVICE_FACTS says we do not own or run a property, venue or resort, and that as part of planning we help look for one. The first location answer carries one fixed line, VENUE_HELP, then the next question (once only). "Noted, thank you!" is never added when we have answered their question. The already-answered check accepts Claude's "Wedding" when the lead's words are about marrying (grounded in what they said, not spelled the same).
+- Test: Anil and Vartika (L126)
+- Commit: pending
