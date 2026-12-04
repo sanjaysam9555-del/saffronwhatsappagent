@@ -3394,3 +3394,55 @@ test("Anil and Vartika (L126): the venue is explained (we own no property, plann
   const r2 = advance(r.q, "around 200", { guests: "around 200", readIntent: "answering" }, "Vartika", "", "", "");
   assert.doesNotMatch(r2.reply, new RegExp(VENUE_HELP));
 });
+
+test("Call reminders (L127): three overlapping runs send each reminder once (Siddak got the same reminder three times at 10:00)", async () => {
+  const { runReminders, processReminder } = await import("../lib/remindrun.mjs");
+  const { withSendLock } = await import("../lib/sendlock.mjs");
+  const { readFileSync } = await import("node:fs");
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const mk = () => {
+    const claims = new Map(), sends = [], recorded = [];
+    const allow = async (key, ttl) => { const last = claims.get(key); if (last && Date.now() - last < ttl) return false; claims.set(key, Date.now()); return true; };
+    const release = async (key) => { claims.delete(key); };
+    const deps = (over = {}) => ({
+      lock: (key, ttl, fn) => withSendLock(key, ttl, fn, { allow, release }),
+      check: async () => { await wait(20); return { send: true, why: "" }; }, // the Claude read takes time: that is when the second run arrives
+      send: async (call) => { await wait(5); sends.push(call.waId); },
+      record: async (rec) => { recorded.push(rec); },
+      count: async () => {}, fail: async () => {}, ...over,
+    });
+    return { claims, sends, recorded, deps };
+  };
+  const siddak = { id: "c1", waId: "918171382464", name: "siddak", label: "Sat, 5 Dec, 4:30 pm IST", join: "x", sent: {} };
+  const laghima = { id: "c2", waId: "917291820863", name: "Laghima", label: "Sat, 5 Dec, 11:00 am IST", join: "x", sent: {} };
+  const due = [{ call: siddak, kind: "day" }, { call: laghima, kind: "day" }];
+
+  // the scheduler started the job three times, 16 seconds apart, while the first was still reading chats
+  const a = mk();
+  const tallies = await Promise.all([0, 1, 2].map(() => runReminders({ due, now: 1, deps: a.deps() })));
+  assert.deepEqual(a.sends.sort(), ["917291820863", "918171382464"]); // one each, not three
+  assert.equal(tallies.reduce((n, t) => n + t.sent, 0), 2);
+  assert.equal(tallies.reduce((n, t) => n + t.claimed, 0), 4); // the other two runs found both reminders already taken
+
+  // an unreadable chat gives the claim back, so the next run still tries
+  const b = mk();
+  assert.equal(await processReminder({ call: siddak, kind: "day", now: 1, deps: b.deps({ check: async () => ({ send: false, why: "the chat could not be read" }) }) }), "retry");
+  assert.equal(await processReminder({ call: siddak, kind: "day", now: 1, deps: b.deps() }), "sent");
+  assert.deepEqual(b.sends, ["918171382464"]);
+
+  // a real "no" is final, and a failed send is never repeated by the next run
+  const c = mk();
+  assert.equal(await processReminder({ call: siddak, kind: "day", now: 1, deps: c.deps({ check: async () => ({ send: false, why: "the call was moved" }) }) }), "no");
+  assert.equal(c.recorded[0].sent.day, -1);
+  assert.equal(await processReminder({ call: siddak, kind: "day", now: 1, deps: c.deps() }), "claimed");
+  const d = mk();
+  assert.equal(await processReminder({ call: laghima, kind: "day", now: 1, deps: d.deps({ send: async () => { throw new Error("Wati 500"); } }) }), "failed");
+  assert.equal(await processReminder({ call: laghima, kind: "day", now: 1, deps: d.deps() }), "claimed");
+  assert.deepEqual(d.sends, []);
+
+  // each reminder reads its own chat, and the job sends only through the claim-first runner
+  const fn = readFileSync(new URL("../netlify/functions/call-reminder.mjs", import.meta.url), "utf8");
+  assert.match(fn, /runReminders\(/);
+  assert.match(fn, /inChat: \(fn\) => withChat\(fn\)/);
+  assert.equal((fn.match(/sendTemplateMessage\(/g) || []).length, 1); // the one send sits inside the runner's deps, behind the claim
+});

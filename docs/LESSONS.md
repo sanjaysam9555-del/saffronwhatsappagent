@@ -1047,3 +1047,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: SERVICE_FACTS says we do not own or run a property, venue or resort, and that as part of planning we help look for one. The first location answer carries one fixed line, VENUE_HELP, then the next question (once only). "Noted, thank you!" is never added when we have answered their question. The already-answered check accepts Claude's "Wedding" when the lead's words are about marrying (grounded in what they said, not spelled the same).
 - Test: Anil and Vartika (L126)
 - Commit: 869b900
+
+## L127 The same call reminder went out three times in one minute
+- Date: 2026-12-04
+- Chat: siddak kaur (WhatsApp +918171382464). At 10:00-10:01 IST she received "A gentle reminder about your call with the Saffron Collective Founders: Sat, 5 Dec, 4:30 pm IST" three times.
+- Went wrong: the Netlify log shows the 15-minute call-reminder job running three times at 04:30:33, 04:30:49 and 04:31:05 UTC, 16 seconds apart; the first two ended with status 499 after about 15 seconds. Each run read chats one after the other (five of them "could not be read") and was still busy when the next started. A reminder was recorded as sent only after the template went, so every run still saw it as due. (The scheduler starting the job again after 15 seconds is read from those timings, not shown by Netlify.)
+- Rule: every reminder is claimed before anything else (callrem:<call>:<kind>, 12 hours, lib/remindrun.mjs); a run that finds it claimed leaves it alone; an unreadable chat gives the claim back, a real "no" or a failed send keeps it. Each reminder reads its own chat in its own run record, and five go at once so the job finishes well inside 15 seconds.
+- Test: Call reminders (L127)
+- Commit: pending

@@ -2,6 +2,7 @@ import { contextCheck } from "../../lib/presend.mjs";
 import { getRecentMessages } from "../../lib/wati.mjs";
 import { withChat } from "../../lib/readgate.mjs";
 import { listCalls, recordCall, removeCall, dueReminders, reminderParams } from "../../lib/calls.mjs";
+import { runReminders } from "../../lib/remindrun.mjs";
 import { KEEP_CALL_MS } from "../../lib/missed.mjs";
 import { sendTemplateMessage } from "../../lib/wati.mjs";
 import { testAllows } from "../../lib/testmode.mjs";
@@ -21,26 +22,22 @@ const runGated = async () => {
   const now = Date.now();
   const calls = await listCalls();
   for (const c of calls) if (c.start && now - c.start > KEEP_CALL_MS) await removeCall(c.id); // tidy up old ones (kept 8 days so a missed call can be followed up)
-  let sent = 0;
-  for (const { call, kind } of dueReminders(calls, now)) {
-    if (!testAllows({ waId: call.waId })) continue;
-    try {
+  const due = dueReminders(calls, now).filter(({ call }) => testAllows({ waId: call.waId }));
+  // Each reminder is claimed before anything else and reads its own chat; a few go at once (lib/remindrun.mjs, L127): the job used to outlast the
+  // scheduler's 15 seconds, was started again twice, and every run sent the same reminder because "sent" was only written after the message went.
+  const t = await runReminders({
+    due, now,
+    deps: {
+      inChat: (fn) => withChat(fn),
       // Claude reads the whole chat before a reminder goes: the call may have been cancelled, moved or already talked about (the one rule, lib/readgate.mjs).
-      const v = await contextCheck({ channel: "WhatsApp", to: call.waId, history: await getRecentMessages(call.waId, 20), planned: `Approved reminder template for the call on ${call.label} (${kind})`, purpose: "reminder for a booked Founders' call" });
-      if (!v.send) {
-        console.log(`call-reminder: ${call.id} ${kind}: Claude said not to send (${v.why})`);
-        if (!/could not|cannot/i.test(v.why)) await recordCall({ ...call, sent: { ...(call.sent || {}), [kind]: -1 } }); // a real "no" is final; an unreadable chat is tried again next run
-        continue;
-      }
-      await sendTemplateMessage(call.waId, tpl, reminderParams(call), "call-reminder");
-      await recordCall({ ...call, sent: { ...(call.sent || {}), [kind]: now } });
-      await incr(`call_reminders_${kind}`);
-      sent++;
-    } catch (e) {
-      console.error(`call reminder ${call.id}:`, e.message);
-      await recordCall({ ...call, sent: { ...(call.sent || {}), [kind]: -1 } }); // do not retry every 15 minutes
-      await logNeedsTeam({ waId: call.waId, name: call.name, channel: call.channel, reason: "reminder-failed", lastMsg: `Call ${call.label}` }).catch(() => {});
-    }
-  }
-  console.log(`Call reminders sent: ${sent}.`);
+      check: async (call, kind) => contextCheck({ channel: "WhatsApp", to: call.waId, history: await getRecentMessages(call.waId, 20), planned: `Approved reminder template for the call on ${call.label} (${kind})`, purpose: "reminder for a booked Founders' call" }),
+      send: (call) => sendTemplateMessage(call.waId, tpl, reminderParams(call), "call-reminder"),
+      record: recordCall,
+      count: (kind) => incr(`call_reminders_${kind}`),
+      fail: (call) => logNeedsTeam({ waId: call.waId, name: call.name, channel: call.channel, reason: "reminder-failed", lastMsg: `Call ${call.label}` }),
+      log: (m) => console.log(m),
+    },
+  });
+  const sent = t.sent;
+  console.log(`Call reminders sent: ${sent}` + (t.claimed ? `, ${t.claimed} already taken by another run` : "") + ".");
 };
