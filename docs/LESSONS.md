@@ -1062,5 +1062,5 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: the question flow is a script (lib/qualify.mjs advance) that runs word lists and fixed lines, with Claude used only as a helper for one narrow job at a time (read, extract, ack, clarify). Word lists and code-added lines can overrule Claude's reading, so the reply is assembled from parts that never saw the whole chat together.
 - Rule: behind BRAIN_MODE (off by default; shadow logs only; on sends) and BRAIN_CHANNELS (instagram first), ONE Claude call per message gets the whole real chat, what we hold, what is missing and the newest message, and writes the reply: the answer to what they said or asked first, then at most one next question. The code only checks it (lib/brain.mjs): every detail must be found in the lead's own words; prices, inclusions and the budget answer are our published words from lib/facts.mjs, never Claude's; the next question is the next missing detail in our order and Claude's wording is replaced by the fixed one if it breaks a rule; a detail asked twice is let go; a call to book, a complaint, an unclear number or any failure goes to the old flow unchanged. THE ONE RULE (L35) holds: no chat read, no brain call.
 - Test: The brain (L128)
-- Commit: pending
+- Commit: 1b48bf3
 
