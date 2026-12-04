@@ -1,0 +1,198 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { brainMode, checkBrain, brainResult, brainTurn, brainPrompt, groundedField, goodQuestion, missingNow, primed, leadWords, MAX_ASKS, NUMBER_NOTE } from "../lib/brain.mjs";
+import { newState } from "../lib/qualify.mjs";
+import { welcomeText } from "../lib/leadfields.mjs";
+import { HOLD_QUESTION, PACKAGE_CLARIFY } from "../lib/facts.mjs";
+
+const src = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
+const them = (text) => ({ from: "customer", text });
+const us = (text) => ({ from: "us", text });
+const reading = (o = {}) => ({ route: "reply", read: "they answered", topic: "none", answer: "", fields: {}, corrects: false, number_declined: false, question: "", ...o });
+const ig = (fields = {}, extra = {}) => ({ ...newState(fields, "Instagram", "instagram"), ...extra });
+const turn = (parsed, args) => brainTurn({ channel: "instagram", name: "Anil Bhalla", callClaude: async () => parsed, ...args });
+
+test("The brain (L128): off by default, switched on per channel", () => {
+  assert.equal(brainMode("instagram", {}), "off");
+  assert.equal(brainMode("instagram", { BRAIN_MODE: "on" }), "on");
+  assert.equal(brainMode("instagram", { BRAIN_MODE: "shadow" }), "shadow");
+  assert.equal(brainMode("whatsapp", { BRAIN_MODE: "on" }), "off", "Instagram first: WhatsApp stays on the old flow until it is asked for");
+  assert.equal(brainMode("whatsapp", { BRAIN_MODE: "on", BRAIN_CHANNELS: "instagram, whatsapp" }), "on");
+  assert.equal(brainMode("instagram", { BRAIN_MODE: "banana" }), "off");
+});
+
+test("The brain (L128): a detail the lead never said is dropped, one they said is kept", () => {
+  const said = "Someone in my family is getting married in Jaipur around 150 guests in February";
+  assert.equal(groundedField("location", "Jaipur", said), "Jaipur");
+  assert.equal(groundedField("guests", "150", said), "150");
+  assert.match(groundedField("date", "February", said), /^February/, "the year is added the usual way (normalizeDate)");
+  assert.equal(groundedField("occasion", "Wedding", said), "Wedding");
+  assert.equal(groundedField("location", "Udaipur", said), "", "a city they did not name is never saved");
+  assert.equal(groundedField("guests", "300", said), "");
+  assert.equal(groundedField("occasion", "Engagement", said), "", "married is a wedding, not an engagement");
+  assert.equal(groundedField("requirement", "Only Decoration", said), "", "they never said decoration");
+  assert.equal(groundedField("requirement", "Only Decoration", said + ". We need only decor"), "Only Decoration");
+  assert.equal(groundedField("location", "not sure", said), "");
+});
+
+test("The brain (L128): the lead's own words are the only source of a detail, and Claude's answer is checked", () => {
+  const said = leadWords([them("hi"), us("Hello! Is this for a wedding?"), them("yes, in Goa")], "about 200 guests");
+  assert.ok(/Goa/.test(said) && /200/.test(said) && !/Is this for a wedding/.test(said), "only THEIR lines");
+  const b = checkBrain(reading({ answer: "A Goa wedding sounds lovely.", fields: { location: "Goa", guests: "200", date: "March" }, question: "Which date?" }), { said });
+  assert.deepEqual(b.fields, { location: "Goa", guests: "200" }, "March was inferred, so it is dropped");
+  assert.equal(b.answer, "A Goa wedding sounds lovely.");
+  for (const bad of ["It will cost ₹5 lakh.", "Are you sure?", "We are available that day.", "Our team will call you at 5 pm.", "See https://x.com"]) {
+    assert.equal(checkBrain(reading({ answer: bad }), { said }).answer, "", `a lead-in that breaks a rule is left out: ${bad}`);
+  }
+});
+
+test("The brain (L128): prices and inclusions are our published words, never Claude's", () => {
+  const b = checkBrain(reading({ topic: "price", answer: "Our fee is 10 lakh for everything." }), { said: "what are your prices" });
+  assert.equal(b.answer, "", "Claude's own figure is discarded");
+  const r = brainResult(ig(), b, { name: "A", text: "what are your prices", facts: "Our fee is a flat fee, never a percentage of your budget.\n\n• Full Wedding Planning: starts at ₹3.5 lakh" });
+  assert.ok(/₹3\.5 lakh/.test(r.reply) && !/10 lakh/.test(r.reply));
+  assert.ok(/\?$/.test(r.reply.trim()) && (r.reply.match(/\?/g) || []).length === 1, "then one next question");
+});
+
+test("The brain (L128): a question the facts cannot answer becomes the hand-over line, and the team is told", () => {
+  for (const parsed of [reading({ topic: "service_question", answer: "HANDOVER", read: "asks if the 12 Dec is free" }), reading({ topic: "service_question", answer: "Yes we are free on 12 Dec." })]) {
+    const b = checkBrain(parsed, { said: "is 12 dec free?", text: "is 12 dec free?" });
+    assert.equal(b.answer, HOLD_QUESTION);
+    assert.ok(b.handover, "the handler logs it for the team");
+  }
+});
+
+test("The brain (L128): anything that is not an ordinary answer goes back to the old path", () => {
+  for (const route of ["old_path", "call", "handover", undefined]) assert.equal(checkBrain(reading({ route }), { said: "x" }).route, "old_path");
+  assert.equal(checkBrain(null, {}).route, "old_path");
+});
+
+test("The brain (L128): the answer comes first, then ONE question, in the Instagram order (the number after the first easy question)", () => {
+  const s = ig();
+  const b = checkBrain(reading({ answer: "We plan weddings across India, including Jaipur.", fields: { occasion: "Wedding", location: "Jaipur" }, question: "Which date are you thinking of?" }), { said: "wedding in Jaipur, do you work there?" });
+  const r = brainResult(s, b, { name: "Anil Bhalla", text: "wedding in Jaipur, do you work there?" });
+  assert.ok(r.reply.startsWith(welcomeText("Anil Bhalla")), "the usual welcome on a first message");
+  const parts = r.reply.slice(welcomeText("Anil Bhalla").length).trim().split("\n\n");
+  assert.equal(parts[0], "We plan weddings across India, including Jaipur.", "what they asked is answered first");
+  assert.equal(parts.at(-1), "Which date are you thinking of?");
+  assert.equal((r.reply.match(/\?/g) || []).length, 1);
+  assert.equal(r.q.asked, "date");
+  assert.equal(r.q.fields.location, "Jaipur");
+  assert.equal(r.q.numAfter, "date", "Instagram: the number is asked after the first easy question (L58)");
+  assert.equal(r.q.stage, "asking");
+  // next turn: the date is given, the number comes next, with the country-code note
+  const b2 = checkBrain(reading({ fields: { date: "February 2027" }, question: "May I have your mobile number so our Founders can share the details?" }), { said: "wedding in Jaipur February 2027" });
+  const r2 = brainResult(r.q, b2, { name: "Anil Bhalla", text: "February 2027" });
+  assert.equal(r2.q.asked, "number");
+  assert.ok(r2.reply.includes(NUMBER_NOTE));
+  assert.ok(!/Welcome to Saffron/.test(r2.reply), "welcomed once");
+});
+
+test("The brain (L128): no filler 'Noted, thank you!' and no second question when nothing needs an answer", () => {
+  const b = checkBrain(reading({ fields: { guests: "150" }, question: "Roughly how many guests are you expecting?" }), { said: "150" });
+  const r = brainResult(ig({ occasion: "Wedding" }, { stage: "asking", asked: "guests", greeted: true }), b, { name: "A", text: "150" });
+  assert.ok(!/Noted, thank you/i.test(r.reply));
+  assert.ok(r.q.fields.guests === "150" && r.q.asked !== "guests", "the answered detail is never asked again");
+  assert.equal((r.reply.match(/\?/g) || []).length, 1);
+});
+
+test("The brain (L128): a bad question from Claude is replaced by the fixed one for that detail", () => {
+  assert.equal(goodQuestion("Which city?", "location"), true);
+  assert.equal(goodQuestion("Which city? And which date?", "location"), false, "one question only");
+  assert.equal(goodQuestion("How much is your budget?", "location"), false);
+  assert.equal(goodQuestion("Is it 150 people?", "guests"), false, "no figures in a question");
+  const s = ig({ occasion: "Wedding", number: "+919999999999" }, { stage: "asking", asked: "date", greeted: true, numAfter: "occasion" });
+  const r = brainResult(s, checkBrain(reading({ question: "Tell me a joke about weddings." }), { said: "ok" }), { name: "A", text: "ok" });
+  assert.match(r.reply, /What date are you planning your event for/, "the fixed wording is the fallback");
+});
+
+test("The brain (L128): a held detail changes only when the lead is correcting it", () => {
+  const s = ig({ occasion: "Wedding", location: "Delhi" }, { stage: "asking", asked: "date", greeted: true, numAfter: "occasion" });
+  const said = "we are in Delhi. Actually Jaipur";
+  const keep = brainResult(s, checkBrain(reading({ fields: { location: "Jaipur" }, corrects: false }), { said }), { name: "A", text: "Actually Jaipur" });
+  assert.equal(keep.q.fields.location, "Delhi");
+  const fix = brainResult(s, checkBrain(reading({ fields: { location: "Jaipur" }, corrects: true }), { said }), { name: "A", text: "Actually Jaipur" });
+  assert.equal(fix.q.fields.location, "Jaipur");
+});
+
+test("The brain (L128): ask once, never insist: a detail asked twice and sidestepped is let go", () => {
+  let s = ig({ occasion: "Wedding", number: "+919999999999", date: "Feb 2027", location: "Goa", guests: "100" }, { stage: "asking", asked: "requirement", greeted: true, numAfter: "occasion" });
+  let r;
+  for (let i = 0; i < MAX_ASKS; i++) { r = brainResult(s, checkBrain(reading({ question: "Would you like full planning, decoration only, or both?" }), { said: "hmm" }), { name: "A", text: "hmm" }); s = r.q; assert.equal(r.kind, "ask"); }
+  r = brainResult(s, checkBrain(reading({ question: "Would you like full planning, decoration only, or both?" }), { said: "hmm" }), { name: "A", text: "hmm" });
+  assert.equal(r.kind, "summary", "after two asks the details we have are summarised");
+  assert.ok(r.q.brainSkip.requirement);
+});
+
+test("The brain (L128): complete details give the summary, with the answer to their question kept in front of it", () => {
+  const s = ig({ occasion: "Wedding", number: "+919999999999", date: "Feb 2027", location: "Goa" }, { stage: "asking", asked: "guests", greeted: true, numAfter: "occasion" });
+  const b = checkBrain(reading({ answer: "Goa is a lovely choice.", fields: { guests: "120" }, question: "" }), { said: "about 120 people" });
+  const r = brainResult(s, { ...b, fields: { ...b.fields, requirement: "Planning" } }, { name: "Anil", text: "about 120 people" });
+  assert.equal(r.kind, "summary");
+  assert.equal(r.q.stage, "confirm");
+  assert.match(r.reply, /^Goa is a lovely choice\./);
+  assert.match(r.reply, /Please confirm if this is correct/);
+});
+
+test("The brain (L128): the package question is the question; no second one is added", () => {
+  const b = checkBrain(reading({ topic: "package" }), { said: "send package details" });
+  const r = brainResult(ig({}, { stage: "asking", asked: "occasion", greeted: true }), b, { name: "A", text: "send package details", facts: PACKAGE_CLARIFY });
+  assert.equal((r.reply.match(/\?/g) || []).length, 1);
+  assert.equal(r.q.asked, "requirement");
+  assert.ok(r.q.serviceAsked);
+});
+
+test("The brain (L128): a number the handler parsed is saved; a refusal is saved as not shared; an incomplete number goes to the old path", async () => {
+  const s = ig({ occasion: "Wedding" }, { stage: "asking", asked: "number", greeted: true, numAfter: "occasion" });
+  const hist = [them("hi"), us("May I have your mobile number?"), them("9876543210")];
+  const a = await turn(reading({}), { text: "9876543210", history: hist, q: s, ph: { status: "ok", number: "919876543210" } });
+  assert.equal(a.q.fields.number, "+919876543210");
+  const d = await turn(reading({ number_declined: true }), { text: "I don't want to share it here", history: hist, q: s, ph: { status: "none" } });
+  assert.equal(d.q.fields.number, "not shared");
+  let called = false;
+  const n = await brainTurn({ channel: "instagram", text: "98765432", history: hist, q: s, ph: { status: "ambiguous" }, callClaude: async () => { called = true; return reading(); } });
+  assert.equal(n, null);
+  assert.equal(called, false, "no Claude call for a number the old path re-asks about");
+});
+
+test("The brain (L128): THE ONE RULE: no chat read, no call to Claude, nothing sent by the brain", async () => {
+  let called = 0;
+  const fake = async () => { called++; return reading(); };
+  assert.equal(await brainTurn({ channel: "instagram", text: "hi", history: null, q: ig(), callClaude: fake }), null);
+  assert.equal(await brainTurn({ channel: "instagram", text: "hi", history: undefined, q: ig(), callClaude: fake }), null);
+  assert.equal(called, 0);
+  assert.equal(await brainTurn({ channel: "instagram", text: "hi", history: [], q: ig(), callClaude: async () => { throw new Error("busy"); } }), null, "a Claude failure falls back to the old path, never throws");
+  assert.equal(await brainTurn({ channel: "instagram", text: "hi", history: [], q: ig(), callClaude: async () => null }).then((r) => r?.route), "old_path");
+});
+
+test("The brain (L128): the prompt hands Claude the whole chat, what we hold, what is missing and the newest message once", () => {
+  const p = brainPrompt({ name: "Anil Bhalla", history: [them("Someone in my family is getting married"), us("Hello! Is this for a wedding, a reception, or another occasion?"), them("Where your property situated")], text: "Where your property situated", s: ig({}, { stage: "asking", asked: "occasion" }), missing: missingNow(primed(ig())), firstTouch: false });
+  assert.match(p, /THEM: Someone in my family is getting married/);
+  assert.match(p, /US: Hello! Is this for a wedding/);
+  assert.equal((p.match(/Where your property situated/g) || []).length, 1, "the newest message is shown once, not twice");
+  assert.match(p, /Still missing, in the order to ask: occasion/);
+  assert.match(p, /The last question we asked and are waiting on: Is this for a wedding/);
+});
+
+test("The brain (L128): replay of Anil (L126): he asked where our property is; the answer comes first and the occasion is asked ONCE, with no 'Noted, thank you!'", async () => {
+  const hist = [them("Someone in my family is getting married"), us("Hello Anil,\n\nWelcome to Saffron Collective! \u{1F33C}\n\nIs this for a wedding, a reception, or another occasion?"), them("Where your property situated")];
+  const q = ig({}, { stage: "asking", asked: "occasion", greeted: true });
+  const r = await turn(reading({ topic: "service_question", answer: "We do not own a property or venue ourselves; we plan the wedding at the venue you choose, and as part of planning we help you find the right one.", fields: { occasion: "Wedding" }, question: "Which date are you planning your event for?" }), { text: "Where your property situated", history: hist, q, ph: { status: "none" } });
+  assert.equal(r.route, "reply");
+  assert.match(r.reply, /^We do not own a property/, "the question he asked is answered first");
+  assert.ok(!/Noted, thank you/i.test(r.reply));
+  assert.equal(r.q.fields.occasion, "Wedding", "'getting married' is saved as the occasion once, so it is never asked again");
+  assert.equal((r.reply.match(/\?/g) || []).length, 1);
+});
+
+test("The brain (L128): the Instagram handler uses it only behind BRAIN_MODE, and everything it routes away falls through to the old flow", () => {
+  const h = src("netlify/functions/ig-process-background.mjs");
+  assert.match(h, /import \{ brainMode, brainTurn \} from "\.\.\/\.\.\/lib\/brain\.mjs"/);
+  assert.match(h, /brainMode\("instagram"\)/);
+  assert.match(h, /bt\?\.route === "reply"/);
+  assert.ok(h.indexOf("brainTurn({") < h.lastIndexOf("understandChat({ text, name: who"), "the brain runs before the old reading");
+  assert.match(h, /left to the question flow/);
+  const b = src("lib/brain.mjs");
+  assert.match(b, /claudeSaw\(history\)/, "Claude was given the real chat (L35)");
+});

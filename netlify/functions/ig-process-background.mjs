@@ -7,6 +7,7 @@ import { decide, ESCALATION_ACK, CLIENT, GREETING, OPTOUT, vendorWelcome, vendor
 import { hardMoney, isPriceQuestion, priceAnswer, isInclusionsQuestion, inclusionsAnswer, isPackageAsk, packageAsked, PACKAGE_CLARIFY, packageReply, HOLD_QUESTION, budgetLakhs, MIN_BUDGET_LAKHS, budgetQuestionKind } from "../../lib/facts.mjs";
 import { guidesFor, guideText, readingFor } from "../../lib/guides.mjs";
 import { numberFromChat, extractPhone } from "../../lib/phone.mjs";
+import { brainMode, brainTurn } from "../../lib/brain.mjs";
 import { sendTemplateMessage } from "../../lib/wati.mjs";
 import { callBookedParams } from "../../lib/leadfields.mjs";
 import { recordQuestion, answerFromPlaybook, logExchange } from "../../lib/playbook.mjs";
@@ -573,6 +574,33 @@ const runGated = async (req) => {
     if (c.refShared && !q.refNoted) q = { ...q, refNoted: true, notes: [q.notes, REF_NOTE].filter(Boolean).join(" / ") };
     const asking = q.stage === "new" || q.stage === "asking";
     const ph0 = extractPhone(text);
+    // The brain (L128), behind BRAIN_MODE: one Claude call reads the whole chat and writes the reply; the code only checks it. Anything it routes away
+    // (a call to book, a complaint, an unclear number) and any failure fall through to the question flow below, unchanged.
+    const bMode = asking && !guides.length ? brainMode("instagram") : "off";
+    if (bMode !== "off") {
+      const bHist = await chatHistory(text);
+      const bHave = q.fields?.number && !/pending|not shared|shared in this chat/i.test(String(q.fields.number));
+      const bPh = ph0.status === "none" && !bHave ? numberFromChat(bHist, text) : ph0;
+      const bt = await brainTurn({ channel: "instagram", name: who, text, history: bHist, q, ph: bPh, firstTouch });
+      if (bt?.route === "reply" && bMode === "shadow") { console.log(`brain-shadow ig ${sid}: ${JSON.stringify({ read: bt.read, topic: bt.topic, next: bt.next, reply: bt.reply })}`); await incr("brain_shadow"); }
+      else if (bt?.route === "reply") {
+        const amountB = budgetLakhs(text);
+        if (amountB !== null && (await allow(`igbudget:${sid}`, 24 * HOUR))) {
+          bt.q.notes = [bt.q.notes, `Budget mentioned: ${text.slice(0, 80)}`].filter(Boolean).join(" / ");
+          if (amountB < MIN_BUDGET_LAKHS) await logNeedsTeam({ channel: "Instagram", contact: label, name: name || label, reason: "budget-under-40L", lastMsg: text });
+        }
+        await saveIg(sid, { q: bt.q });
+        await upsertInstagramLead(sid, name || label, bt.q, { notes: bt.q.notes, lastMsg: text.slice(0, 200), done: false });
+        if (bt.handover) await logNeedsTeam({ channel: "Instagram", contact: label, name: name || label, reason: "lead-question", lastMsg: bt.handover, reply: "(told a Founder will answer on the call; the questions carry on, the agent stays on the chat)" });
+        const openB = questionAlreadyOpen({ waited: lock.waited, kind: bt.kind, stage: q.stage, asked: q.asked, nextAsked: bt.q.asked, lastOut: c.lastOut });
+        if (!openB) await send(bt.reply);
+        await incr("brain_replies");
+        if (["price", "inclusions", "total_budget", "within_budget", "package"].includes(bt.topic)) await incr("price_answers");
+        if (bt.kind === "summary") await incr("ig_leads_completed");
+        return ok();
+      }
+      else if (bt?.route === "old_path") console.log(`brain: ig ${sid} left to the question flow (${bt.why})`);
+    }
     // Read first: Claude reads the recent chat, what we hold and the newest message before any rule answers.
     // Short replies in the booking steps ("2", "ok") need no reading.
     let read = null;

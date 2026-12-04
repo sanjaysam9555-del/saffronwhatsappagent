@@ -1055,3 +1055,12 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: every reminder is claimed before anything else (callrem:<call>:<kind>, 12 hours, lib/remindrun.mjs); a run that finds it claimed leaves it alone; an unreadable chat gives the claim back, a real "no" or a failed send keeps it. Each reminder reads its own chat in its own run record, and five go at once so the job finishes well inside 15 seconds.
 - Test: Call reminders (L127)
 - Commit: 1af8c3e
+
+## L128 The agent answered from word lists and a script instead of reading the whole chat once and replying to it
+- Date: 2026-12-04
+- Chat: Swati's standing complaint across Anil, Vartika, Siddak, Divyansh and others: a reply that ignored what the lead had just asked or said, a question asked that they had already answered, "Noted, thank you!" after a real answer, the same question twice. Each was fixed one at a time (L37 to L127) and a new variation appeared next day.
+- Went wrong: the question flow is a script (lib/qualify.mjs advance) that runs word lists and fixed lines, with Claude used only as a helper for one narrow job at a time (read, extract, ack, clarify). Word lists and code-added lines can overrule Claude's reading, so the reply is assembled from parts that never saw the whole chat together.
+- Rule: behind BRAIN_MODE (off by default; shadow logs only; on sends) and BRAIN_CHANNELS (instagram first), ONE Claude call per message gets the whole real chat, what we hold, what is missing and the newest message, and writes the reply: the answer to what they said or asked first, then at most one next question. The code only checks it (lib/brain.mjs): every detail must be found in the lead's own words; prices, inclusions and the budget answer are our published words from lib/facts.mjs, never Claude's; the next question is the next missing detail in our order and Claude's wording is replaced by the fixed one if it breaks a rule; a detail asked twice is let go; a call to book, a complaint, an unclear number or any failure goes to the old flow unchanged. THE ONE RULE (L35) holds: no chat read, no brain call.
+- Test: The brain (L128)
+- Commit: pending
+
