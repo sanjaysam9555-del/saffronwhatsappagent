@@ -1064,3 +1064,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Test: The brain (L128)
 - Commit: 1b48bf3
 
+## L129 "Hi can we shift this to tomorrow?" after a call reminder was handed to the team instead of being moved
+- Date: 2026-12-04
+- Chat: Janhavi (WhatsApp +918805251400). The 3:15 pm reminder said her call was Fri 4 Dec 4:30 pm. At 3:17 she wrote "Hi can we shift this to tomorrow?" and got "A member of our team will personally get back to you shortly"; at 3:36 "Okay" got a second "Our team has your message". Nobody moved the call and 4:30 passed.
+- Went wrong: her call was booked outside the chat, so the agent held no saved state for it ("Saved details: none") and the reschedule step (which needs a booked call in the chat's state) never ran. The log shows ESCALATE for the message. Even with state, the reschedule check was a word list that does not contain "shift". The reply to "Okay" is not explained by the logs (no log line; it may be a person in the chat) and is not fixed here.
+- Rule: a lead who is not in the questions and has a call record on their number (lib/calls.mjs callForLead, from 3 hours before the call time onward) is checked before anything goes to the team: Claude reads the chat and the booked call and says move, cancel or none (readCallChange); a move offers real times and moves the same calendar event. In a finished chat the same Claude reading decides move or cancel on both channels; the word lists only run when Claude could not read.
+- Test: Janhavi (L129)
+- Commit: pending
+

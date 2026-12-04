@@ -3446,3 +3446,49 @@ test("Call reminders (L127): three overlapping runs send each reminder once (Sid
   assert.match(fn, /inChat: \(fn\) => withChat\(fn\)/);
   assert.equal((fn.match(/sendTemplateMessage\(/g) || []).length, 1); // the one send sits inside the runner's deps, behind the claim
 });
+
+test("Janhavi (L129): a call booked outside the chat is found by her number, and 'can we shift this to tomorrow?' is read by Claude, not a word list", async () => {
+  const { callForLead, stateForCall } = await import("../lib/calls.mjs");
+  const { startReschedule, wantsReschedule } = await import("../lib/consult.mjs");
+  const { readCallChange } = await import("../lib/claude.mjs");
+  const { checkCallChange } = await import("../lib/understand.mjs");
+  const now = Date.parse("2026-12-04T11:14:00Z"); // 4:44 pm IST, 14 minutes after her call began
+  const call = { id: "ev9", start: Date.parse("2026-12-04T11:00:00Z"), label: "Fri, 4 Dec, 4:30 pm", waId: "918805251400", pref: "phone", sent: {} };
+  const calls = [call, { ...call, id: "ev8", waId: "919999999999" }, { ...call, id: "ev7", cancelled: true }, { ...call, id: "ev6", start: now - 5 * 3600_000 }, { ...call, id: "ev5", start: now + 86400_000 }];
+  assert.equal(callForLead(calls, "918805251400", now).id, "ev9", "her own call, the earliest, still counted 14 minutes after it began");
+  assert.equal(callForLead(calls, "+91 88052 51400", now).id, "ev9", "a number typed with spaces or +");
+  assert.equal(callForLead(calls, "910000000000", now), null);
+  assert.equal(callForLead([{ ...call, start: now - 4 * 3600_000 }], "918805251400", now), null, "a call that ended hours ago is not 'this call'");
+  assert.equal(stateForCall({ ...call, id: "wa-1" }, {}, "918805251400"), null, "no calendar event, so nothing to move: a person handles it");
+  const q0 = stateForCall(call, {}, "918805251400");
+  assert.equal(q0.stage, "done"); assert.equal(q0.callBooked.eventId, "ev9"); assert.equal(q0.fields.number, "+918805251400");
+  // the old word list does not know "shift": that is why Claude reads it
+  assert.equal(wantsReschedule("Hi can we shift this to tomorrow?"), false);
+  const day = (n, h) => Date.parse(`2026-12-${n}T00:00:00+05:30`) + h * 3600_000;
+  const rs = await startReschedule(q0, "Hi can we shift this to tomorrow?", { now: () => now, waId: "918805251400", offer: async () => [day(5, 12), day(5, 15)], move: async () => ({ ok: true }) });
+  assert.equal(rs.kind, "reschedule-offered", "she is offered real times for the same event, not 'a member of our team will get back'");
+  assert.equal(rs.q.reschedule.eventId, "ev9");
+  // Claude's reading
+  assert.deepEqual(checkCallChange({ change: "move" }), { change: "move" });
+  assert.equal(checkCallChange({ change: "banana" }), null);
+  const real = globalThis.fetch, key = process.env.ANTHROPIC_API_KEY;
+  process.env.ANTHROPIC_API_KEY = "test";
+  let sent = null;
+  globalThis.fetch = async (_u, o) => { sent = JSON.parse(o.body); return { ok: true, json: async () => ({ content: [{ text: '{"change":"move"}' }] }) }; };
+  try {
+    const r = await readCallChange({ text: "Hi can we shift this to tomorrow?", history: [{ from: "us", text: "A gentle reminder about your call" }], call });
+    assert.deepEqual(r, { change: "move" });
+    assert.match(sent.messages[0].content, /A gentle reminder about your call/, "Claude is given the real chat");
+    assert.match(sent.messages[0].content, /Fri, 4 Dec, 4:30 pm/);
+    assert.ok(sent.max_tokens >= 1000);
+    delete process.env.ANTHROPIC_API_KEY;
+    assert.equal(await readCallChange({ text: "shift it", history: [], call }), null, "no key: null, the word list carries on");
+  } finally { globalThis.fetch = real; if (key) process.env.ANTHROPIC_API_KEY = key; else delete process.env.ANTHROPIC_API_KEY; }
+  // both handlers: Claude reads first, the word list is only the fallback, and a booking outside the chat is looked up by number
+  const { readFileSync } = await import("node:fs");
+  const wa = readFileSync(new URL("../netlify/functions/wati-process-background.mjs", import.meta.url), "utf8");
+  const ig = readFileSync(new URL("../netlify/functions/ig-process-background.mjs", import.meta.url), "utf8");
+  assert.match(wa, /callForLead\(await listCalls\(\), waId/);
+  assert.ok(wa.indexOf("callForLead(await listCalls()") < wa.indexOf("// 2. Money is always for a human"), "looked up before anything hands the message to the team");
+  for (const h of [wa, ig]) assert.match(h, /ch \? ch\.change === "move" : wantsReschedule\(text\)/);
+});

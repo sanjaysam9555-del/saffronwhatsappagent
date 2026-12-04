@@ -13,7 +13,7 @@ import { recordQuestion, answerFromPlaybook, logExchange } from "../../lib/playb
 import { sendSessionMessage, updateContactAttributes, getRecentMessages } from "../../lib/wati.mjs";
 import { readChat, isOwnFixedText, followOpenFor } from "../../lib/team.mjs";
 import { testAllows } from "../../lib/testmode.mjs";
-import { draftReply, extractFields, fillFromChat, skipAnswered, readSlotReply, readSlotIntent, readCallPref, understandChat, draftOpening, draftAck, draftHold, draftAfter, classifySenderDetail, draftBudgetAnswer, draftClarify, draftFlowAnswer } from "../../lib/claude.mjs";
+import { draftReply, extractFields, fillFromChat, skipAnswered, readSlotReply, readSlotIntent, readCallPref, understandChat, draftOpening, draftAck, draftHold, draftAfter, classifySenderDetail, draftBudgetAnswer, draftClarify, draftFlowAnswer, readCallChange } from "../../lib/claude.mjs";
 import { lookupContact } from "../../lib/planning-studio.mjs";
 import { allow } from "../../lib/state.mjs";
 import { getContact, saveContact, AGENT_ECHO_MS } from "../../lib/contacts.mjs";
@@ -25,7 +25,7 @@ import { answeredByChat, readKey } from "../../lib/dupe.mjs";
 import { withoutCurrent } from "../../lib/igapi.mjs";
 import { newState, advance, pendingQuestion, serviceLine, ORDER, doneContext, applyAfter, CORRECTION } from "../../lib/qualify.mjs";
 import { calendarEnabled, offerSlots, bookConsult, moveConsult, addGuest, slotStillFree } from "../../lib/calendar.mjs";
-import { recordCall, callRecord, getCall, touchCall } from "../../lib/calls.mjs";
+import { recordCall, callRecord, getCall, touchCall, listCalls, callForLead, stateForCall } from "../../lib/calls.mjs";
 import { missedReply, closeText } from "../../lib/missed.mjs";
 import { startConsult, consultTurn, detailsText, fastTrack, wantsCall, extractEmail, wantsReschedule, wantsCancel, startReschedule, addLateContact } from "../../lib/consult.mjs";
 import { recordMedia, isMediaOnly, REF_THANKS, REF_NOTE, refOpen, greetingText, skipMediaWelcome } from "../../lib/media.mjs";
@@ -375,6 +375,22 @@ const runGated = async (req) => {
     vendorChat = isVendor;
     const canQualify = !c.humanSpoke && !c.esc && !isVendor && c.q?.stage !== "done";
 
+    // 2a. A lead whose call is booked outside this chat (the website, a person) writes about it, for example after a reminder: "can we shift this to tomorrow?".
+    // The agent holds no state for such a call, so the booking is looked up by their number; Claude reads whether they want it moved or cancelled; a move
+    // offers the real times and moves the same calendar event. Never handed to the team just because the chat has no saved state (Janhavi, L129).
+    if (!isVendor && !inFlow && !c.humanSpoke && !c.esc && calendarEnabled() && !c.q?.callBooked?.eventId) {
+      const call = callForLead(await listCalls(), waId, Date.now());
+      const q0 = call ? stateForCall(call, c.q || newState({}, "WhatsApp"), waId) : null;
+      if (q0) {
+        const ch = await readCallChange({ text, history: withoutCurrent((await getRecentMessages(waId, 12)) || [], text), call });
+        if (ch?.change === "cancel") { await saveContact(waId, { q: q0 }); await toHuman("call-cancel-request"); return ok(); }
+        if (ch?.change === "move") {
+          const rs = await startReschedule(q0, text, consultDeps);
+          if (rs) { await saveContact(waId, { q: rs.q, humanSpoke: false }); await agentSend(rs.reply); await incr("calls_reschedule_offered"); return ok("offered new times for a call booked outside this chat"); }
+        }
+      }
+    }
+
     // 2. Money is always for a human. (During the question flow only money counts: "date" and "book" are normal words there.)
     // Availability or booking questions are also for a human. A bare "date" is not (new leads say it all the time).
     // EXCEPTION: a brand-new lead whose first message mentions pricing ("would love to explore planning, can we discuss pricing?")
@@ -423,8 +439,10 @@ const runGated = async (req) => {
       if (inclQ && (await allow(`guide:${waId}:inclusions`, 6 * HOUR))) { await agentSend(inclusionsAnswer(text)); await incr("inclusions_answered"); return ok(); } // what is included: the website's own answer
       if (packageQ && (await allow(`pkg:${waId}`, 6 * HOUR))) { await agentSend(PACKAGE_CLARIFY); await incr("package_clarified"); return ok(); } // which package do they mean (L74)
       if (c.q.callBooked?.eventId && calendarEnabled()) {
-        if (wantsCancel(text)) { await toHuman("call-cancel-request"); return ok(); }
-        if (wantsReschedule(text)) {
+        // Claude reads whether they want the call moved or cancelled ("can we shift this to tomorrow?"); the word lists only run when Claude could not read (L129).
+        const ch = await readCallChange({ text, history: withoutCurrent((await getRecentMessages(waId, 12)) || [], text), call: c.q.callBooked });
+        if (ch ? ch.change === "cancel" : wantsCancel(text)) { await toHuman("call-cancel-request"); return ok(); }
+        if (ch ? ch.change === "move" : wantsReschedule(text)) {
           const rs = await startReschedule(c.q, text, consultDeps);
           if (rs) { await saveContact(waId, { q: rs.q }); await agentSend(rs.reply); return ok(); }
         }

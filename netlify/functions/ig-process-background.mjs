@@ -12,7 +12,7 @@ import { sendTemplateMessage } from "../../lib/wati.mjs";
 import { callBookedParams } from "../../lib/leadfields.mjs";
 import { recordQuestion, answerFromPlaybook, logExchange } from "../../lib/playbook.mjs";
 import { holdContact, resumeOnNumber, resumeOnCallAnswer, resumeAfterAddition } from "../../lib/qualify.mjs";
-import { extractFields, fillFromChat, skipAnswered, readSlotReply, readSlotIntent, readCallPref, understandChat, draftOpening, draftAck, draftHold, draftAfter, classifySenderDetail, draftBudgetAnswer, draftClarify, draftFlowAnswer } from "../../lib/claude.mjs";
+import { extractFields, fillFromChat, skipAnswered, readSlotReply, readSlotIntent, readCallPref, understandChat, draftOpening, draftAck, draftHold, draftAfter, classifySenderDetail, draftBudgetAnswer, draftClarify, draftFlowAnswer, readCallChange } from "../../lib/claude.mjs";
 import { newState, advance, prefersText, numberInChat, pendingQuestion, serviceLine, ORDER, doneContext, applyAfter, CORRECTION } from "../../lib/qualify.mjs";
 import { calendarEnabled, offerSlots, bookConsult, moveConsult, addGuest, slotStillFree } from "../../lib/calendar.mjs";
 import { recordCall, callRecord, touchCall } from "../../lib/calls.mjs";
@@ -480,8 +480,9 @@ const runGated = async (req) => {
       if (inclQ && (await allow(`igguide:${sid}:inclusions`, 6 * HOUR))) { await send(inclusionsAnswer(text)); await incr("inclusions_answered"); return ok(); } // what is included: the website's own answer
       if (packageQ && (await allow(`igpkg:${sid}`, 6 * HOUR))) { await send(PACKAGE_CLARIFY); await incr("package_clarified"); return ok(); } // which package do they mean (L74)
       if (c.q.callBooked?.eventId && calendarEnabled()) {
-        if (wantsCancel(text)) { await toHuman("call-cancel-request"); return ok(); }
-        if (wantsReschedule(text)) {
+        const ch = await readCallChange({ text, history: await chatHistory(text), call: c.q.callBooked }); // Claude reads move / cancel; the word lists only run when it could not (L129)
+        if (ch ? ch.change === "cancel" : wantsCancel(text)) { await toHuman("call-cancel-request"); return ok(); }
+        if (ch ? ch.change === "move" : wantsReschedule(text)) {
           const rs = await startReschedule(c.q, text, consultDeps);
           if (rs) { await saveIg(sid, { q: rs.q }); await send(rs.reply); return ok(); }
         }
