@@ -1054,4 +1054,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: the Netlify log shows the 15-minute call-reminder job running three times at 04:30:33, 04:30:49 and 04:31:05 UTC, 16 seconds apart; the first two ended with status 499 after about 15 seconds. Each run read chats one after the other (five of them "could not be read") and was still busy when the next started. A reminder was recorded as sent only after the template went, so every run still saw it as due. (The scheduler starting the job again after 15 seconds is read from those timings, not shown by Netlify.)
 - Rule: every reminder is claimed before anything else (callrem:<call>:<kind>, 12 hours, lib/remindrun.mjs); a run that finds it claimed leaves it alone; an unreadable chat gives the claim back, a real "no" or a failed send keeps it. Each reminder reads its own chat in its own run record, and five go at once so the job finishes well inside 15 seconds.
 - Test: Call reminders (L127)
-- Commit: pending
+- Commit: 1af8c3e
