@@ -21,6 +21,7 @@ import { holdContact } from "../../lib/qualify.mjs";
 import { introReply } from "../../lib/rules.mjs";
 import { isRepeatOut, isNearRepeat, oneEmoji, paragraphs, askedUs, continuesQuestion, missingDetails } from "../../lib/understand.mjs";
 import { checkOutgoing, questionAlreadyOpen } from "../../lib/guard.mjs";
+import { brainMode, brainTurn } from "../../lib/brain.mjs";
 import { answeredByChat, readKey } from "../../lib/dupe.mjs";
 import { withoutCurrent } from "../../lib/igapi.mjs";
 import { newState, advance, pendingQuestion, serviceLine, ORDER, doneContext, applyAfter, CORRECTION } from "../../lib/qualify.mjs";
@@ -518,6 +519,32 @@ const runGated = async (req) => {
       }
 
       const asking = q.stage === "new" || q.stage === "asking";
+      // The brain (L128), behind BRAIN_MODE and BRAIN_CHANNELS: one Claude call reads the whole chat and writes the reply; the code only checks it. Anything it routes
+      // away (a call to book, a complaint) and any failure fall through to the question flow below, unchanged. The number is already known on WhatsApp.
+      const bMode = asking && !dupAnswered && !guides.length ? brainMode("whatsapp") : "off";
+      if (bMode !== "off") {
+        const bHist = withoutCurrent((await getRecentMessages(waId, 30)) || [], text);
+        const bt = await brainTurn({ channel: "whatsapp", name: who, text, history: bHist, q, ph: { status: "none" }, firstTouch });
+        if (bt?.route === "reply" && bMode === "shadow") { console.log(`brain-shadow wa ${waId}: ${JSON.stringify({ read: bt.read, topic: bt.topic, next: bt.next, reply: bt.reply })}`); await incr("brain_shadow"); }
+        else if (bt?.route === "reply") {
+          const amountB = budgetLakhs(text);
+          if (amountB !== null && (await allow(`budget:${waId}`, 24 * HOUR))) {
+            bt.q.notes = [bt.q.notes, `Budget mentioned: ${text.slice(0, 80)}`].filter(Boolean).join(" / ");
+            if (amountB < MIN_BUDGET_LAKHS) await logNeedsTeam({ waId, name, reason: "budget-under-40L", lastMsg: text });
+          }
+          await saveContact(waId, { q: bt.q });
+          await saveLead(waId, name, bt.q, { confirmed: false, notes: bt.q.notes || undefined, country: country.name });
+          if (bt.handover) await logNeedsTeam({ waId, name, reason: "lead-question", lastMsg: bt.handover, reply: "(told a Founder will answer on the call; the questions carry on, the agent stays on the chat)" });
+          else if (firstTouch && ["price", "inclusions", "total_budget", "within_budget", "package"].includes(bt.topic) && moneyish) await logNeedsTeam({ waId, name, reason: "pricing-or-availability-question", lastMsg: text, reply: "(the questions carry on; the agent stays on the chat)" });
+          const openB = questionAlreadyOpen({ waited: lock.waited, kind: bt.kind, stage: q.stage, asked: q.asked, nextAsked: bt.q.asked, lastOut: c.lastOut });
+          if (!openB) await agentSend(bt.reply);
+          await incr("brain_replies");
+          if (["price", "inclusions", "total_budget", "within_budget", "package"].includes(bt.topic)) await incr("price_answers");
+          if (bt.kind === "summary") await incr("wa_leads_completed");
+          return ok();
+        }
+        else if (bt?.route === "old_path") console.log(`brain: wa ${waId} left to the question flow (${bt.why})`);
+      }
       // Read first: Claude reads the recent chat, what we hold and the newest message before any rule answers.
       // Short replies in the booking steps ("2", "ok") need no reading.
       let read = null;

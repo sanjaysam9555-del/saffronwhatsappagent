@@ -17,7 +17,7 @@ test("The brain (L128): off by default, switched on per channel", () => {
   assert.equal(brainMode("instagram", {}), "off");
   assert.equal(brainMode("instagram", { BRAIN_MODE: "on" }), "on");
   assert.equal(brainMode("instagram", { BRAIN_MODE: "shadow" }), "shadow");
-  assert.equal(brainMode("whatsapp", { BRAIN_MODE: "on" }), "off", "Instagram first: WhatsApp stays on the old flow until it is asked for");
+  assert.equal(brainMode("whatsapp", { BRAIN_MODE: "on" }), "off", "WhatsApp is used only when BRAIN_CHANNELS names it");
   assert.equal(brainMode("whatsapp", { BRAIN_MODE: "on", BRAIN_CHANNELS: "instagram, whatsapp" }), "on");
   assert.equal(brainMode("instagram", { BRAIN_MODE: "banana" }), "off");
 });
@@ -195,4 +195,20 @@ test("The brain (L128): the Instagram handler uses it only behind BRAIN_MODE, an
   assert.match(h, /left to the question flow/);
   const b = src("lib/brain.mjs");
   assert.match(b, /claudeSaw\(history\)/, "Claude was given the real chat (L35)");
+});
+
+test("The brain (L128): WhatsApp uses it too: no number question (we have it), the same checks, and the old flow behind it", () => {
+  assert.equal(brainMode("whatsapp", { BRAIN_MODE: "on", BRAIN_CHANNELS: "instagram,whatsapp" }), "on");
+  const wa = newState({}, "WhatsApp", "whatsapp");
+  assert.deepEqual(missingNow(primed(wa)), ["occasion", "date", "location", "guests", "requirement"], "WhatsApp never asks for the number");
+  const b = checkBrain(reading({ answer: "Udaipur is a beautiful choice.", fields: { occasion: "Wedding", location: "Udaipur", guests: "200", date: "Feb 2027", requirement: "Planning" }, question: "" }), { said: "wedding in Udaipur, 200 guests, Feb 2027, need full planning" });
+  const r = brainResult(wa, b, { name: "Dev", text: "wedding in Udaipur, 200 guests, Feb 2027, need full planning" });
+  assert.equal(r.kind, "summary", "everything given in one message goes straight to the summary");
+  assert.ok(!/Mobile/.test(r.reply), "no mobile line on WhatsApp");
+  assert.equal(r.q.stage, "confirm");
+  const h = src("netlify/functions/wati-process-background.mjs");
+  assert.match(h, /import \{ brainMode, brainTurn \} from "\.\.\/\.\.\/lib\/brain\.mjs"/);
+  assert.match(h, /brainMode\("whatsapp"\)/);
+  assert.ok(h.indexOf("brainTurn({") < h.indexOf("read = await understandChat({ text, name: who"), "the brain runs before the old reading");
+  assert.match(h, /left to the question flow/);
 });
