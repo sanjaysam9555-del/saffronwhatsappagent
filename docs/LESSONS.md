@@ -1095,4 +1095,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: neither flow had a way to read "no, thank you". The brain always ends with the next missing question (here the fixed requirement question), and the old flow's reading had no "not interested" intent. The chat was not identified in the logs (the brain's success log only exists from L130, not yet deployed), so which flow sent it is not proven; both are fixed.
 - Rule: when Claude reads that the lead does not need or want us (wrong page, not interested, goodbye for good), the reply is its one warm line and nothing else: no question, no published facts, no welcome; the chat is finished (stage done, closed), the follow-up jobs leave it alone, and a later message is answered briefly and kindly without selling. A thank-you, an answer or a question is not a closing.
 - Test: Shivani (L132)
-- Commit: pending
+- Commit: f1a94ca
