@@ -233,9 +233,11 @@ const runGated = async (req) => {
     if (await allow(`reply:${waId}:business`, 24 * HOUR)) { await agentSend(businessReply({ name: b.name || who, ask: b.ask })); await incr("business_enquiries"); }
     await logNeedsTeam({ waId, name, reason: "business-enquiry", lastMsg: text, reply: "(asked for the event details, gave the number to call; the agent stays out)" });
   };
+  let bookedCall = null; // the call this lead has booked, looked up by their number: a vendor reading never overrides it (Siddak, L131)
   const applyRoute = async (act) => {
     if (act.kind === "business") { await businessNow(act); return true; }
     if (act.kind === "job") { await jobSeekerNow(act.name); return true; }
+    if (act.kind === "vendor" && bookedCall) { await toHuman("vendor-reading-but-call-booked"); return true; } // someone with a booked call is a client: never the vendor link (L131)
     if (act.kind === "vendor") { // a vendor gets a greeting and the sign-up link, like any other vendor
       await saveContact(waId, { kind: "vendor" });
       if (await allow(`reply:${waId}:vendor_signup`, 6 * HOUR)) { await agentSend(vendorWelcome({ name: act.name || who, business: act.business })); await incr("vendor_links_sent"); }
@@ -373,6 +375,7 @@ const runGated = async (req) => {
 
     const inFlow = ["asking", "confirm", "call", "slots", "email"].includes(c.q?.stage);
     const isVendor = c.kind === "vendor" || contact?.kind === "vendor";
+    bookedCall = !isVendor && calendarEnabled() ? callForLead(await listCalls(), waId, Date.now()) : null;
     vendorChat = isVendor;
     const canQualify = !c.humanSpoke && !c.esc && !isVendor && c.q?.stage !== "done";
 
@@ -380,10 +383,11 @@ const runGated = async (req) => {
     // The agent holds no state for such a call, so the booking is looked up by their number; Claude reads whether they want it moved or cancelled; a move
     // offers the real times and moves the same calendar event. Never handed to the team just because the chat has no saved state (Janhavi, L129).
     if (!isVendor && !inFlow && !c.humanSpoke && !c.esc && calendarEnabled() && !c.q?.callBooked?.eventId) {
-      const call = callForLead(await listCalls(), waId, Date.now());
+      const call = bookedCall;
       const q0 = call ? stateForCall(call, c.q || newState({}, "WhatsApp"), waId) : null;
       if (q0) {
         const ch = await readCallChange({ text, history: withoutCurrent((await getRecentMessages(waId, 12)) || [], text), call });
+        console.log(`call-change: wa ${waId} call ${call.id} read as ${ch ? ch.change : "unreadable"}`);
         if (ch?.change === "cancel") { await saveContact(waId, { q: q0 }); await toHuman("call-cancel-request"); return ok(); }
         if (ch?.change === "move") {
           const rs = await startReschedule(q0, text, consultDeps);
@@ -423,7 +427,7 @@ const runGated = async (req) => {
 
     // 3. Vendor asking for work: sign-up link. Mid-flow, only an unmistakable offer of services ("I am a photographer",
     // "I want to work with you") switches the chat to the vendor link; ordinary answers like "decoration" never do.
-    if (vendorByWords && (!inFlow || d.strong)) {
+    if (vendorByWords && !bookedCall && (!inFlow || d.strong)) {
       await saveContact(waId, { kind: "vendor", ...(c.q ? { q: { ...c.q, stage: "done" } } : {}) });
       if (await allow(`reply:${waId}:vendor_signup`, 6 * HOUR)) {
         await agentSend(d.text);
@@ -476,7 +480,7 @@ const runGated = async (req) => {
       // First real message: work out who is writing. Only a likely new client gets the questions; vendors and unclear go to a person.
       if (firstTouch) {
         // The operator (Claude) reads the message with the chat history and decides. If it cannot, the older sorter below decides.
-        const act = operatorOn() ? await routeMessage({ channel: "WhatsApp", profileName: name, text, history: (await getRecentMessages(waId, 12)) || [], state: { greeted: c.greeted } }) : null;
+        const act = operatorOn() ? await routeMessage({ channel: "WhatsApp", profileName: name, text, history: (await getRecentMessages(waId, 12)) || [], state: { bookedCall: bookedCall?.label, greeted: c.greeted } }) : null;
         if (act) {
           if (await applyRoute(act)) return ok();
         } else {
@@ -675,7 +679,7 @@ const runGated = async (req) => {
     // 5. Everyone else (vendors writing again, and other messages outside the question flow): the operator reads it in context and
     // decides. Chats already handed to the team are left alone unless it is a vendor. If it cannot decide, the older rules below do.
     if (operatorOn() && (isVendor || (!c.esc && !c.humanSpoke))) {
-      const act = await routeMessage({ channel: "WhatsApp", profileName: name, text, history: (await getRecentMessages(waId, 12)) || [], state: { kind: isVendor ? "vendor" : c.kind, stage: c.q?.stage, greeted: c.greeted, fields: c.q?.fields } });
+      const act = await routeMessage({ channel: "WhatsApp", profileName: name, text, history: (await getRecentMessages(waId, 12)) || [], state: { bookedCall: bookedCall?.label, kind: isVendor ? "vendor" : c.kind, stage: c.q?.stage, greeted: c.greeted, fields: c.q?.fields } });
       if (act?.kind === "price") { if (await allow(`reply:${waId}:price`, 6 * HOUR)) await agentSend(inclQ ? inclusionsAnswer(text) : packageQ ? PACKAGE_CLARIFY : totalKind ? await draftBudgetAnswer({ text, name: who, history: (await getRecentMessages(waId, 12)) || [], kind: totalKind }) : priceAnswer(text)); return ok(); }
       // We sent the vendor link, and Claude reads this person as a client planning an event ("Not relevant. Not a vendor"): the flag is cleared and a person apologises (L117).
       if (isVendor && !c.jobSeeker && act?.kind === "client") { await saveContact(waId, { kind: "", greeted: true }); await toHuman("vendor-flag-wrong", false); return ok(); }

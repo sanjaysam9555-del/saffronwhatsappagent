@@ -1080,3 +1080,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Test: Yashika (L130)
 - Commit: 37a7b53
 
+## L131 "Sorry not be able to join" before a booked call got the vendor sign-up link
+- Date: 2026-12-05
+- Chat: Siddak (WhatsApp +918171382464, call booked for Sat 5 Dec 4:30 pm on Instagram). At 3:53 pm he wrote "Sorry not be able to join" and then "Duw to some urgent work". He got "Thank you for your interest in working with Saffron Collective! Please create your vendor profile here", then "A member of our team will personally get back to you shortly". The call was not moved.
+- Went wrong: the front desk (Claude reading the message) was given only the single message and no hint that this person has a call booked, so "join" was read as a vendor sign-up; the chat was then flagged vendor, which also kept the new call-change check (L129) from running on the next message. The logs do not show why the L129 check did not catch the first message (it logged nothing), so that part is not proven; it now logs what Claude read.
+- Rule: a lead with a booked call (found by number) is told to the front desk as such ("a message about not being able to join is about that call, never a vendor sign-up"), and a vendor reading or the vendor word rule never sends the link to such a lead: the team is told instead. The call-change reading is logged.
+- Test: Siddak (L131)
+- Commit: pending
+

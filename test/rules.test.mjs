@@ -3492,3 +3492,25 @@ test("Janhavi (L129): a call booked outside the chat is found by her number, and
   assert.ok(wa.indexOf("callForLead(await listCalls()") < wa.indexOf("// 2. Money is always for a human"), "looked up before anything hands the message to the team");
   for (const h of [wa, ig]) assert.match(h, /ch \? ch\.change === "move" : wantsReschedule\(text\)/);
 });
+
+test("Siddak (L131): 'Sorry not be able to join' from a lead with a booked call is never answered with the vendor sign-up link", async () => {
+  const { routeMessage } = await import("../lib/operator.mjs");
+  const real = globalThis.fetch, key = process.env.ANTHROPIC_API_KEY;
+  process.env.ANTHROPIC_API_KEY = "test";
+  let body = "";
+  globalThis.fetch = async (_u, o) => { body = String(o.body); return { ok: false, status: 500, json: async () => ({}), text: async () => "" }; };
+  try {
+    await routeMessage({ channel: "WhatsApp", profileName: "Sid", text: "Sorry not be able to join", history: [{ from: "customer", text: "[media]" }], state: { bookedCall: "Sat, 5 Dec, 4:30 pm" } });
+    assert.match(body, /call booked with our Founders: Sat, 5 Dec, 4:30 pm/, "the front desk is told the lead has a call booked");
+    assert.match(body, /never a vendor sign-up/);
+    body = "";
+    await routeMessage({ channel: "WhatsApp", profileName: "Sid", text: "Sorry not be able to join", history: [], state: {} });
+    assert.ok(!/call booked with our Founders/.test(body), "nothing about a call for a lead who has none");
+  } finally { globalThis.fetch = real; if (key) process.env.ANTHROPIC_API_KEY = key; else delete process.env.ANTHROPIC_API_KEY; }
+  const { readFileSync } = await import("node:fs");
+  const wa = readFileSync(new URL("../netlify/functions/wati-process-background.mjs", import.meta.url), "utf8");
+  assert.match(wa, /act\.kind === "vendor" && bookedCall\) \{ await toHuman\("vendor-reading-but-call-booked"\)/, "a vendor reading never sends the link to someone with a booked call");
+  assert.match(wa, /vendorByWords && !bookedCall/, "nor does the word rule");
+  assert.equal((wa.match(/bookedCall: bookedCall\?\.label/g) || []).length, 2, "both front-desk reads are told about the call");
+  assert.match(wa, /call-change: wa \$\{waId\} call \$\{call\.id\} read as/, "the reading is logged, so the logs show what Claude read");
+});
