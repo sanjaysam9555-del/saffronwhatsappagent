@@ -538,7 +538,7 @@ const runGated = async (req) => {
           else if (firstTouch && ["price", "inclusions", "total_budget", "within_budget", "package"].includes(bt.topic) && moneyish) await logNeedsTeam({ waId, name, reason: "pricing-or-availability-question", lastMsg: text, reply: "(the questions carry on; the agent stays on the chat)" });
           const openB = questionAlreadyOpen({ waited: lock.waited, kind: bt.kind, stage: q.stage, asked: q.asked, nextAsked: bt.q.asked, lastOut: c.lastOut });
           if (!openB) await agentSend(bt.reply);
-          await incr("brain_replies");
+          await incr("brain_replies"); console.log(`brain: wa ${waId} replied (topic ${bt.topic}, next ${bt.next || "-"}, ${bt.kind}): ${String(bt.read || "").slice(0, 120)}`);
           if (["price", "inclusions", "total_budget", "within_budget", "package"].includes(bt.topic)) await incr("price_answers");
           if (bt.kind === "summary") await incr("wa_leads_completed");
           return ok();

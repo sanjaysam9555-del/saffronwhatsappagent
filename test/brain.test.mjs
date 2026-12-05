@@ -212,3 +212,23 @@ test("The brain (L128): WhatsApp uses it too: no number question (we have it), t
   assert.ok(h.indexOf("brainTurn({") < h.indexOf("read = await understandChat({ text, name: who"), "the brain runs before the old reading");
   assert.match(h, /left to the question flow/);
 });
+
+test("Yashika (L130): 'Entire wedding package' answers the package question; it is never answered with the package question again", async () => {
+  const { PACKAGE_CLARIFY } = await import("../lib/facts.mjs");
+  const hist = [them("I am getting married."), them("Please share details"), us(`Hello Yashika,\n\nWelcome to Saffron Collective! \u{1F33C}\n\n${PACKAGE_CLARIFY}`), them("Entire wedding package")];
+  const q = ig({ occasion: "Wedding" }, { stage: "asking", asked: "requirement", greeted: true, serviceAsked: true, numAfter: "date" });
+  // even if Claude misreads her answer as another request for package details, the question we already asked is not sent again
+  const r = await turn(reading({ topic: "package", fields: { requirement: "Entire wedding package" }, question: "What date are you planning your event for?" }), { name: "Yashika", text: "Entire wedding package", history: hist, q, ph: { status: "none" } });
+  assert.equal(r.route, "reply");
+  assert.ok(!r.reply.includes("Happy to share the right details"), "the package question is not repeated");
+  assert.ok(!/Are you looking for a package/.test(r.reply));
+  assert.ok(/\?$/.test(r.reply.trim()) && (r.reply.match(/\?/g) || []).length === 1, "she gets the next question instead");
+  assert.match(r.q.fields.requirement, /Planning|Entire|wedding/i, "her answer is saved");
+  assert.notEqual(r.q.asked, "requirement");
+  // and the same published words are never sent twice, whatever the topic
+  const { alreadySaid } = await import("../lib/brain.mjs");
+  assert.equal(alreadySaid(hist, PACKAGE_CLARIFY), true);
+  assert.equal(alreadySaid(hist, "Our fee is a flat fee, never a percentage of your budget."), false);
+  const r2 = await turn(reading({ topic: "package" }), { name: "Yashika", text: "package details please", history: hist, q: ig({}, { stage: "asking", asked: "occasion", greeted: true }), ph: { status: "none" } });
+  assert.ok(!r2.reply.includes("Happy to share the right details"), "even asked again, the same words are not repeated");
+});

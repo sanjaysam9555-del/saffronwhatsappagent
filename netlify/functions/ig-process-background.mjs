@@ -595,7 +595,7 @@ const runGated = async (req) => {
         if (bt.handover) await logNeedsTeam({ channel: "Instagram", contact: label, name: name || label, reason: "lead-question", lastMsg: bt.handover, reply: "(told a Founder will answer on the call; the questions carry on, the agent stays on the chat)" });
         const openB = questionAlreadyOpen({ waited: lock.waited, kind: bt.kind, stage: q.stage, asked: q.asked, nextAsked: bt.q.asked, lastOut: c.lastOut });
         if (!openB) await send(bt.reply);
-        await incr("brain_replies");
+        await incr("brain_replies"); console.log(`brain: ig ${sid} replied (topic ${bt.topic}, next ${bt.next || "-"}, ${bt.kind}): ${String(bt.read || "").slice(0, 120)}`);
         if (["price", "inclusions", "total_budget", "within_budget", "package"].includes(bt.topic)) await incr("price_answers");
         if (bt.kind === "summary") await incr("ig_leads_completed");
         return ok();
