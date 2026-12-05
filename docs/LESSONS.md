@@ -1086,5 +1086,5 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: the front desk (Claude reading the message) was given only the single message and no hint that this person has a call booked, so "join" was read as a vendor sign-up; the chat was then flagged vendor, which also kept the new call-change check (L129) from running on the next message. The logs do not show why the L129 check did not catch the first message (it logged nothing), so that part is not proven; it now logs what Claude read.
 - Rule: a lead with a booked call (found by number) is told to the front desk as such ("a message about not being able to join is about that call, never a vendor sign-up"), and a vendor reading or the vendor word rule never sends the link to such a lead: the team is told instead. The call-change reading is logged.
 - Test: Siddak (L131)
-- Commit: pending
+- Commit: 36e988c
 
