@@ -240,14 +240,15 @@ test("Shivani (L132): a lead who says they do not need us gets one warm line and
   const hist = [them("Hi, do you have a venue?"), us(`Hello,\n\nWelcome to Saffron Collective! \u{1F33C}\n\nWe are a planning and decor team rather than a venue.`), them(said)];
   const q = ig({ occasion: "Wedding" }, { stage: "asking", asked: "requirement", greeted: true });
   // Claude reads it as closing; even if it still writes a question, none goes out
-  const parsed = reading({ closing: true, answer: "No worries at all, and thank you for letting us know.", question: "Would you like help with full planning, decoration only, or both?" });
+  const parsed = reading({ closing: true, answer: "No worries at all, thank you for letting us know.\n\nWe are a planning and decor team, so we are not a venue.", question: "Would you like help with full planning, decoration only, or both?" });
   assert.equal(checkBrain(parsed, { said: leadWords(hist, said), text: said }).closing, true);
   const r = await turn(parsed, { name: "Shivani", text: said, history: hist, q, ph: { status: "none" } });
   assert.equal(r.route, "reply");
   assert.equal(r.kind, "closed");
   assert.ok(!/\?/.test(r.reply), "no question after a decline");
   assert.ok(!/full planning|decoration only/i.test(r.reply), "the requirement question is not asked");
-  assert.match(r.reply, /No worries at all/, "Claude's warm line is kept");
+  assert.match(r.reply, /No worries at all/, "Claude's warm reply is kept");
+  assert.match(r.reply, /not a venue/, "all of it, not shortened");
   assert.equal(r.q.stage, "done");
   assert.equal(r.q.closed, true);
   assert.equal(r.q.asked, null);
