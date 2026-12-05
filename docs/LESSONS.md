@@ -1078,5 +1078,5 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: the answer was read as another request for package details, so our published package question was attached again. The logs do not say whether the brain or the old flow sent it (the brain logged nothing when it replied), so the fix is on both: it is certain a reply repeated our own question after the lead answered it.
 - Rule: a message that answers the package question (we already asked it, or the chat holds the requirement, or the reading gave the requirement) is never treated as asking for package details; our published words are never sent twice in a chat (alreadySaid); the brain now logs every reply it sends ("brain: ig <id> replied ..."), so the logs show which path answered.
 - Test: Yashika (L130)
-- Commit: pending
+- Commit: 37a7b53
 
