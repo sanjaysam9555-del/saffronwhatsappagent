@@ -1088,3 +1088,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Test: Siddak (L131)
 - Commit: 36e988c
 
+
+## L132 "We don't require wedding planners" still got the next question
+- Date: 2026-12-06
+- Chat: Shivani (Instagram, "shivee…", about 4:05 am IST on 6 Dec). She wrote "Oh apologies, I thought this page is of some venue. We don't require wedding planners but thankyou for the information." The reply started well (a warm line about being a planning and decor team, not a venue) and then asked "Would you like help with full planning, decoration only, or both?"
+- Went wrong: neither flow had a way to read "no, thank you". The brain always ends with the next missing question (here the fixed requirement question), and the old flow's reading had no "not interested" intent. The chat was not identified in the logs (the brain's success log only exists from L130, not yet deployed), so which flow sent it is not proven; both are fixed.
+- Rule: when Claude reads that the lead does not need or want us (wrong page, not interested, goodbye for good), the reply is its one warm line and nothing else: no question, no published facts, no welcome; the chat is finished (stage done, closed), the follow-up jobs leave it alone, and a later message is answered briefly and kindly without selling. A thank-you, an answer or a question is not a closing.
+- Test: Shivani (L132)
+- Commit: pending

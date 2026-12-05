@@ -145,7 +145,7 @@ const runGated = async () => {
     }
     if (action === "SEND_IG" && hasMc) { // the Instagram chat may already be with the team or stopped
       let st = null; try { st = await getIg(mcId); } catch (e) { console.warn("instagram state:", e.message); }
-      if (st && (st.esc || st.dnc || st.kind === "vendor" || st.q?.stage === "paused")) { console.log(`row ${sheetRow}: Instagram chat is with the team, no nudge`); mark("IG_WITH_TEAM"); continue; }
+      if (st && (st.esc || st.dnc || st.kind === "vendor" || st.q?.stage === "paused" || st.q?.closed)) { console.log(`row ${sheetRow}: Instagram chat is with the team, no nudge`); mark("IG_WITH_TEAM"); continue; }
       if (!(await allow(`precheck:ig:${mcId}`, 2 * H))) continue;
       const v = await contextCheck({ channel: "Instagram", to: mcId, history: await getIgHistory(mcId).catch(() => null), planned: igNudgeText(row, a), purpose: "scheduled Instagram check-in to a lead who went quiet part-way through the questions", state: st?.q ? `stage ${st.q.stage}` : "" });
       if (!v.send) { console.log(`row ${sheetRow}: Claude said not to nudge on Instagram (${v.why})`); continue; }

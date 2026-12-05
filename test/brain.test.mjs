@@ -232,3 +232,55 @@ test("Yashika (L130): 'Entire wedding package' answers the package question; it 
   const r2 = await turn(reading({ topic: "package" }), { name: "Yashika", text: "package details please", history: hist, q: ig({}, { stage: "asking", asked: "occasion", greeted: true }), ph: { status: "none" } });
   assert.ok(!r2.reply.includes("Happy to share the right details"), "even asked again, the same words are not repeated");
 });
+
+test("Shivani (L132): a lead who says they do not need us gets one warm line and NO question; the chat is finished", async () => {
+  const { advance, closeResult, CLOSE_LINE, doneContext } = await import("../lib/qualify.mjs");
+  const { normalizeRead, INTENTS, READ_SYSTEM } = await import("../lib/understand.mjs");
+  const said = "Oh apologies, I thought this page is of some venue. We don't require wedding planners but thankyou for the information.";
+  const hist = [them("Hi, do you have a venue?"), us(`Hello,\n\nWelcome to Saffron Collective! \u{1F33C}\n\nWe are a planning and decor team rather than a venue.`), them(said)];
+  const q = ig({ occasion: "Wedding" }, { stage: "asking", asked: "requirement", greeted: true });
+  // Claude reads it as closing; even if it still writes a question, none goes out
+  const parsed = reading({ closing: true, answer: "No worries at all, and thank you for letting us know.", question: "Would you like help with full planning, decoration only, or both?" });
+  assert.equal(checkBrain(parsed, { said: leadWords(hist, said), text: said }).closing, true);
+  const r = await turn(parsed, { name: "Shivani", text: said, history: hist, q, ph: { status: "none" } });
+  assert.equal(r.route, "reply");
+  assert.equal(r.kind, "closed");
+  assert.ok(!/\?/.test(r.reply), "no question after a decline");
+  assert.ok(!/full planning|decoration only/i.test(r.reply), "the requirement question is not asked");
+  assert.match(r.reply, /No worries at all/, "Claude's warm line is kept");
+  assert.equal(r.q.stage, "done");
+  assert.equal(r.q.closed, true);
+  assert.equal(r.q.asked, null);
+  // a first message that is already a decline gets no welcome and no question either
+  const first = await turn(parsed, { name: "Shivani", text: said, history: [them(said)], q: ig({}), ph: { status: "none" }, firstTouch: true });
+  assert.equal(first.kind, "closed");
+  assert.ok(!/Welcome to Saffron|\?/.test(first.reply));
+  // Claude's line broke a rule or was empty: the fixed warm close, still no question
+  const bare = await turn(reading({ closing: true, answer: "" }), { name: "Shivani", text: said, history: hist, q, ph: { status: "none" } });
+  assert.equal(bare.reply, CLOSE_LINE);
+  // published facts are never attached to a decline
+  const price = await turn(reading({ closing: true, topic: "price", answer: "Understood, thank you." }), { name: "Shivani", text: said, history: hist, q, ph: { status: "none" } });
+  assert.ok(!/starting|lakh|flat fee/i.test(price.reply) && !/\?/.test(price.reply));
+  // a plain thank-you or an answer is NOT a closing: the next question still goes out
+  const thanks = await turn(reading({ answer: "Happy to help.", question: "Which city are you considering?" }), { name: "Shivani", text: "thanks, that helps", history: hist, q: ig({ occasion: "Wedding" }, { stage: "asking", asked: "location", greeted: true }), ph: { status: "none" } });
+  assert.equal(thanks.kind, "ask");
+  assert.match(thanks.reply, /\?/);
+  // the old question flow: Claude's reading "not_interested" ends the chat with the same short close
+  assert.ok(INTENTS.includes("not_interested") && /not_interested/.test(READ_SYSTEM));
+  assert.equal(normalizeRead({ intent: "not_interested" }).intent, "not_interested");
+  const old = advance(q, said, { readIntent: "not_interested" }, "Shivani");
+  assert.equal(old.kind, "closed");
+  assert.ok(!/\?/.test(old.reply));
+  assert.equal(old.q.stage, "done");
+  const still = advance(q, "full planning please", { readIntent: "answering", requirement: "Planning" }, "Shivani");
+  assert.notEqual(still.kind, "closed", "an ordinary answer carries on");
+  assert.equal(closeResult(q, { text: "Hamein zarurat nahi hai, shukriya" }).reply.includes("Koi baat nahi"), true, "Hindi leads get the Hindi close");
+  // later messages are answered in context and told not to sell
+  assert.match(doneContext(old.q), /do not need our services/);
+  // the handlers and the follow-up job leave a closed chat alone
+  assert.match(src("netlify/functions/ig-process-background.mjs"), /done: bt\.kind === "closed"/);
+  assert.match(src("netlify/functions/ig-process-background.mjs"), /"call-text", "closed"\]/);
+  assert.match(src("netlify/functions/lead-followup.mjs"), /st\.q\?\.closed/);
+  assert.match(BRAIN_SYSTEM_TEXT(), /"closing": true only if/);
+});
+const BRAIN_SYSTEM_TEXT = () => src("lib/brain.mjs");

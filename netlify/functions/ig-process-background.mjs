@@ -591,7 +591,7 @@ const runGated = async (req) => {
           if (amountB < MIN_BUDGET_LAKHS) await logNeedsTeam({ channel: "Instagram", contact: label, name: name || label, reason: "budget-under-40L", lastMsg: text });
         }
         await saveIg(sid, { q: bt.q });
-        await upsertInstagramLead(sid, name || label, bt.q, { notes: bt.q.notes, lastMsg: text.slice(0, 200), done: false });
+        await upsertInstagramLead(sid, name || label, bt.q, { notes: bt.q.notes, lastMsg: text.slice(0, 200), done: bt.kind === "closed" });
         if (bt.handover) await logNeedsTeam({ channel: "Instagram", contact: label, name: name || label, reason: "lead-question", lastMsg: bt.handover, reply: "(told a Founder will answer on the call; the questions carry on, the agent stays on the chat)" });
         const openB = questionAlreadyOpen({ waited: lock.waited, kind: bt.kind, stage: q.stage, asked: q.asked, nextAsked: bt.q.asked, lastOut: c.lastOut });
         if (!openB) await send(bt.reply);
@@ -706,7 +706,7 @@ const runGated = async (req) => {
     { // every real lead gets a row, even one who has not answered a question yet
       await upsertInstagramLead(sid, name || label, r.q, {
         notes: r.q.notes, lastMsg: text.slice(0, 200),
-        done: ["confirmed", "addition", "call-pref", "call-declined", "call-text"].includes(r.kind), // stops the 5-minute follow-up job from also messaging them
+        done: ["confirmed", "addition", "call-pref", "call-declined", "call-text", "closed"].includes(r.kind), // stops the 5-minute follow-up job from also messaging them
       });
     }
     // A quick follow-up that left the same question outstanding (the lead sent two messages in a row): it is already asked, do not ask twice.
