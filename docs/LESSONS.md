@@ -1136,5 +1136,5 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: for a first message the front desk decides first, and its "open" answer sent the fixed welcome and stopped, so the brain (which knows the offer and the whole chat) never saw a clear enquiry.
 - Rule: when the front desk says "open" and the brain is on for that channel, the welcome is held back: the brain reads the message first and answers; the fixed welcome goes only if the brain does not answer (it fails or hands the chat to the old flow). A bare "Hi" still gets the welcome straight away. Both handlers.
 - Test: Janvi (L137)
-- Commit: (this commit)
+- Commit: 4550e74
 
