@@ -1119,4 +1119,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: the agent's facts said we own and run no venue (L126), so it denied the very venue we run advertisements for. Swati: anyone who mentions a haveli, a venue or Jaipur is meant for that one venue; we do not give its name, we share its details and ask them for their details so the Founders can call.
 - Rule: VENUE_ANSWER (lib/facts.mjs) holds the only words the agent uses about the venue: a 250-year-old haveli on the outskirts of Jaipur, 52 rooms and 40 luxury tents, more than 8 acres, two days for up to 250 guests up to ₹30 lakh inclusive of taxes without catering, outside catering allowed, then a request for their details. The brain topic "venue" attaches it (Claude's own words are cleared, like the price topics), once per chat, followed by the next missing detail. Nobody is told that we do or do not own the venue: that question is HANDOVER to the Founders. The "we own no property" fact is removed.
 - Test: Venue (L135)
-- Commit: pending
+- Commit: 8fd51b9
