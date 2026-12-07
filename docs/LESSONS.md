@@ -1103,4 +1103,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: since L126 our published facts said we own no venue so Claude could answer "where is your property". Claude then used the sentence on its own for a plain venue enquiry, which sounds like a refusal. Finding the perfect venue is our job, so someone asking for a venue is a lead to help: welcome, then the kind of venue, the occasion and what is still missing.
 - Rule: we never volunteer that we own no venue. The fact now says a venue enquiry is a lead to welcome and help, and the sentence is for a direct question about ownership or where our property is (Anil, L126). The brain prompt has a VENUE ENQUIRIES paragraph (welcome, use the guests and date they gave, ask the kind of venue with the next detail). A reading that says it anyway has the sentence left out (statesNoVenue unless asksOwnership), in the brain and in the old flow's service answer.
 - Test: Venue enquiry (L133)
-- Commit: pending
+- Commit: fc14c7d
