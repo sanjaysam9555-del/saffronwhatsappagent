@@ -1111,4 +1111,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: the same fault as L133, wider. Claude refused and corrected the lead in its own words and the checks let it through (no price, no link, no question). As a brand we never say no to a potential client: we welcome the enquiry, learn what they want (date, city, kind of decor or styling, references, guests), and the team decides afterwards whether to take it on.
 - Rule: NEVER_REFUSE is given to Claude wherever it answers a lead (the brain and the old flow's service answer): never say we do not do or have something, never correct what they assume about us, never confirm a wrong assumption, welcome and ask. A cost, package or arrangement the facts do not cover is HANDOVER (the Founders answer on the call and the team is told). Code backstop: a reading that refuses (refuses(), unless they asked about ownership or are closing, L132) is replaced by the hold line for a service question or left out. Claude may fold one related detail into the single question and may ask the kind of decor and references.
 - Test: Khushi (L134)
-- Commit: pending
+- Commit: 8353f9c
