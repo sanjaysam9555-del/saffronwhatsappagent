@@ -3377,8 +3377,8 @@ test("Anil and Vartika (L126): the venue is explained (we own no property, plann
   const { newState, advance, VENUE_HELP } = await import("../lib/qualify.mjs");
   const { checkAnswered } = await import("../lib/understand.mjs");
   // what Claude answers from now says we own no property and help find a venue
-  assert.match(SERVICE_FACTS, /does not own or run a property, venue or resort/);
-  assert.match(SERVICE_FACTS, /finding the right venue for them is part of our planning/); // and it is only said when asked (L133)
+  assert.match(SERVICE_FACTS, /Never say that we do not have a venue, and never say who owns it/); // L135: the venue we present is never denied
+  assert.match(SERVICE_FACTS, /venue sourcing, shortlisting and contract negotiation/);
   // Anil: he asked where our property is; the answer stands alone, no "Noted, thank you!", then the question
   const a = newState(); a.stage = "asking"; a.asked = "occasion"; a.greeted = true;
   const ra = advance(a, "Where your property situated", { readIntent: "question" }, "Anil", "", "", "We are planners and do not own a property of our own.");

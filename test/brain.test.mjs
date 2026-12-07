@@ -180,7 +180,8 @@ test("The brain (L128): replay of Anil (L126): he asked where our property is; t
   const q = ig({}, { stage: "asking", asked: "occasion", greeted: true });
   const r = await turn(reading({ topic: "service_question", answer: "We do not own a property or venue ourselves; we plan the wedding at the venue you choose, and as part of planning we help you find the right one.", fields: { occasion: "Wedding" }, question: "Which date are you planning your event for?" }), { text: "Where your property situated", history: hist, q, ph: { status: "none" } });
   assert.equal(r.route, "reply");
-  assert.match(r.reply, /^We do not own a property/, "the question he asked is answered first");
+  assert.match(r.reply, /^That is a good question, and our Founders will answer it properly on the call/, "L135: who owns a venue is for the Founders; we never say we own none");
+  assert.ok(r.handover, "and the team is told");
   assert.ok(!/Noted, thank you/i.test(r.reply));
   assert.equal(r.q.fields.occasion, "Wedding", "'getting married' is saved as the occasion once, so it is never asked again");
   assert.equal((r.reply.match(/\?/g) || []).length, 1);
@@ -311,11 +312,11 @@ test("Venue enquiry (L133): 'I want your venue for 200 people on 2nd February' i
   assert.equal(asksOwnership("Where your property situated"), true);
   assert.equal(asksOwnership("Do you own the venue?"), true);
   const anil = await brainTurn({ channel: "instagram", name: "Anil", text: "Where your property situated", history: [them("Where your property situated")], q: ig({}, { stage: "asking", asked: "occasion", greeted: true }), ph: { status: "none" }, callClaude: async () => reading({ topic: "service_question", answer: "We do not own a property or venue ourselves; we plan the wedding at the venue you choose, and as part of planning we help you find the right one.", question: "Is this for a wedding, a reception, or another occasion?" }) });
-  assert.match(anil.reply, /^We do not own a property/);
+  assert.match(anil.reply, /^That is a good question, and our Founders will answer it properly on the call/, "L135: held for the Founders, never 'we own none'");
   // the facts and the prompt both say it
-  assert.match(SERVICE_FACTS, /Never volunteer that we have no venue of our own/);
+  assert.match(SERVICE_FACTS, /Never say that we do not have a venue/);
   assert.match(src("lib/brain.mjs"), /VENUE ENQUIRIES/);
-  assert.match(src("lib/claude.mjs"), /refuses\(out\) && !asksOwnership\(text\)/, "the old flow's answer is held to the same rule");
+  assert.match(src("lib/claude.mjs"), /checkFlowAnswer\(out\) && !refuses\(out\)/, "the old flow's answer is held to the same rule");
 });
 
 test("Khushi (L134): a Roka 'at your cafe' enquiry is never told what we are not or do not have; she is asked for the date, city, kind of decor and references", async () => {
@@ -350,4 +351,41 @@ test("Khushi (L134): a Roka 'at your cafe' enquiry is never told what we are not
   assert.match(NEVER_REFUSE, /never say no to a potential client/);
   assert.match(src("lib/brain.mjs"), /\$\{NEVER_REFUSE\}/);
   assert.match(src("lib/claude.mjs"), /NEVER_REFUSE \+/);
+});
+
+test("Venue (L135): anyone asking about a venue, a haveli or Jaipur gets the details of the venue we present, never its name, and is asked for their details", async () => {
+  const { VENUE_ANSWER } = await import("../lib/facts.mjs");
+  // the published words: what Swati said can be shared, nothing else
+  assert.match(VENUE_ANSWER, /250-year-old haveli with 52 rooms and 40 luxury tents/);
+  assert.match(VENUE_ANSWER, /two days, for up to 250 guests, goes up to ₹30 lakh inclusive of taxes, without catering/);
+  assert.match(VENUE_ANSWER, /free to bring your own caterer/);
+  assert.match(VENUE_ANSWER, /share as many details as you can/i);
+  assert.ok(!/\?/.test(VENUE_ANSWER), "the next question follows it as usual");
+  assert.ok(!/(available on|is available|we own|owned)/i.test(VENUE_ANSWER), "no availability promised, no word on who owns it");
+  const venue = (o = {}) => reading({ topic: "venue", answer: "We do not own a venue ourselves, but this is the Silverstone haveli.", ...o });
+  // the 9:02 am lead: "I want your venue for 200 peoples on 2nd february"
+  const said = "I want your venue for 200 peoples on 2nd february";
+  const q = { ...newState({}, "WhatsApp", "whatsapp"), stage: "new" };
+  const r = await brainTurn({ channel: "whatsapp", name: "", text: said, history: [them("Hlo"), them(said)], q, ph: { status: "none" }, callClaude: async () => venue({ fields: { guests: "200", date: "2nd february" }, question: "What is the occasion?" }) });
+  assert.equal(r.route, "reply");
+  assert.ok(r.reply.includes(VENUE_ANSWER), "the published venue words go out");
+  assert.ok(!/Silverstone|we do not own/i.test(r.reply), "Claude's own words on a venue topic are never used: no name, no 'we do not own'");
+  assert.match(r.reply, /\?\s*$|occasion|Occasion/, "then the next missing detail is asked");
+  assert.equal(r.q.fields.guests, "200");
+  // Silverstone / Vidhya: "where is your haveli", "I was looking at the venue you had shared"
+  for (const t of ["Where is your haveli", "I was looking at the venue you had shared"]) {
+    const x = await turn(venue({ question: "Which city are you considering?" }), { name: "Lead", text: t, history: [them(t)], q: ig({}, { stage: "asking", asked: "location", greeted: true }), ph: { status: "none" } });
+    assert.ok(x.reply.includes("52 rooms and 40 luxury tents"), t);
+    assert.ok(!/we do not own|don'?t own/i.test(x.reply));
+  }
+  // the same words are never sent twice in a chat
+  const again = await turn(venue({ question: "Which city are you considering?" }), { name: "Lead", text: "and is it available?", history: [them("venue?"), us(VENUE_ANSWER), them("and is it available?")], q: ig({ occasion: "Wedding" }, { stage: "asking", asked: "date", greeted: true }), ph: { status: "none" } });
+  assert.ok(!again.reply.includes("52 rooms"));
+  // who owns it is for the Founders; we never say we own none (it replaces L126's answer)
+  const own = await turn(reading({ topic: "service_question", answer: "We do not own the haveli, it belongs to a partner.", read: "asks who owns the venue" }), { name: "Lead", text: "Do you own the venue?", history: [them("Do you own the venue?")], q: ig({}, { stage: "asking", asked: "occasion", greeted: true }), ph: { status: "none" } });
+  assert.match(own.reply, /Founders will answer it properly on the call/);
+  assert.ok(own.handover);
+  // the prompt names the topic and forbids naming the venue
+  assert.match(src("lib/brain.mjs"), /VENUE ENQUIRIES: set the topic to "venue"/);
+  assert.match(src("lib/brain.mjs"), /never name the venue yourself, never say who owns it/);
 });
