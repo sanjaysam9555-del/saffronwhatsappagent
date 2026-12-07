@@ -285,3 +285,35 @@ test("Shivani (L132): a lead who says they do not need us gets one warm line and
   assert.match(BRAIN_SYSTEM_TEXT(), /"closing": true only if/);
 });
 const BRAIN_SYSTEM_TEXT = () => src("lib/brain.mjs");
+
+test("Venue enquiry (L133): 'I want your venue for 200 people on 2nd February' is welcomed and helped; we never volunteer that we own no venue", async () => {
+  const { statesNoVenue, asksOwnership, SERVICE_FACTS } = await import("../lib/facts.mjs");
+  const said = "I want your venue for 200 peoples on 2nd february";
+  const hist = [them("Hlo"), them(said)];
+  const q = { ...newState({}, "WhatsApp", "whatsapp"), stage: "new" };
+  // what went out: Claude volunteered the refusal (this reading used to pass every check)
+  const bad = reading({ topic: "service_question", answer: "We don't own or run a venue ourselves, but we plan your event at the venue you choose and help you find the right one as part of planning.", fields: { guests: "200", date: "2nd february" }, question: "What is the occasion you're planning, a wedding, engagement, reception or something else?" });
+  assert.equal(statesNoVenue(bad.answer), true);
+  assert.equal(asksOwnership(said), false, "'your venue' is a venue enquiry, not a question about ownership");
+  const r = await brainTurn({ channel: "whatsapp", name: "", text: said, history: hist, q, ph: { status: "none" }, callClaude: async () => bad });
+  assert.equal(r.route, "reply");
+  assert.ok(!/\b(don'?t|do not|does not)\b.{0,30}\bown\b/i.test(r.reply), "the refusal is never sent");
+  assert.match(r.reply, /\?\s*$/, "the next question still goes out");
+  // what Claude should write: a welcome, help with the venue, the kind of venue and the occasion in one question; guests and date are not asked again
+  const good = reading({ topic: "none", answer: "We would love to help you find the right venue for 200 guests on 2nd February.", fields: { guests: "200", date: "2nd february" }, question: "What kind of venue are you looking for, and what is the occasion?" });
+  const g = await brainTurn({ channel: "whatsapp", name: "", text: said, history: hist, q, ph: { status: "none" }, callClaude: async () => good });
+  assert.match(g.reply, /find the right venue/);
+  assert.match(g.reply, /What kind of venue are you looking for, and what is the occasion\?$/);
+  assert.ok(!/guests\?|date\?/i.test(g.reply.split("\n\n").pop()), "what they already gave is not asked again");
+  assert.equal(g.q.fields.guests, "200");
+  assert.match(g.q.fields.date, /February/i);
+  // a direct question about ownership is still answered honestly (Anil, L126)
+  assert.equal(asksOwnership("Where your property situated"), true);
+  assert.equal(asksOwnership("Do you own the venue?"), true);
+  const anil = await brainTurn({ channel: "instagram", name: "Anil", text: "Where your property situated", history: [them("Where your property situated")], q: ig({}, { stage: "asking", asked: "occasion", greeted: true }), ph: { status: "none" }, callClaude: async () => reading({ topic: "service_question", answer: "We do not own a property or venue ourselves; we plan the wedding at the venue you choose, and as part of planning we help you find the right one.", question: "Is this for a wedding, a reception, or another occasion?" }) });
+  assert.match(anil.reply, /^We do not own a property/);
+  // the facts and the prompt both say it
+  assert.match(SERVICE_FACTS, /Never volunteer that we have no venue of our own/);
+  assert.match(src("lib/brain.mjs"), /VENUE ENQUIRIES/);
+  assert.match(src("lib/claude.mjs"), /statesNoVenue\(out\) && !asksOwnership\(text\)/, "the old flow's answer is held to the same rule");
+});

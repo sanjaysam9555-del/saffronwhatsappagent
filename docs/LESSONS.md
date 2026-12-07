@@ -1096,3 +1096,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: when Claude reads that the lead does not need or want us (wrong page, not interested, goodbye for good), the reply is Claude's warm answer exactly as it would have written it, and nothing added: no question, no published facts, no welcome; the chat is finished (stage done, closed), the follow-up jobs leave it alone, and a later message is answered briefly and kindly without selling. A thank-you, an answer or a question is not a closing.
 - Test: Shivani (L132)
 - Commit: f1a94ca
+
+## L133 "I want your venue for 200 people on 2nd February" was told we do not own a venue
+- Date: 2026-12-07
+- Chat: +91 95200… (WhatsApp, 9:02 am). "Hlo", then "I want your venue for 200 peoples on 2nd february". The agent answered "We don't own or run a venue ourselves, but we plan your event at the venue you choose and help you find the right one as part of planning", then asked for the occasion.
+- Went wrong: since L126 our published facts said we own no venue so Claude could answer "where is your property". Claude then used the sentence on its own for a plain venue enquiry, which sounds like a refusal. Finding the perfect venue is our job, so someone asking for a venue is a lead to help: welcome, then the kind of venue, the occasion and what is still missing.
+- Rule: we never volunteer that we own no venue. The fact now says a venue enquiry is a lead to welcome and help, and the sentence is for a direct question about ownership or where our property is (Anil, L126). The brain prompt has a VENUE ENQUIRIES paragraph (welcome, use the guests and date they gave, ask the kind of venue with the next detail). A reading that says it anyway has the sentence left out (statesNoVenue unless asksOwnership), in the brain and in the old flow's service answer.
+- Test: Venue enquiry (L133)
+- Commit: pending
