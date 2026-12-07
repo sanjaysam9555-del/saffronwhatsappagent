@@ -522,3 +522,16 @@ test("ownerCommand (L136): the owner sets, shows and clears the offer from Whats
   assert.match(await withTool("clear_offer", {}, () => op.ownerCommand({ text: "agent, offer off", deps: d })), /stopped sharing/);
   assert.match(await withTool("show_offer", {}, () => op.ownerCommand({ text: "agent, show the offer", deps: d })), /No offer is set/);
 });
+
+test("Shagun (L138): a number that is already a lead is a client; the front desk is told who they are and a vendor reading never sends the vendor link", async () => {
+  const { stateText } = await import("../lib/operator.mjs");
+  const { readFileSync } = await import("node:fs");
+  const text = stateText({ knownLead: { date: "24 Nov 2027", location: "Rishikesh", occasion: "Haldi, Sangeet and Wedding", requirement: "Planning + Decoration", guests: "150", source: "Instagram" } }, []);
+  assert.match(text, /ALREADY A LEAD in our records \(from Instagram\)/);
+  assert.match(text, /location=Rishikesh/);
+  assert.match(text, /any message about a call, joining, timing, their event.*is from a client\. Never a vendor sign-up/);
+  assert.ok(!/ALREADY A LEAD/.test(stateText({}, [])), "an unknown contact is not described as a lead");
+  const wa = readFileSync(new URL("../netlify/functions/wati-process-background.mjs", import.meta.url), "utf8");
+  assert.match(wa, /act\.kind === "vendor" && !bookedCall && knownLead\) \{ await toHuman\("vendor-reading-but-known-lead"\)/, "a known lead never gets the vendor link, a person looks");
+  assert.ok((wa.match(/knownLead: knownLead \?/g) || []).length >= 2, "both front-desk calls are told the lead's details");
+});

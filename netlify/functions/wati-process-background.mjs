@@ -33,7 +33,7 @@ import { startConsult, consultTurn, detailsText, fastTrack, wantsCall, extractEm
 import { recordMedia, isMediaOnly, REF_THANKS, REF_NOTE, refOpen, greetingText, skipMediaWelcome } from "../../lib/media.mjs";
 import { greetName } from "../../lib/leadfields.mjs";
 import { knownType } from "../../lib/known.mjs";
-import { rowFields } from "../../lib/leadfields.mjs";
+import { rowFields, COL } from "../../lib/leadfields.mjs";
 import { findLead, saveLead, live } from "../../lib/sheet.mjs";
 import { GREETING } from "../../lib/rules.mjs";
 import { incr } from "../../lib/metrics.mjs";
@@ -234,10 +234,12 @@ const runGated = async (req) => {
     if (await allow(`reply:${waId}:business`, 24 * HOUR)) { await agentSend(businessReply({ name: b.name || who, ask: b.ask })); await incr("business_enquiries"); }
     await logNeedsTeam({ waId, name, reason: "business-enquiry", lastMsg: text, reply: "(asked for the event details, gave the number to call; the agent stays out)" });
   };
+  let knownLead = null; // L138: this number is already a lead in our sheet (usually from Instagram): never a vendor, and the front desk is told who they are
   let bookedCall = null; // the call this lead has booked, looked up by their number: a vendor reading never overrides it (Siddak, L131)
   const applyRoute = async (act) => {
     if (act.kind === "business") { await businessNow(act); return true; }
     if (act.kind === "job") { await jobSeekerNow(act.name); return true; }
+    if (act.kind === "vendor" && !bookedCall && knownLead) { await toHuman("vendor-reading-but-known-lead"); return true; } // L138 (Shagun): a number that is already a lead is a client; a person looks, no vendor link
     if (act.kind === "vendor" && bookedCall) { await toHuman("vendor-reading-but-call-booked"); return true; } // someone with a booked call is a client: never the vendor link (L131)
     if (act.kind === "vendor") { // a vendor gets a greeting and the sign-up link, like any other vendor
       await saveContact(waId, { kind: "vendor" });
@@ -377,6 +379,7 @@ const runGated = async (req) => {
     const inFlow = ["asking", "confirm", "call", "slots", "email"].includes(c.q?.stage);
     const isVendor = c.kind === "vendor" || contact?.kind === "vendor";
     bookedCall = !isVendor && calendarEnabled() ? callForLead(await listCalls(), waId, Date.now()) : null;
+    knownLead = !isVendor ? await findLead(waId) : null;
     vendorChat = isVendor;
     const canQualify = !c.humanSpoke && !c.esc && !isVendor && c.q?.stage !== "done";
 
@@ -410,7 +413,7 @@ const runGated = async (req) => {
     const guides = guidesFor(text).filter((g) => !(inclQ && g.url.endsWith("/wedding-services"))); // a page on the website answers this in detail: share the link
     const moneyish = (hardMoney(text) && !guides.length) || (!inFlow && /\b(available|availability|book|booking)\b/i.test(text));
     // A lead we wrote to first (Instagram lead, a template sent from the sheet) whose state was not saved is not a stranger: their reply answers our message.
-    const sheetLead = canQualify && !inFlow && !c.q && c.lastOut ? await findLead(waId) : null;
+    const sheetLead = canQualify && !inFlow && !c.q && c.lastOut ? knownLead : null;
     // The sign-up link goes out on words alone only for an unmistakable offer of services (or when the AI front desk is off). Anything softer ("link", "join",
     // "register": a client asking for the Meet link, someone joining from abroad) is read by the front desk in context, with the chat (L34).
     const vendorByWords = d.intent === "vendor_signup" && !operatorOn(); // never on words alone while the front desk is on: Claude reads the message and the chat and decides (L117)
@@ -482,7 +485,7 @@ const runGated = async (req) => {
       let openHeld = false; // L137: the front desk could not tell what they want: the brain reads the whole message first, the fixed welcome only if it cannot
       if (firstTouch) {
         // The operator (Claude) reads the message with the chat history and decides. If it cannot, the older sorter below decides.
-        const act = operatorOn() ? await routeMessage({ channel: "WhatsApp", profileName: name, text, history: (await getRecentMessages(waId, 12)) || [], state: { bookedCall: bookedCall?.label, greeted: c.greeted } }) : null;
+        const act = operatorOn() ? await routeMessage({ channel: "WhatsApp", profileName: name, text, history: (await getRecentMessages(waId, 12)) || [], state: { bookedCall: bookedCall?.label, knownLead: knownLead ? { ...rowFields(knownLead.row), guests: String(knownLead.row[COL.notes] || "").match(/Guests:\s*([^/\n]+)/i)?.[1]?.trim() || "", source: knownLead.row[COL.source] || "" } : null, greeted: c.greeted } }) : null;
         if (act) {
           if (act.kind === "open" && brainMode("whatsapp") === "on" && !guides.length) openHeld = true;
           else if (await applyRoute(act)) return ok();
@@ -688,7 +691,7 @@ const runGated = async (req) => {
     // 5. Everyone else (vendors writing again, and other messages outside the question flow): the operator reads it in context and
     // decides. Chats already handed to the team are left alone unless it is a vendor. If it cannot decide, the older rules below do.
     if (operatorOn() && (isVendor || (!c.esc && !c.humanSpoke))) {
-      const act = await routeMessage({ channel: "WhatsApp", profileName: name, text, history: (await getRecentMessages(waId, 12)) || [], state: { bookedCall: bookedCall?.label, kind: isVendor ? "vendor" : c.kind, stage: c.q?.stage, greeted: c.greeted, fields: c.q?.fields } });
+      const act = await routeMessage({ channel: "WhatsApp", profileName: name, text, history: (await getRecentMessages(waId, 12)) || [], state: { bookedCall: bookedCall?.label, knownLead: knownLead ? { ...rowFields(knownLead.row), guests: String(knownLead.row[COL.notes] || "").match(/Guests:\s*([^/\n]+)/i)?.[1]?.trim() || "", source: knownLead.row[COL.source] || "" } : null, kind: isVendor ? "vendor" : c.kind, stage: c.q?.stage, greeted: c.greeted, fields: c.q?.fields } });
       if (act?.kind === "price") { if (await allow(`reply:${waId}:price`, 6 * HOUR)) await agentSend(inclQ ? inclusionsAnswer(text) : packageQ ? PACKAGE_CLARIFY : totalKind ? await draftBudgetAnswer({ text, name: who, history: (await getRecentMessages(waId, 12)) || [], kind: totalKind }) : priceAnswer(text)); return ok(); }
       // We sent the vendor link, and Claude reads this person as a client planning an event ("Not relevant. Not a vendor"): the flag is cleared and a person apologises (L117).
       if (isVendor && !c.jobSeeker && act?.kind === "client") { await saveContact(waId, { kind: "", greeted: true }); await toHuman("vendor-flag-wrong", false); return ok(); }

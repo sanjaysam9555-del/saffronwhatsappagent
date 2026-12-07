@@ -1138,3 +1138,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Test: Janvi (L137)
 - Commit: 4550e74
 
+## L138 A missed-call apology got the vendor sign-up link (Shagun)
+- Date: 2026-12-07
+- Chat: WhatsApp, Shagun Dixit (+91 91404 96066): HOT Instagram lead (Rishikesh wedding, 150 guests, planning and decor, a call chosen). After missing the call she wrote "Hey, i got occupied with some emergency, could not inform you or join the call" (with media) and the agent sent "Thank you for your interest in working with Saffron Collective! Please create your vendor profile here". A person then wrote "No worries, can we connect tomorrow?".
+- Went wrong: her WhatsApp chat held only media and no call record, so the front desk (routeMessage) saw a stranger and read it as a vendor. It was never told that this number is already a lead in our sheet, with her Instagram details.
+- Rule: the front desk is told when the number is already a lead (the sheet row: date, place, occasion, need, guests, source) and that such a person is a client; and in code a vendor reading never sends the vendor link to a number that is already a lead (a person looks instead), as with a booked call (L131).
+- Test: Shagun (L138)
+- Commit: (this commit)
+
