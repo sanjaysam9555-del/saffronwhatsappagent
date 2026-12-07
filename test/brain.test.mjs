@@ -288,14 +288,13 @@ test("Shivani (L132): a lead who says they do not need us gets one warm line and
 const BRAIN_SYSTEM_TEXT = () => src("lib/brain.mjs");
 
 test("Venue enquiry (L133): 'I want your venue for 200 people on 2nd February' is welcomed and helped; we never volunteer that we own no venue", async () => {
-  const { statesNoVenue, asksOwnership, SERVICE_FACTS } = await import("../lib/facts.mjs");
+  const { statesNoVenue, SERVICE_FACTS } = await import("../lib/facts.mjs");
   const said = "I want your venue for 200 peoples on 2nd february";
   const hist = [them("Hlo"), them(said)];
   const q = { ...newState({}, "WhatsApp", "whatsapp"), stage: "new" };
   // what went out: Claude volunteered the refusal (this reading used to pass every check)
   const bad = reading({ topic: "service_question", answer: "We don't own or run a venue ourselves, but we plan your event at the venue you choose and help you find the right one as part of planning.", fields: { guests: "200", date: "2nd february" }, question: "What is the occasion you're planning, a wedding, engagement, reception or something else?" });
   assert.equal(statesNoVenue(bad.answer), true);
-  assert.equal(asksOwnership(said), false, "'your venue' is a venue enquiry, not a question about ownership");
   const r = await brainTurn({ channel: "whatsapp", name: "", text: said, history: hist, q, ph: { status: "none" }, callClaude: async () => bad });
   assert.equal(r.route, "reply");
   assert.ok(!/\b(don'?t|do not|does not)\b.{0,30}\bown\b/i.test(r.reply), "the refusal is never sent");
@@ -308,14 +307,12 @@ test("Venue enquiry (L133): 'I want your venue for 200 people on 2nd February' i
   assert.ok(!/guests\?|date\?/i.test(g.reply.split("\n\n").pop()), "what they already gave is not asked again");
   assert.equal(g.q.fields.guests, "200");
   assert.match(g.q.fields.date, /February/i);
-  // a direct question about ownership is still answered honestly (Anil, L126)
-  assert.equal(asksOwnership("Where your property situated"), true);
-  assert.equal(asksOwnership("Do you own the venue?"), true);
+  // a direct question about ownership goes to the Founders, never "we own none" (Anil, L126, replaced by L135)
   const anil = await brainTurn({ channel: "instagram", name: "Anil", text: "Where your property situated", history: [them("Where your property situated")], q: ig({}, { stage: "asking", asked: "occasion", greeted: true }), ph: { status: "none" }, callClaude: async () => reading({ topic: "service_question", answer: "We do not own a property or venue ourselves; we plan the wedding at the venue you choose, and as part of planning we help you find the right one.", question: "Is this for a wedding, a reception, or another occasion?" }) });
   assert.match(anil.reply, /^That is a good question, and our Founders will answer it properly on the call/, "L135: held for the Founders, never 'we own none'");
   // the facts and the prompt both say it
-  assert.match(SERVICE_FACTS, /Never say that we do not have a venue/);
-  assert.match(src("lib/brain.mjs"), /VENUE ENQUIRIES/);
+  assert.match(SERVICE_FACTS, /Never say that we do not have a venue or who owns one/);
+  assert.match(src("lib/facts.mjs"), /VENUE ENQUIRIES.*what kind of venue they want, for how many guests and on what date/);
   assert.match(src("lib/claude.mjs"), /checkFlowAnswer\(out\) && !refuses\(out\)/, "the old flow's answer is held to the same rule");
 });
 
@@ -353,39 +350,69 @@ test("Khushi (L134): a Roka 'at your cafe' enquiry is never told what we are not
   assert.match(src("lib/claude.mjs"), /NEVER_REFUSE \+/);
 });
 
-test("Venue (L135): anyone asking about a venue, a haveli or Jaipur gets the details of the venue we present, never its name, and is asked for their details", async () => {
-  const { VENUE_ANSWER } = await import("../lib/facts.mjs");
-  // the published words: what Swati said can be shared, nothing else
-  assert.match(VENUE_ANSWER, /250-year-old haveli with 52 rooms and 40 luxury tents/);
-  assert.match(VENUE_ANSWER, /two days, for up to 250 guests, goes up to ₹30 lakh inclusive of taxes, without catering/);
-  assert.match(VENUE_ANSWER, /free to bring your own caterer/);
-  assert.match(VENUE_ANSWER, /share as many details as you can/i);
-  assert.ok(!/\?/.test(VENUE_ANSWER), "the next question follows it as usual");
-  assert.ok(!/(available on|is available|we own|owned)/i.test(VENUE_ANSWER), "no availability promised, no word on who owns it");
-  const venue = (o = {}) => reading({ topic: "venue", answer: "We do not own a venue ourselves, but this is the Silverstone haveli.", ...o });
-  // the 9:02 am lead: "I want your venue for 200 peoples on 2nd february"
+const OFFER = { text: "This is a heritage property: a 250-year-old haveli with 52 rooms and 40 luxury tents.\n\nThe rental for two days, for up to 250 guests, goes up to ₹30 lakh inclusive of taxes, without catering. You are free to bring your own caterer.\n\nPlease share as many details as you can, and we will set up a call with our Founders.", when: "asks about a venue, a haveli or the venue we shared, or is looking in or around Jaipur" };
+
+test("Venue offer (L135, L136): leads it applies to get the owner's published words, never the venue's name, and are asked for their details; nothing is in the code", async () => {
+  // L136: the words come from the owner's setting, not from the code
+  for (const f of ["lib/facts.mjs", "lib/brain.mjs", "lib/qualify.mjs", "lib/claude.mjs"]) assert.ok(!/52 rooms|haveli|₹30 lakh inclusive|250-year/i.test(src(f)), `${f} holds no venue details`);
+  const venue = (o = {}) => reading({ topic: "offer", answer: "We do not own a venue ourselves, but this is the Silverstone haveli.", ...o });
   const said = "I want your venue for 200 peoples on 2nd february";
   const q = { ...newState({}, "WhatsApp", "whatsapp"), stage: "new" };
-  const r = await brainTurn({ channel: "whatsapp", name: "", text: said, history: [them("Hlo"), them(said)], q, ph: { status: "none" }, callClaude: async () => venue({ fields: { guests: "200", date: "2nd february" }, question: "What is the occasion?" }) });
+  const r = await brainTurn({ channel: "whatsapp", name: "", text: said, history: [them("Hlo"), them(said)], q, ph: { status: "none" }, offer: OFFER, callClaude: async () => venue({ fields: { guests: "200", date: "2nd february" }, question: "What is the occasion?" }) });
   assert.equal(r.route, "reply");
-  assert.ok(r.reply.includes(VENUE_ANSWER), "the published venue words go out");
-  assert.ok(!/Silverstone|we do not own/i.test(r.reply), "Claude's own words on a venue topic are never used: no name, no 'we do not own'");
+  assert.ok(r.reply.includes(OFFER.text), "the owner's published words go out as they are");
+  assert.ok(!/Silverstone|we do not own/i.test(r.reply), "Claude's own words on an offer topic are never used: no name, no 'we do not own'");
   assert.match(r.reply, /\?\s*$|occasion|Occasion/, "then the next missing detail is asked");
   assert.equal(r.q.fields.guests, "200");
-  // Silverstone / Vidhya: "where is your haveli", "I was looking at the venue you had shared"
   for (const t of ["Where is your haveli", "I was looking at the venue you had shared"]) {
-    const x = await turn(venue({ question: "Which city are you considering?" }), { name: "Lead", text: t, history: [them(t)], q: ig({}, { stage: "asking", asked: "location", greeted: true }), ph: { status: "none" } });
+    const x = await turn(venue({ question: "Which city are you considering?" }), { name: "Lead", text: t, history: [them(t)], q: ig({}, { stage: "asking", asked: "location", greeted: true }), ph: { status: "none" }, offer: OFFER });
     assert.ok(x.reply.includes("52 rooms and 40 luxury tents"), t);
     assert.ok(!/we do not own|don'?t own/i.test(x.reply));
   }
   // the same words are never sent twice in a chat
-  const again = await turn(venue({ question: "Which city are you considering?" }), { name: "Lead", text: "and is it available?", history: [them("venue?"), us(VENUE_ANSWER), them("and is it available?")], q: ig({ occasion: "Wedding" }, { stage: "asking", asked: "date", greeted: true }), ph: { status: "none" } });
+  const again = await turn(venue({ question: "Which city are you considering?" }), { name: "Lead", text: "and is it available?", history: [them("venue?"), us(OFFER.text), them("and is it available?")], q: ig({ occasion: "Wedding" }, { stage: "asking", asked: "date", greeted: true }), ph: { status: "none" }, offer: OFFER });
   assert.ok(!again.reply.includes("52 rooms"));
-  // who owns it is for the Founders; we never say we own none (it replaces L126's answer)
-  const own = await turn(reading({ topic: "service_question", answer: "We do not own the haveli, it belongs to a partner.", read: "asks who owns the venue" }), { name: "Lead", text: "Do you own the venue?", history: [them("Do you own the venue?")], q: ig({}, { stage: "asking", asked: "occasion", greeted: true }), ph: { status: "none" } });
+  // who owns it is for the Founders; we never say we own none
+  const own = await turn(reading({ topic: "service_question", answer: "We do not own the haveli, it belongs to a partner.", read: "asks who owns the venue" }), { name: "Lead", text: "Do you own the venue?", history: [them("Do you own the venue?")], q: ig({}, { stage: "asking", asked: "occasion", greeted: true }), ph: { status: "none" }, offer: OFFER });
   assert.match(own.reply, /Founders will answer it properly on the call/);
   assert.ok(own.handover);
-  // the prompt names the topic and forbids naming the venue
-  assert.match(src("lib/brain.mjs"), /VENUE ENQUIRIES: set the topic to "venue"/);
-  assert.match(src("lib/brain.mjs"), /never name the venue yourself, never say who owns it/);
+});
+
+test("Offer setting (L136): with no offer set nothing special is shared and Claude is not told of one; the owner's 'when' reaches Claude; set, show and clear work without a deploy", async () => {
+  const { brainSystem, offerNote } = await import("../lib/brain.mjs");
+  const { checkOffer, getOffer, setOffer, clearOffer, offerSummary } = await import("../lib/offer.mjs");
+  // no offer: the prompt carries no offer text, and a stray "offer" topic adds nothing
+  assert.equal(offerNote(null), "");
+  assert.ok(!/we are advertising something right now/.test(brainSystem(null)));
+  const said = "Do you have a venue in Jaipur?";
+  const none = await turn(reading({ topic: "offer", answer: "Yes we do.", question: "What is the occasion?" }), { name: "Lead", text: said, history: [them(said)], q: ig({}, { stage: "asking", asked: "occasion", greeted: true }), ph: { status: "none" }, offer: null });
+  assert.ok(!/Yes we do|52 rooms/.test(none.reply), "no offer set: Claude's own words are never used and nothing is shared");
+  // an offer set: Claude is told who it applies to, never what to say
+  const sys = brainSystem(OFFER);
+  assert.ok(sys.includes(OFFER.when), "the owner's description of who it applies to reaches Claude");
+  assert.ok(!sys.includes("52 rooms"), "the words themselves are added by the code, not by Claude");
+  assert.match(sys, /Never name it, never describe it in your own words/);
+  // the store: set, show, replace, clear (a fake store, no network)
+  const mem = new Map();
+  const store = { get: async (k) => mem.get(k) ?? null, setJSON: async (k, v) => void mem.set(k, v), delete: async (k) => void mem.delete(k) };
+  assert.equal(await getOffer(store), null);
+  assert.match(offerSummary(await getOffer(store)), /No offer is set/);
+  const set = await setOffer({ text: OFFER.text, when: OFFER.when }, store, 1000);
+  assert.equal(set.ok, true);
+  assert.equal((await getOffer(store)).text, OFFER.text);
+  assert.match(offerSummary(await getOffer(store)), /Applies to: asks about a venue/);
+  await setOffer({ text: "A new advertisement: a beach resort in Goa, rooms and a lawn for up to 150 guests, shared in full on a call.", when: "asks about Goa or a beach venue" }, store, 2000);
+  assert.match((await getOffer(store)).text, /beach resort in Goa/);
+  assert.ok(!/haveli/.test((await getOffer(store)).text), "replaced, not added to");
+  assert.deepEqual(await clearOffer(store), { ok: true, had: true });
+  assert.equal(await getOffer(store), null);
+  assert.deepEqual(await clearOffer(store), { ok: true, had: false });
+  // checks: too short, no 'when', a link that is not ours
+  assert.equal(checkOffer({ text: "short", when: "asks about venues" }).ok, false);
+  assert.equal(checkOffer({ text: OFFER.text, when: "" }).ok, false);
+  assert.equal(checkOffer({ text: OFFER.text + " See https://evil.test/x", when: OFFER.when }).ok, false);
+  assert.equal(checkOffer({ text: OFFER.text + " See https://saffroncollective.in/venues", when: OFFER.when }).ok, true);
+  // both handlers read the setting for every message, and nothing is cached in code
+  assert.match(src("netlify/functions/ig-process-background.mjs"), /offer: await getOffer\(\)/);
+  assert.match(src("netlify/functions/wati-process-background.mjs"), /offer: await getOffer\(\)/);
 });

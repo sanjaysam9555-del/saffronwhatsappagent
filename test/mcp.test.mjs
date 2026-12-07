@@ -20,9 +20,9 @@ test("operator connector: speaks the protocol; reads are read-only and every sen
   assert.ok(init.result.capabilities.tools);
   assert.equal(await handleRpc({ jsonrpc: "2.0", method: "notifications/initialized" }, deps), null);
   const list = await handleRpc({ jsonrpc: "2.0", id: 2, method: "tools/list" }, deps);
-  assert.deepEqual(list.result.tools.map((t) => t.name), ["list_chats", "read_chat", "catch_up_start", "catch_up_result", "catch_up_send_status", "catch_up_send", "check_instagram", "backfill_ids", "backfill_ids_result", "save_number", "send_message", "offer_call_times", "answer_lead", "pause_agent", "resume_agent"]);
+  assert.deepEqual(list.result.tools.map((t) => t.name), ["list_chats", "read_chat", "catch_up_start", "catch_up_result", "catch_up_send_status", "catch_up_send", "check_instagram", "backfill_ids", "backfill_ids_result", "save_number", "send_message", "offer_call_times", "answer_lead", "show_offer", "set_offer", "clear_offer", "pause_agent", "resume_agent"]);
   // reads are marked read-only; every tool that can reach a lead or change the agent is marked as a write, so the client asks the owner before each call (L75)
-  for (const t of MCP_TOOLS) assert.equal(t.annotations.readOnlyHint, ["list_chats", "read_chat", "catch_up_start", "catch_up_result", "catch_up_send_status", "check_instagram", "backfill_ids_result"].includes(t.name), t.name);
+  for (const t of MCP_TOOLS) assert.equal(t.annotations.readOnlyHint, ["list_chats", "read_chat", "catch_up_start", "catch_up_result", "catch_up_send_status", "check_instagram", "backfill_ids_result", "show_offer"].includes(t.name), t.name);
   assert.ok(!MCP_TOOLS.some((t) => /book|correct/i.test(t.name))); // booking and corrections stay with the WhatsApp orders for now
   assert.equal((await handleRpc({ jsonrpc: "2.0", id: 3, method: "nope" }, deps)).error.code, -32601);
   assert.equal((await handleRpc({ jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "delete_everything" } }, deps)).error.code, -32602);
@@ -185,4 +185,18 @@ test("Rupali: a message sent by hand to a chat the agent handed over says the ag
   // an ordinary chat, or one the team is writing in, gets no note
   assert.doesNotMatch((await callTool("send_message", { who: "@rupali", text: "Hello" }, mk({}))).content[0].text, /NOTE/);
   assert.doesNotMatch((await callTool("send_message", { who: "@rupali", text: "Hello" }, mk({ esc: true, humanSpoke: true }))).content[0].text, /NOTE/);
+});
+
+test("operator connector: the offer can be shown, set and cleared (L136); setting it sends nothing and is marked as a write", async () => {
+  let held = null;
+  const d = { ...deps, offer: { get: async () => held, set: async (i) => (i.text.length < 20 ? { ok: false, why: "too short" } : (held = { text: i.text, when: i.when }, { ok: true, offer: held })), clear: async () => { const had = Boolean(held); held = null; return { ok: true, had }; } } };
+  assert.match((await callTool("show_offer", {}, d)).content[0].text, /No offer is set/);
+  const set = await callTool("set_offer", { text: "A heritage haveli with rooms and tents, shared in full on a call with our Founders.", when: "asks about a venue or a haveli" }, d);
+  assert.ok(!set.isError); assert.match(set.content[0].text, /Applies to: asks about a venue or a haveli/);
+  assert.match((await callTool("show_offer", {}, d)).content[0].text, /heritage haveli/);
+  assert.equal((await callTool("set_offer", { text: "short", when: "asks about venues" }, d)).isError, true);
+  assert.match((await callTool("clear_offer", {}, d)).content[0].text, /stopped sharing/);
+  assert.match((await callTool("clear_offer", {}, d)).content[0].text, /no offer/i);
+  assert.equal(MCP_TOOLS.find((t) => t.name === "set_offer").annotations.readOnlyHint, false);
+  assert.equal(MCP_TOOLS.find((t) => t.name === "clear_offer").annotations.readOnlyHint, false);
 });

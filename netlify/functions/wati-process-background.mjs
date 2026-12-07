@@ -22,6 +22,7 @@ import { introReply } from "../../lib/rules.mjs";
 import { isRepeatOut, isNearRepeat, oneEmoji, paragraphs, askedUs, continuesQuestion, missingDetails } from "../../lib/understand.mjs";
 import { checkOutgoing, questionAlreadyOpen } from "../../lib/guard.mjs";
 import { brainMode, brainTurn } from "../../lib/brain.mjs";
+import { getOffer } from "../../lib/offer.mjs";
 import { answeredByChat, readKey } from "../../lib/dupe.mjs";
 import { withoutCurrent } from "../../lib/igapi.mjs";
 import { newState, advance, pendingQuestion, serviceLine, ORDER, doneContext, applyAfter, CORRECTION } from "../../lib/qualify.mjs";
@@ -528,7 +529,7 @@ const runGated = async (req) => {
       const bMode = asking && !dupAnswered && !guides.length ? brainMode("whatsapp") : "off";
       if (bMode !== "off") {
         const bHist = withoutCurrent((await getRecentMessages(waId, 30)) || [], text);
-        const bt = await brainTurn({ channel: "whatsapp", name: who, text, history: bHist, q, ph: { status: "none" }, firstTouch });
+        const bt = await brainTurn({ channel: "whatsapp", name: who, text, history: bHist, q, ph: { status: "none" }, firstTouch, offer: await getOffer() });
         if (bt?.route === "reply" && bMode === "shadow") { console.log(`brain-shadow wa ${waId}: ${JSON.stringify({ read: bt.read, topic: bt.topic, next: bt.next, reply: bt.reply })}`); await incr("brain_shadow"); }
         else if (bt?.route === "reply") {
           const amountB = budgetLakhs(text);

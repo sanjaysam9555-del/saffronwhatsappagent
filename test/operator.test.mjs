@@ -511,3 +511,14 @@ test("Kapil: the router is told we wrote first, and cannot hand over as 'money' 
     assert.equal(n.kind, "handover");
   } finally { globalThis.fetch = real; }
 });
+
+test("ownerCommand (L136): the owner sets, shows and clears the offer from WhatsApp; nothing is sent to anyone", async () => {
+  let held = null;
+  const d = { ...deps(), offer: { get: async () => held, set: async (i) => (held = { text: i.text, when: i.when }, { ok: true, offer: held }), clear: async () => { const had = Boolean(held); held = null; return { ok: true, had }; } } };
+  const set = await withTool("set_offer", { text: "A heritage haveli with 52 rooms, shared in full on a call.", when: "asks about a venue or a haveli" }, () => op.ownerCommand({ text: "agent, set the offer to: a heritage haveli with 52 rooms", deps: d }));
+  assert.match(set, /^Done\. From the next message/); assert.match(set, /heritage haveli/);
+  assert.equal(d.sent.length, 0, "nothing goes to a lead");
+  assert.match(await withTool("show_offer", {}, () => op.ownerCommand({ text: "agent, show the offer", deps: d })), /Applies to: asks about a venue/);
+  assert.match(await withTool("clear_offer", {}, () => op.ownerCommand({ text: "agent, offer off", deps: d })), /stopped sharing/);
+  assert.match(await withTool("show_offer", {}, () => op.ownerCommand({ text: "agent, show the offer", deps: d })), /No offer is set/);
+});

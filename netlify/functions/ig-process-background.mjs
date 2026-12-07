@@ -8,6 +8,7 @@ import { hardMoney, isPriceQuestion, priceAnswer, isInclusionsQuestion, inclusio
 import { guidesFor, guideText, readingFor } from "../../lib/guides.mjs";
 import { numberFromChat, extractPhone } from "../../lib/phone.mjs";
 import { brainMode, brainTurn } from "../../lib/brain.mjs";
+import { getOffer } from "../../lib/offer.mjs";
 import { sendTemplateMessage } from "../../lib/wati.mjs";
 import { callBookedParams } from "../../lib/leadfields.mjs";
 import { recordQuestion, answerFromPlaybook, logExchange } from "../../lib/playbook.mjs";
@@ -582,7 +583,7 @@ const runGated = async (req) => {
       const bHist = await chatHistory(text);
       const bHave = q.fields?.number && !/pending|not shared|shared in this chat/i.test(String(q.fields.number));
       const bPh = ph0.status === "none" && !bHave ? numberFromChat(bHist, text) : ph0;
-      const bt = await brainTurn({ channel: "instagram", name: who, text, history: bHist, q, ph: bPh, firstTouch });
+      const bt = await brainTurn({ channel: "instagram", name: who, text, history: bHist, q, ph: bPh, firstTouch, offer: await getOffer() });
       if (bt?.route === "reply" && bMode === "shadow") { console.log(`brain-shadow ig ${sid}: ${JSON.stringify({ read: bt.read, topic: bt.topic, next: bt.next, reply: bt.reply })}`); await incr("brain_shadow"); }
       else if (bt?.route === "reply") {
         const amountB = budgetLakhs(text);

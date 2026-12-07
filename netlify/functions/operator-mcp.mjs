@@ -92,6 +92,7 @@ const deps = {
   },
   answerLead: (waId) => ownerDeps.answerLast(waId),
   setPaused: (f, paused) => ownerDeps.setPaused(f, paused),
+  offer: ownerDeps.offer,
   // L106: the number a lead gave in the chat is kept for her (she may hold no questions yet, as a lead who only got the welcome). Sends nothing.
   saveNumber: async (f, raw, { whatsapp = false } = {}) => {
     const ph = extractPhone(raw);
