@@ -1128,5 +1128,5 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: L135 put the haveli's words (VENUE_ANSWER) and its rules in lib/facts.mjs and lib/brain.mjs, so every new advertisement would have needed a code change and a deploy (15 credits), and an old venue would have kept being shared after the ad ended.
 - Rule: the offer is a setting (lib/offer.mjs, key config:offer): the exact words to share and a plain-language "who it applies to". The owner sets, shows and replaces it, or switches it off, from WhatsApp ("agent, set the offer to …", "agent, show the offer", "agent, offer off") or from the connector (set_offer, show_offer, clear_offer). Both handlers read it for every message and pass it to the brain: Claude is told only who it applies to and picks the topic "offer"; the code sends the owner's words as they are, once per chat. No offer set: nothing special is shared. Words are checked (20 to 1400 letters, only our links). No venue details may live in lib/.
 - Test: Offer setting (L136)
-- Commit: (this commit)
+- Commit: 4bbd05f
 
