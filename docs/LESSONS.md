@@ -1104,3 +1104,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: we never volunteer that we own no venue. The fact now says a venue enquiry is a lead to welcome and help, and the sentence is for a direct question about ownership or where our property is (Anil, L126). The brain prompt has a VENUE ENQUIRIES paragraph (welcome, use the guests and date they gave, ask the kind of venue with the next detail). A reading that says it anyway has the sentence left out (statesNoVenue unless asksOwnership), in the brain and in the old flow's service answer.
 - Test: Venue enquiry (L133)
 - Commit: fc14c7d
+
+## L134 A Roka "at your café" enquiry was told we are a planning firm "rather than a café" with no food packages
+- Date: 2026-12-07
+- Chat: Khushi (Instagram khushi._.thakur01, 10:07 am). "I'm planning a Roka ceremony for around 25 people at your café", asking for the estimated cost, food and beverage packages, minimum spend and arrangements for small celebrations. The agent answered "We're a wedding and event planning firm rather than a café, so we don't have food packages or minimum spends of our own", offered help with planning and styling, and asked the city.
+- Went wrong: the same fault as L133, wider. Claude refused and corrected the lead in its own words and the checks let it through (no price, no link, no question). As a brand we never say no to a potential client: we welcome the enquiry, learn what they want (date, city, kind of decor or styling, references, guests), and the team decides afterwards whether to take it on.
+- Rule: NEVER_REFUSE is given to Claude wherever it answers a lead (the brain and the old flow's service answer): never say we do not do or have something, never correct what they assume about us, never confirm a wrong assumption, welcome and ask. A cost, package or arrangement the facts do not cover is HANDOVER (the Founders answer on the call and the team is told). Code backstop: a reading that refuses (refuses(), unless they asked about ownership or are closing, L132) is replaced by the hold line for a service question or left out. Claude may fold one related detail into the single question and may ask the kind of decor and references.
+- Test: Khushi (L134)
+- Commit: pending

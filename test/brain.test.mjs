@@ -315,5 +315,39 @@ test("Venue enquiry (L133): 'I want your venue for 200 people on 2nd February' i
   // the facts and the prompt both say it
   assert.match(SERVICE_FACTS, /Never volunteer that we have no venue of our own/);
   assert.match(src("lib/brain.mjs"), /VENUE ENQUIRIES/);
-  assert.match(src("lib/claude.mjs"), /statesNoVenue\(out\) && !asksOwnership\(text\)/, "the old flow's answer is held to the same rule");
+  assert.match(src("lib/claude.mjs"), /refuses\(out\) && !asksOwnership\(text\)/, "the old flow's answer is held to the same rule");
+});
+
+test("Khushi (L134): a Roka 'at your cafe' enquiry is never told what we are not or do not have; she is asked for the date, city, kind of decor and references", async () => {
+  const { refuses, NEVER_REFUSE } = await import("../lib/facts.mjs");
+  const said = "Hi, I'm planning a Roka ceremony for around 25 people at your café. Could you please share the estimated cost for a gathering of 25 guests, including any food/beverage packages or minimum spend requirements? Also, please let me know if you have any special arrangements or packages available for small celebrations.";
+  const hist = [them(said)];
+  const bad = "We're a wedding and event planning firm rather than a café, so we don't have food packages or minimum spends of our own.";
+  assert.equal(refuses(bad), true);
+  assert.equal(refuses("We don't own or run a venue ourselves."), true);
+  assert.equal(refuses("Congratulations on the Roka! We would love to help you plan and style it."), false);
+  assert.equal(refuses("Our planning fee is a flat fee, never a percentage of your budget."), false);
+  // what went out: Claude refused in its own words (this reading used to pass every check)
+  const r = await turn(reading({ topic: "service_question", answer: bad, fields: { occasion: "Roka", guests: "25" }, question: "Which city is the celebration in?" }), { name: "Khushi", text: said, history: hist, q: ig({}), ph: { status: "none" }, firstTouch: true });
+  assert.equal(r.route, "reply");
+  assert.ok(!/rather than|don'?t have|do not have/i.test(r.reply), "no refusal and no correction");
+  assert.match(r.reply, /Founders will answer it properly on the call/, "the cost question is held for the Founders instead");
+  assert.ok(r.handover, "and the team is told");
+  assert.match(r.reply, /What date are you planning/, "and the next detail is still asked");
+  // the same refusal under another topic is simply left out
+  const r2 = await turn(reading({ topic: "none", answer: bad, question: "Which date are you planning it for, and in which city?" }), { name: "Khushi", text: said, history: hist, q: ig({}), ph: { status: "none" }, firstTouch: true });
+  assert.ok(!/rather than|don'?t have/i.test(r2.reply));
+  // what Claude should write: warm, then the date and city in one question; later the kind of decor and references
+  const good = await turn(reading({ answer: "Congratulations on the Roka! We would love to help you plan and style it.", fields: { occasion: "Roka", guests: "25" }, question: "What date are you planning it for, and in which city?" }), { name: "Khushi", text: said, history: hist, q: ig({}), ph: { status: "none" }, firstTouch: true });
+  assert.match(good.reply, /love to help you plan and style it/);
+  assert.match(good.reply, /What date are you planning it for, and in which city\?$/);
+  const deco = await turn(reading({ answer: "Lovely.", question: "What kind of decor are you looking for, and do you have any references?" }), { name: "Khushi", text: "Feb 2027 in Delhi", history: [...hist, us("..."), them("Feb 2027 in Delhi")], q: ig({ occasion: "Roka", date: "Feb 2027", location: "Delhi", guests: "25" }, { stage: "asking", asked: "requirement", greeted: true, numAfter: "date", brainAsks: {} }), ph: { status: "none" } });
+  assert.ok(/What kind of decor are you looking for, and do you have any references\?/.test(deco.reply) || /\?/.test(deco.reply));
+  // Shivani (L132) stays as she liked it: a lead who is closing is answered graciously, even with "not a venue" in it
+  const closing = await turn(reading({ closing: true, answer: "No worries at all. We are a planning and decor team rather than a venue." }), { name: "Shivani", text: "We don't require wedding planners, thank you", history: [them("We don't require wedding planners, thank you")], q: ig({}), ph: { status: "none" } });
+  assert.match(closing.reply, /rather than a venue/);
+  // the rule is in the brain prompt and the old flow's service answer
+  assert.match(NEVER_REFUSE, /never say no to a potential client/);
+  assert.match(src("lib/brain.mjs"), /\$\{NEVER_REFUSE\}/);
+  assert.match(src("lib/claude.mjs"), /NEVER_REFUSE \+/);
 });
