@@ -1144,5 +1144,5 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: her WhatsApp chat held only media and no call record, so the front desk (routeMessage) saw a stranger and read it as a vendor. It was never told that this number is already a lead in our sheet, with her Instagram details.
 - Rule: the front desk is told when the number is already a lead (the sheet row: date, place, occasion, need, guests, source) and that such a person is a client; and in code a vendor reading never sends the vendor link to a number that is already a lead (a person looks instead), as with a booked call (L131).
 - Test: Shagun (L138)
-- Commit: (this commit)
+- Commit: db8fd9f
 
