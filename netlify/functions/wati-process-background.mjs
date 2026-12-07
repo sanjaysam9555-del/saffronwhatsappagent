@@ -479,11 +479,13 @@ const runGated = async (req) => {
         return ok();
       }
       // First real message: work out who is writing. Only a likely new client gets the questions; vendors and unclear go to a person.
+      let openHeld = false; // L137: the front desk could not tell what they want: the brain reads the whole message first, the fixed welcome only if it cannot
       if (firstTouch) {
         // The operator (Claude) reads the message with the chat history and decides. If it cannot, the older sorter below decides.
         const act = operatorOn() ? await routeMessage({ channel: "WhatsApp", profileName: name, text, history: (await getRecentMessages(waId, 12)) || [], state: { bookedCall: bookedCall?.label, greeted: c.greeted } }) : null;
         if (act) {
-          if (await applyRoute(act)) return ok();
+          if (act.kind === "open" && brainMode("whatsapp") === "on" && !guides.length) openHeld = true;
+          else if (await applyRoute(act)) return ok();
         } else {
           const found = await classifySenderDetail({ text, name });
           const sender = found.who;
@@ -549,6 +551,12 @@ const runGated = async (req) => {
           return ok();
         }
         else if (bt?.route === "old_path") console.log(`brain: wa ${waId} left to the question flow (${bt.why})`);
+      }
+      if (openHeld) { // the brain did not answer: the fixed welcome, as before
+        await saveContact(waId, { greeted: true });
+        if (await allow(`reply:${waId}:open`, 6 * HOUR)) { await agentSend(greetingText(who)); await incr("open_greetings"); }
+        else await toHuman("who-is-this", false);
+        return ok();
       }
       // Read first: Claude reads the recent chat, what we hold and the newest message before any rule answers.
       // Short replies in the booking steps ("2", "ok") need no reading.

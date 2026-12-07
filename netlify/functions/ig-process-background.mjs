@@ -513,6 +513,7 @@ const runGated = async (req) => {
       }
       return ok();
     }
+    let openHeld = false; // L137: the front desk could not tell what they want: the brain reads the whole message first, the fixed welcome only if it cannot
     if (firstTouch) {
       // The operator (Claude) reads the message and decides; if it cannot, the older sorter decides.
       const vendorWelcomeNow = async (v) => {
@@ -555,10 +556,13 @@ const runGated = async (req) => {
           if (await allow(`igreply:${sid}:open`, 6 * HOUR)) { await send(whatsappAskText(who)); await incr("ig_whatsapp_asks"); }
           return ok();
         }
-        await saveIg(sid, { greeted: true });
-        if (await allow(`igreply:${sid}:open`, 6 * HOUR)) { await send(greetingText(who)); await incr("ig_open_greetings"); }
-        else await toHuman("who-is-this", false); // still unclear after we asked: a person should look
-        return ok();
+        if (brainMode("instagram") === "on" && !guides.length) { openHeld = true; } // L137 (Janvi): "Please share the property details" got the fixed welcome without Claude reading it
+        else {
+          await saveIg(sid, { greeted: true });
+          if (await allow(`igreply:${sid}:open`, 6 * HOUR)) { await send(greetingText(who)); await incr("ig_open_greetings"); }
+          else await toHuman("who-is-this", false); // still unclear after we asked: a person should look
+          return ok();
+        }
       }
       if (act?.kind === "reply") { await saveIg(sid, { greeted: true }); if (await allow(`igreply:${sid}:operator`, 20_000)) { await send(act.text, { near: true }); await incr("operator_replies"); } return ok(); }
       if (act?.kind === "handover") { await toHuman(HANDOVER_REASON[act.reason] || "unclear", true, act.hold); return ok(); }
@@ -602,6 +606,12 @@ const runGated = async (req) => {
         return ok();
       }
       else if (bt?.route === "old_path") console.log(`brain: ig ${sid} left to the question flow (${bt.why})`);
+    }
+    if (openHeld) { // the brain did not answer: the fixed welcome, as before
+      await saveIg(sid, { greeted: true });
+      if (await allow(`igreply:${sid}:open`, 6 * HOUR)) { await send(greetingText(who)); await incr("ig_open_greetings"); }
+      else await toHuman("who-is-this", false);
+      return ok();
     }
     // Read first: Claude reads the recent chat, what we hold and the newest message before any rule answers.
     // Short replies in the booking steps ("2", "ok") need no reading.

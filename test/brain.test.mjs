@@ -416,3 +416,20 @@ test("Offer setting (L136): with no offer set nothing special is shared and Clau
   assert.match(src("netlify/functions/ig-process-background.mjs"), /offer: await getOffer\(\)/);
   assert.match(src("netlify/functions/wati-process-background.mjs"), /offer: await getOffer\(\)/);
 });
+
+test("Janvi (L137): 'Please share the property details' after our venue reel is read by Claude, not met with the fixed welcome; the welcome is only the fallback", async () => {
+  const said = "Heyy, \nPlease share the property details";
+  const q = { ...newState({}, "Instagram", "instagram"), stage: "new" };
+  // what Claude should write with the venue offer on: the owner's words, then the next detail; never the plain "How can we help you?"
+  const r = await brainTurn({ channel: "instagram", name: "Janvi Marwah", text: said, history: [], q, ph: { status: "none" }, firstTouch: true, offer: OFFER, callClaude: async () => reading({ topic: "offer", answer: "", question: "What is the occasion you are planning?" }) });
+  assert.equal(r.route, "reply");
+  assert.ok(r.reply.includes(OFFER.text), "the property details she asked for go out");
+  assert.ok(!/How can we help you\?/.test(r.reply));
+  // both handlers: when the front desk says "open" and the brain is on, the brain reads first; the fixed welcome is held back and sent only if the brain does not answer
+  for (const f of ["netlify/functions/ig-process-background.mjs", "netlify/functions/wati-process-background.mjs"]) {
+    const t = src(f);
+    assert.match(t, /let openHeld = false/, f);
+    assert.match(t, /openHeld = true/, f);
+    assert.ok(t.indexOf("if (openHeld)") > t.indexOf("brainTurn("), `${f}: the held welcome comes after the brain's turn`);
+  }
+});

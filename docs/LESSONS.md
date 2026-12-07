@@ -1130,3 +1130,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Test: Offer setting (L136)
 - Commit: 4bbd05f
 
+## L137 Janvi asked for the property details and got the plain welcome
+- Date: 2026-12-07
+- Chat: Instagram, Janvi Marwah (thedelulugirrrl): she shared our venue reel and wrote "Heyy, Please share the property details"; the agent answered "Hi Janvi! Welcome to Saffron Collective. How can we help you?". Logs (05:38 UTC): ManyChat sent no text, the words were recovered by lookup (40 characters), Claude was given 0 earlier messages, and no brain line followed: the front desk (routeMessage) chose "ask how to help" and the fixed welcome went out before the brain ever read the message. (The offer words were also not live yet.)
+- Went wrong: for a first message the front desk decides first, and its "open" answer sent the fixed welcome and stopped, so the brain (which knows the offer and the whole chat) never saw a clear enquiry.
+- Rule: when the front desk says "open" and the brain is on for that channel, the welcome is held back: the brain reads the message first and answers; the fixed welcome goes only if the brain does not answer (it fails or hands the chat to the old flow). A bare "Hi" still gets the welcome straight away. Both handlers.
+- Test: Janvi (L137)
+- Commit: (this commit)
+
