@@ -1168,5 +1168,5 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: THE ONE RULE (L35) proved the chat was read and handed to Claude somewhere in the run. It did not prove that the function writing the outgoing message was the one that got it. In Aastha's chat the team-in-chat check read all twelve messages, which satisfied the gate, and then the done-stage writer wrote the reply with nothing but her one word. Every fix until now closed the one hole that was reported; nothing stopped the next writer added without the chat.
 - Rule: every reply writer that answers a lead takes the chat and calls claudeWrote(name, history) on the path where its text goes out. Handed an empty history for a chat that had messages, the writer wrote blind, and the next send in that run is blocked and logged (a brand-new chat with nothing in it is honest, not blind; a later writer that did get the chat clears it). Writers that work without the chat on purpose are named in one list in test/gate.test.mjs with the reason, so adding one is a decision rather than an oversight, and the test fails if a new writer has neither.
 - Test: THE LOCK (L141), both parts
-- Commit: pending
+- Commit: e67fb7b
 
