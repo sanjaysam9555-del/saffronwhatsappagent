@@ -3514,3 +3514,34 @@ test("Siddak (L131): 'Sorry not be able to join' from a lead with a booked call 
   assert.equal((wa.match(/bookedCall: bookedCall\?\.label/g) || []).length, 2, "both front-desk reads are told about the call");
   assert.match(wa, /call-change: wa \$\{waId\} call \$\{call\.id\} read as/, "the reading is logged, so the logs show what Claude read");
 });
+
+test("Aastha (L140): an 'Okay!' or an emoji reaction in a chat the team is in gets no reply, and a burst gets one at most", async () => {
+  const { draftAfter } = await import("../lib/claude.mjs");
+  const fs = await import("node:fs");
+  const realFetch = globalThis.fetch, key = process.env.ANTHROPIC_API_KEY;
+  process.env.ANTHROPIC_API_KEY = "test";
+  let seen = "";
+  const say = (obj) => { globalThis.fetch = async (_u, init) => { seen = String(init?.body || ""); return { ok: true, json: async () => ({ content: [{ text: JSON.stringify(obj) }] }) }; }; };
+  try {
+    // Claude says the message needs nothing: draftAfter returns quiet, with no reply to send
+    say({ handover: "none", quiet: true, reply: "", fields: {}, news: false });
+    const history = [{ from: "agent", text: "Your advance is received, the cash pickup is tomorrow." }, { from: "customer", text: "Okay!" }];
+    const out = await draftAfter({ text: "Okay!", name: "Aastha", context: "booked client", history });
+    assert.equal(out.quiet, true); assert.equal(out.reply, "");
+    assert.match(seen, /cash pickup is tomorrow/, "Claude is given the recent chat, including what our team said");
+    assert.match(seen, /STAY SILENT/, "the prompt tells Claude a bare acknowledgment needs no answer");
+    // a real question still gets its answer
+    say({ handover: "none", quiet: false, reply: "Of course, we will confirm the theme tomorrow. 🌼", fields: {}, news: false });
+    const real = await draftAfter({ text: "Can we change the theme?", name: "Aastha", context: "booked client", history });
+    assert.ok(!real.quiet && real.reply);
+  } finally { globalThis.fetch = realFetch; if (key === undefined) delete process.env.ANTHROPIC_API_KEY; else process.env.ANTHROPIC_API_KEY = key; }
+  // the handlers: reactions are ignored outright, a quiet reading sends nothing, and the done-stage reply is rate limited and never a near repeat
+  const wa = fs.readFileSync(new URL("../netlify/functions/wati-process-background.mjs", import.meta.url), "utf8");
+  const ig = fs.readFileSync(new URL("../netlify/functions/ig-process-background.mjs", import.meta.url), "utf8");
+  assert.match(wa, /evt\.type === "reaction"\) \{[^}]*return ok\("reaction"\)/, "WhatsApp: an emoji reaction is not a message");
+  assert.match(wa, /if \(out\?\.quiet\)[^\n]*return ok\("quiet"\)/);
+  assert.match(wa, /allow\(`doneack:\$\{waId\}`, 60_000\)\) await agentSend\(out\.reply, \{ near: true \}\)/);
+  assert.match(ig, /if \(out\?\.quiet\)/);
+  assert.match(ig, /allow\(`igdoneack:\$\{sid\}`, 60_000\)\) await send\(out\.reply, \{ near: true \}\)/);
+  assert.match(wa, /draftAfter\(\{[^}]*history:/); assert.match(ig, /draftAfter\(\{[^}]*history:/);
+});

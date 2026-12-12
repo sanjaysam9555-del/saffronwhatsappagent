@@ -1154,3 +1154,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Test: Ayan (L139)
 - Commit: b09a9c3
 
+## L140 A booked client typed "Okay!" and sent two emoji reactions, and the agent sent three "our team will be in touch" messages (Aastha)
+- Date: 2026-12-12
+- Chat: WhatsApp +91 99900 03850, Aastha Kaushik, a booked client in the payment stage; our team had just written to her about the advance, the cash pickup and themes. At 11:21 pm she answered "Okay!" to the team's message and reacted with two emoji. The agent sent three differently worded "Thank you, Aastha! Our team will be in touch..." messages in the same minute. Swati: "Another fuck up."
+- Went wrong: (1) an emoji reaction arrives from Wati as a message with a two-character caption, so it was handled as a real message; (2) the done-stage reply writer (draftAfter) saw only the one message, not the chat, and answers anything, even a bare "Okay!"; (3) three runs started at once, each wrote its own wording, so nothing counted as a repeat.
+- Rule: a reaction is never a message and gets no reply. A bare acknowledgment ("Okay", thanks, an emoji, an answer to something our team just said) in a chat where a person is working gets no reply: Claude is given the recent chat and may answer "quiet". The done-stage acknowledgment is sent at most once a minute and never as a rewording of our last message.
+- Test: Aastha (L140)
+- Commit: pending
+

@@ -136,6 +136,7 @@ const runGated = async (req) => {
   // so the agent says thank you and carries on. Only a burst of files (a vendor sending a portfolio) pauses the chat for a person.
   // A file or photo that comes with words (a caption) is read like any other message: the words are what the lead said (Abdur: a resume with
   // "I work as freelancer" got the plain photo welcome). A file named like a CV is noted as "[sent a resume]". Only a file with no words goes to mediaRef.
+  if (evt.eventType === "message" && evt.owner === false && evt.type === "reaction") { console.log("wati-media: reaction ignored"); return ok("reaction"); } // L140 (Aastha): an emoji reaction to a message is not a message and never gets a reply
   if (evt.eventType === "message" && evt.owner === false && evt.type && evt.type !== "text") {
     const caption = String(evt.text || "").trim();
     const fileHint = String(evt.fileName || evt.filename || evt.mediaFileName || evt.data || "");
@@ -460,12 +461,13 @@ const runGated = async (req) => {
       const shared = { number: ph.status === "ok" ? `+${ph.number}` : "", email: em };
       // Their email or number arrives after the call was booked: it goes on the SAME calendar event (never a second one).
       const late = calendarEnabled() ? await addLateContact(c.q, shared, consultDeps) : { q: c.q };
-      const out = await draftAfter({ text, name: who, context: doneContext(late.q), shared, greeted: true });
+      const out = await draftAfter({ text, name: who, context: doneContext(late.q), shared, greeted: true, history: withoutCurrent((await getRecentMessages(waId, 12)) || [], text) });
+      if (out?.quiet) { console.log(`${waId}: nothing to answer (an acknowledgment), stayed quiet`); await incr("acks_quiet"); return ok("quiet"); } // L140 (Aastha)
       if (!out || out.handover !== "none") { if (late.q !== c.q) await saveContact(waId, { q: late.q }); await toHuman(out?.handover === "change" ? "call-time-request" : "lead-question"); return ok(); }
       const nq = applyAfter(late.q, text, { ...shared, fields: out.fields });
       await saveContact(waId, { q: nq });
       await saveLead(waId, name, nq, { notes: nq.notes, country: countryOf(waId).name });
-      await agentSend(out.reply);
+      if (await allow(`doneack:${waId}`, 60_000)) await agentSend(out.reply, { near: true }); // L140: one reply per minute here, and never a rewording of our last message (Aastha got three)
       if (out.news) await logNeedsTeam({ waId, name, reason: "lead-added-details", lastMsg: text });
       return ok();
     }

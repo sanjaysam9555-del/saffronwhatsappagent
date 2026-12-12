@@ -492,12 +492,13 @@ const runGated = async (req) => {
       const shared = { number: ph.status === "ok" ? `+${ph.number}` : "", email: em };
       // Their email or number arrives after the call was booked: it goes on the SAME calendar event (never a second one).
       const late = calendarEnabled() ? await addLateContact(c.q, shared, consultDeps) : { q: c.q };
-      const out = await draftAfter({ text, name: who, context: doneContext(late.q), shared, greeted: true });
+      const out = await draftAfter({ text, name: who, context: doneContext(late.q), shared, greeted: true, history: await getIgHistory(sid, { skipNewest: text }).catch(() => []) });
+      if (out?.quiet) { console.log(`ig ${sid}: nothing to answer (an acknowledgment), stayed quiet`); await incr("acks_quiet"); return ok(); } // L140
       if (!out || out.handover !== "none") { if (late.q !== c.q) await saveIg(sid, { q: late.q }); await toHuman(out?.handover === "change" ? "call-time-request" : "lead-question"); return ok(); }
       const nq = applyAfter(late.q, text, { ...shared, fields: out.fields });
       await saveIg(sid, { q: nq });
       await upsertInstagramLead(sid, name || label, nq, { notes: nq.notes, lastMsg: text.slice(0, 200) });
-      await send(out.reply);
+      if (await allow(`igdoneack:${sid}`, 60_000)) await send(out.reply, { near: true }); // L140: one reply per minute here, never a rewording of our last message
       if (out.news) await logNeedsTeam({ channel: "Instagram", contact: label, name: name || label, reason: "lead-added-details", lastMsg: text });
       if (shared.number || shared.email) { const sent = await confirmOnWhatsApp(nq); if (sent.waConfirmSent) await saveIg(sid, { q: sent }); } // their number arrived after the booking
       return ok();
