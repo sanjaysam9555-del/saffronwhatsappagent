@@ -1160,5 +1160,5 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: (1) an emoji reaction arrives from Wati as a message with a two-character caption, so it was handled as a real message; (2) the done-stage reply writer (draftAfter) saw only the one message, not the chat, and answers anything, even a bare "Okay!"; (3) three runs started at once, each wrote its own wording, so nothing counted as a repeat.
 - Rule: a reaction is never a message and gets no reply. A bare acknowledgment ("Okay", thanks, an emoji, an answer to something our team just said) in a chat where a person is working gets no reply: Claude is given the recent chat and may answer "quiet". The done-stage acknowledgment is sent at most once a minute and never as a rewording of our last message.
 - Test: Aastha (L140)
-- Commit: pending
+- Commit: 4e8a0ea
 
