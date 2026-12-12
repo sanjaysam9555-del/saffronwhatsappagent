@@ -535,3 +535,22 @@ test("Shagun (L138): a number that is already a lead is a client; the front desk
   assert.match(wa, /act\.kind === "vendor" && !bookedCall && knownLead\) \{ await toHuman\("vendor-reading-but-known-lead"\)/, "a known lead never gets the vendor link, a person looks");
   assert.ok((wa.match(/knownLead: knownLead \?/g) || []).length >= 2, "both front-desk calls are told the lead's details");
 });
+
+test("Ayan (L139): someone who asks for our phone number is given it, never 'I passed your request to the team'", async () => {
+  const { TEAM_CALL_NUMBER, contactReply } = await import("../lib/facts.mjs");
+  const { readFileSync } = await import("node:fs");
+  // front desk: the tool exists, is told the number, and sends fixed words with the number (no money/promise check can drop it)
+  const r = await withTool("share_our_number", {}, () => op.routeMessage({ channel: "Instagram", profileName: "Ayan", text: "Kindly share your contact number", history: [{ from: "agent", text: "Please create your vendor profile here" }] }));
+  assert.equal(r.kind, "reply");
+  assert.ok(r.text.includes(TEAM_CALL_NUMBER), "the published team number is in the reply");
+  assert.ok(!/passed|team will/i.test(r.text));
+  assert.equal(r.text, contactReply());
+  const opSrc = readFileSync(new URL("../lib/operator.mjs", import.meta.url), "utf8");
+  assert.match(opSrc, /If someone asks for our phone or contact number, or how to reach us, use the share_our_number tool: never say you have passed that request to the team/, "the front desk is told about the number");
+  // brain: a lead asking for our number gets it as a published fact, Claude's own words are dropped
+  const { checkBrain, factsFor, BRAIN_TOPICS } = await import("../lib/brain.mjs");
+  assert.ok(BRAIN_TOPICS.includes("contact"));
+  const b = checkBrain({ route: "reply", topic: "contact", answer: "I have passed this to the team.", read: "asks for our number" }, { said: "share your number", text: "share your number" });
+  assert.equal(b.answer, "", "Claude's own words are replaced by the published number");
+  assert.equal(await factsFor("contact", { text: "share your number", name: "", history: [] }), contactReply());
+});

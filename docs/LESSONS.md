@@ -1146,3 +1146,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Test: Shagun (L138)
 - Commit: db8fd9f
 
+## L139 A vendor asked for our contact number and was told it was passed to the team (Ayan)
+- Date: 2026-12-12
+- Chat: Instagram, Ayan of Brass Art Studio (a vendor, already sent the vendor link): "Kindly share your contact number". The agent answered "I've passed your request for our contact number to the team, and they'll share it with you here shortly." Swati: "Don't you have information on our number?" Logs: ESCALATE ig (unclear).
+- Went wrong: the team's published number (TEAM_CALL_NUMBER, already given to business enquiries) was never in what the front desk or the brain were told, so Claude marked the ask "unclear" and wrote its own hold line.
+- Rule: our phone number is a published fact. The front desk has the tool share_our_number and the brain the topic "contact"; both send the fixed words with the number from lib/facts.mjs. A request for our number is never handed to the team.
+- Test: Ayan (L139)
+- Commit: (this commit)
+
