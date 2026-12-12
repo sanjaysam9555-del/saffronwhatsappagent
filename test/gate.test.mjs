@@ -140,3 +140,45 @@ test("STRUCTURE: owner-ordered sends and the inbound handlers read the chat firs
   assert.deepEqual(users, ["ig-process-background.mjs"]);
   assert.equal((ig.match(/exemptFromGate\(sid\)/g) || []).length, 2, "only the two test helpers are exempt");
 });
+
+// L141 THE LOCK: reading the chat to decide whether to reply is not writing the reply with it in hand (L140, Aastha).
+test("THE LOCK: a reply written without the chat does not go out, even though the chat was read", async () => {
+  const { claudeWrote, withChat, noteRead, claudeSaw, readState } = gate;
+  await withChat(async () => {
+    noteRead(LEAD, 12);            // the real chat was read: twelve messages in it
+    claudeSaw(Array(12).fill({})); // and Claude was given it (the reading step, as in the team-in-chat check)
+    await wati.sendSessionMessage(LEAD, "a reply written with the chat in hand"); // allowed
+    claudeWrote("draftAfter", []);  // ...but the writer that produced the next text got no chat at all
+    assert.equal(readState(LEAD).blindWrite, "draftAfter");
+    await blocked(wati.sendSessionMessage(LEAD, "Thank you! Our team will be in touch with you soon."));
+    claudeWrote("draftAfter", Array(12).fill({})); // a writer that did get the chat clears it again
+    assert.equal(readState(LEAD).blindWrite, null);
+    await wati.sendSessionMessage(LEAD, "a reply written with the chat in hand");
+  });
+  // a brand-new chat has nothing to read, so an empty history there is honest, not blind
+  await withChat(async () => {
+    noteRead(LEAD, 0);
+    claudeSaw([]);
+    claudeWrote("draftOpening", []);
+    assert.equal(readState(LEAD).blindWrite, null);
+    await wati.sendSessionMessage(LEAD, "Welcome to Saffron Collective.");
+  });
+});
+
+test("THE LOCK: every reply writer that answers a lead takes the chat and declares it", () => {
+  const src = readFileSync(new URL("../lib/claude.mjs", import.meta.url), "utf8");
+  // Writers that work without the chat on purpose. Adding to this list is a decision, not an oversight: say why here.
+  const NO_CHAT_NEEDED = {
+    draftOpening: "the very first message from a new lead: there is no chat yet",
+    draftAck: "a short acknowledgment inside the questions, from the fields we already hold",
+    draftNudge: "a nudge we start ourselves; the lead has said nothing to answer",
+    draftSuggestion: "written for the owner to approve, never sent to a lead",
+  };
+  const writers = [...src.matchAll(/export async function (draft\w+)\s*\(([^)]*)\)/g)].map((m) => ({ name: m[1], args: m[2] }));
+  assert.ok(writers.length >= 10, "the writers were not found; this test must be updated with the code");
+  for (const w of writers) {
+    if (NO_CHAT_NEEDED[w.name]) continue;
+    assert.match(w.args, /history/, `${w.name} must be given the chat (or be listed in NO_CHAT_NEEDED with a reason)`);
+    assert.ok(src.includes(`claudeWrote("${w.name}"`), `${w.name} must call claudeWrote(name, history) on the path where its text goes out (L141)`);
+  }
+});

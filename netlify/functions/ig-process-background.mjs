@@ -329,7 +329,7 @@ const runGated = async (req) => {
     // READ FIRST, before any rule answers anything: the chat (Instagram's own when it can be read, else our record) is handed to Claude with what we saved
     // and the last question. Nothing can be sent to this person otherwise (lib/readgate.mjs).
     const chat0 = await chatHistory(text);
-    noteRead(sid);
+    noteRead(sid, Array.isArray(chat0) ? chat0.length : undefined);
     const read0 = await understandChat({ text, name: who, history: chat0, q: c.q, asked: c.q?.asked }); // Claude's reading decides what she is asking, spelling and all (L70)
     if (c.q?.numCard && [PLACEHOLDER, "Pending"].includes(c.q.fields?.number) && (await fillNumberFromChat(1))) c = await getIg(sid); // still unread from an earlier turn: check the chat once more
     pendingAsk = c.q?.stage === "asking" ? pendingQuestion(c.q) : "";
