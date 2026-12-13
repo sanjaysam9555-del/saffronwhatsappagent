@@ -1178,3 +1178,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Test: Vidushi (L142), both parts
 - Commit: a2ad10d
 
+## L143 The morning after, the agent chased its own three messages — in a client's chat the team was working in (Aastha)
+- Date: 2026-12-13
+- Chat: WhatsApp +91 99900 03850, Aastha Kaushik, a booked client in the payment stage. At 11:21 pm she replied "Okay!" to Sanjay's message about the transfer and the cash pickup, and the agent sent her three near-identical "is there anything about your event you would like to share" messages (L140). Swati deleted those three from her phone. At 10:01 am the next morning the follow-up job sent a fourth: "Whenever you feel ready, we would love to hear anything about your event that you'd like us to note down for our Founders." At 11:42 am the agent answered her photo before anyone on the team had seen it. Swati: "Figure out what went wrong in the chat."
+- Went wrong: deleting a message on a phone does not remove it from Wati's history, so the chat the agent reads still ended with three questions of ours and no answer. The follow-up job read that chat, gave it to Claude, and Claude reasonably followed up on an unanswered question. The question was its own. Three rules were missing: (1) our message sent moments after theirs is an ANSWER to them, not a question they ignored — the job only compared timestamps, and ours was later by fourteen seconds; (2) a chat a person from the team is in is theirs, which the code said only on the fallback branch for when Claude is unavailable, never on the path that actually runs; (3) someone already booked with us is a client, not a quiet lead, and nothing about their event is ours to ask for.
+- Rule: before any follow-up is written, the job asks three questions — is a person in this chat, is this someone we have already booked, and did our own last message answer theirs? Any yes and nothing is sent. The quiet follow-up asks the third as well.
+- Test: Aastha (L143)
+- Commit: pending
+

@@ -5,6 +5,7 @@ import { contextCheck } from "../../lib/presend.mjs";
 import { testAllows } from "../../lib/testmode.mjs";
 import { listContacts, saveContact } from "../../lib/contacts.mjs";
 import { incr } from "../../lib/metrics.mjs";
+import { nothingToChase } from "../../lib/nudge.mjs";
 import { sheetsClient, sheetReady, live } from "../../lib/sheet.mjs";
 
 // Daily at 11:00 IST (sends only 10:00-20:00 IST). Follows up with people a human has already spoken to who then
@@ -67,6 +68,7 @@ const runGated = async () => {
       const chat = await readChatFull(waId, c);
       chatMsgs = chat?.msgs;
       if (!chat) continue; // can't see the chat: don't guess
+      if (nothingToChase(chat)) continue; // L143: our own message answered theirs; there is no question of ours waiting
       c = await saveContact(waId, {
         humanSpoke: c.humanSpoke || chat.teamSpoke,
         ...(chat.lastOutAt ? { lastOut: chat.lastOutAt } : {}),

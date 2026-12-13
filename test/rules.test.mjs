@@ -3602,3 +3602,27 @@ test("Vidushi (L142): a time they name that is free moves the call, instead of o
   const plain = await startReschedule(booked, "can we reschedule?", deps);
   assert.equal(plain.kind, "reschedule-offered"); assert.equal(moves.length, 0);
 });
+
+test("Aastha (L143): the agent does not chase a client, a chat your team is in, or its own reply", async () => {
+  const { nothingToChase, theirChat, alreadyBooked } = await import("../lib/nudge.mjs");
+  const { readFileSync } = await import("node:fs");
+  // Her chat, as it stood at 10 am: "Okay!" at 11:21:30 pm, then our three replies seconds later
+  const her = Date.parse("2026-12-12T17:51:30Z"), ours = Date.parse("2026-12-12T17:51:44Z");
+  assert.equal(nothingToChase({ lastCustomerAt: her, lastOutAt: ours }), true, "our answer to her is not a question she ignored");
+  // a real unanswered question of ours, hours after they last wrote, is still worth a follow-up
+  assert.equal(nothingToChase({ lastCustomerAt: her, lastOutAt: her + 4 * 3600_000 }), false);
+  assert.equal(nothingToChase({ lastOutAt: ours }), false, "a chat they never wrote in is not covered by this rule");
+  // the team was in her chat (Sanjay's payment messages), and she is booked with us
+  assert.equal(theirChat({}, { teamSpoke: true }), true);
+  assert.equal(theirChat({ humanSpoke: true }, { teamSpoke: false }), true);
+  assert.equal(theirChat({}, { teamSpoke: false }), false, "the agent's own chats are still its own");
+  assert.equal(alreadyBooked({ q: { callBooked: { eventId: "ev1" } } }), true);
+  assert.equal(alreadyBooked({ client: true }), true);
+  assert.equal(alreadyBooked({ q: { stage: "done", fields: {} } }), false, "a lead who finished the questions is still a lead");
+  // and the follow-up job asks all three before anyone writes a word
+  const job = readFileSync(new URL("../netlify/functions/lead-nudge.mjs", import.meta.url), "utf8");
+  for (const rule of ["theirChat(c, chat)", "alreadyBooked(c)", "nothingToChase(chat)"]) assert.ok(job.includes(`if (${rule})`), `the nudge job must check ${rule}`);
+  const guards = job.indexOf("nothingToChase(chat)"), writes = job.indexOf("draftFollowUp(");
+  assert.ok(guards > 0 && guards < writes, "the three checks come before Claude is asked to write anything");
+  assert.ok(readFileSync(new URL("../netlify/functions/quiet-followup.mjs", import.meta.url), "utf8").includes("nothingToChase(chat)"), "the quiet follow-up asks the same");
+});

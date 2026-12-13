@@ -10,7 +10,7 @@ import { logExchange } from "../../lib/playbook.mjs";
 import { draftFollowUp, draftNudge } from "../../lib/claude.mjs";
 import { nudgeAsk } from "../../lib/qualify.mjs";
 import { greetName } from "../../lib/leadfields.mjs";
-import { nudgeKind, NUDGE_CFG } from "../../lib/nudge.mjs";
+import { nudgeKind, NUDGE_CFG, nothingToChase, theirChat, alreadyBooked } from "../../lib/nudge.mjs";
 
 // Every 30 minutes, 10:00-20:00 IST only. See lib/nudge.mjs for the rules. Nothing is sent unless the agent is live.
 export const config = { schedule: "*/30 * * * *" };
@@ -44,6 +44,10 @@ const runGated = async () => {
     if (chat.lastCustomerAt && chat.lastCustomerAt > chat.lastOutAt) { await saveContact(waId, { lastIn: chat.lastCustomerAt }); continue; } // they replied: nothing to chase
     c = { ...c, lastIn: chat.lastCustomerAt || c.lastIn, lastOut: chat.lastOutAt };
     if (c.nudgeSkipFor === chat.lastOutAt) continue; // already looked at this exact last message: it did not need an answer
+    // L143 (Aastha): three reasons there is nothing here for the agent to chase, whoever writes the words.
+    if (theirChat(c, chat)) { await saveContact(waId, { nudgeSkipFor: chat.lastOutAt }); continue; } // a person is in this chat: it is theirs
+    if (alreadyBooked(c)) { await saveContact(waId, { nudgeSkipFor: chat.lastOutAt }); continue; }   // a client, not a quiet lead
+    if (nothingToChase(chat)) { await saveContact(waId, { nudgeSkipFor: chat.lastOutAt }); continue; } // our own message answered theirs
     const kind = nudgeKind(c, now, h);
     if (!kind || (kind === "TEMPLATE" && !template)) continue;
     const n = c.nudges || 0;
