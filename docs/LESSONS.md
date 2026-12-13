@@ -1170,3 +1170,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Test: THE LOCK (L141), both parts
 - Commit: e67fb7b
 
+## L142 Our own call reminder was read as the lead sending a blank attachment, and it locked the agent out of her chat (Vidushi)
+- Date: 2026-12-13
+- Chat: WhatsApp +91 98186 60322, Vidushi Thapar. She booked a 3:00 pm call through Instagram that morning; our call reminder went out at 1:45 pm; at 1:54 pm she replied, quoting it, "Can we do it 3:30 today?". The agent answered "Thank you for sharing these, Vidushi. I understand you'd like to do it at 3:30 today. A member of our team will personally get back to you shortly." A person answered at 2:00 pm. 3:30 was free. Swati: "If the time was free it should have been rescheduled automatically."
+- Went wrong: Wati gives our own templates back with no words and no sender. So (1) in the chat the agent reads, our reminder appeared as THEM "[media]" — the lead sending a blank attachment — and what we had actually said to her was nowhere, which is where "Thank you for sharing these" came from and why "it" had no meaning; and (2) the webhook for our own template filed it as "a person from the team spoke", which stands the agent down in that chat, so the path that finds a lead's call by number and moves it (L129) was never reached. This hit every lead the moment a reminder went out to them. Separately, the reschedule flow only ever offered a list of times: the four hours' notice we ask for a new booking was applied to a call already in the diary, so 3:30 pm the same day could never be offered.
+- Rule: every message the agent sends, template or not, is recorded as ours with what it said (lib/contacts.mjs noteAgentSend). The chat handed to Claude shows it as ours in our words, never as the lead; an outgoing message with no words moments after our own template is ours, not a person's. A call already booked may be moved to any free time the lead names — the notice we ask for a new booking does not apply to one already prepared for — and the agent moves it and says it is done rather than offering a list.
+- Test: Vidushi (L142), both parts
+- Commit: pending
+

@@ -3545,3 +3545,60 @@ test("Aastha (L140): an 'Okay!' or an emoji reaction in a chat the team is in ge
   assert.match(ig, /allow\(`igdoneack:\$\{sid\}`, 60_000\)\) await send\(out\.reply, \{ near: true \}\)/);
   assert.match(wa, /draftAfter\(\{[^}]*history:/); assert.match(ig, /draftAfter\(\{[^}]*history:/);
 });
+
+test("Vidushi (L142): our own template is ours in the chat, not a blank attachment from the lead", async () => {
+  const { repairOwnMessages, templateSummary } = await import("../lib/wati.mjs");
+  const { sentByAgent } = await import("../lib/contacts.mjs");
+  const t = Date.parse("2026-12-13T08:15:00Z");
+  const summary = templateSummary("call_reminder_v1", { first_name: "Vidushi", call_time: "Sun, 13 Dec, 3:00 pm IST", join_info: "Our Founders will call you on this number." }, "call-reminder");
+  assert.match(summary, /our call reminder message/);
+  assert.match(summary, /call_time: Sun, 13 Dec, 3:00 pm IST/);
+  assert.ok(!/first_name/.test(summary), "their own name is not a detail worth repeating back");
+  // Wati gives the template back with no words and no sender: without our record it reads as the LEAD sending an attachment
+  const raw = [
+    { from: "customer", text: "[media]", t },                       // really our reminder
+    { from: "customer", text: "Can we do it 3:30 today?", t: t + 540_000 },
+  ];
+  assert.deepEqual(repairOwnMessages(raw, []), raw, "with nothing recorded, the chat is left exactly as Wati gave it");
+  const fixed = repairOwnMessages(raw, [{ t: t + 1200, text: summary, kind: "template" }]);
+  assert.equal(fixed[0].from, "us");
+  assert.match(fixed[0].text, /call_time: Sun, 13 Dec, 3:00 pm IST/, "what we last said to her is in the chat Claude reads");
+  assert.equal(fixed[1].from, "customer"); assert.equal(fixed[1].text, "Can we do it 3:30 today?");
+  // a real blank from the lead, with nothing of ours near it, stays hers
+  assert.equal(repairOwnMessages([{ from: "customer", text: "[media]", t: t + 7 * 3600_000 }], [{ t, text: summary, kind: "template" }])[0].from, "customer");
+  // and the same record tells the webhook that the echo of our template is not a person speaking
+  const c = { sentLog: [{ t: Date.now() - 5_000, text: summary, kind: "template" }] };
+  assert.equal(sentByAgent(c, ""), true, "no words, moments after our template: ours");
+  assert.equal(sentByAgent(c, summary), true);
+  assert.equal(sentByAgent(c, "Yes sure, we will call you"), false, "a person's own message is a person's");
+  assert.equal(sentByAgent({ sentLog: [{ t: Date.now() - 20 * 60_000, text: summary, kind: "template" }] }, ""), false, "long after, we cannot claim it");
+  const wa = (await import("node:fs")).readFileSync(new URL("../netlify/functions/wati-process-background.mjs", import.meta.url), "utf8");
+  assert.match(wa, /!sentByAgent\(c, evt\.text\)/, "the outbound branch asks whether the message was ours before calling it a person");
+});
+
+test("Vidushi (L142): a time they name that is free moves the call, instead of offering a list", async () => {
+  const { startReschedule } = await import("../lib/consult.mjs");
+  const now = Date.parse("2026-12-13T08:24:00Z");           // 1:54 pm IST
+  const at = (h) => Date.parse("2026-12-13T00:00:00+05:30") + h * 3600_000;
+  const booked = { stage: "done", lang: "en", fields: { number: "+919818660322" }, callPref: "phone", callBooked: { start: at(15), label: "Sun, 13 Dec, 3:00 pm IST", eventId: "ev-vidushi" }, notes: "" };
+  const moves = [];
+  // offer() keeps four hours' notice, so 3:30 pm today is not in it: moving a call already booked must not depend on that list
+  const deps = { now: () => now, waId: "919818660322", offer: async () => [at(18), at(19)], move: async (a) => { moves.push(a); return { ok: true, start: a.start }; } };
+  const r = await startReschedule(booked, "Can we do it 3:30 today?", deps);
+  assert.equal(r.kind, "call-moved");
+  assert.equal(moves.length, 1); assert.equal(moves[0].eventId, "ev-vidushi"); assert.equal(moves[0].start, at(15.5));
+  assert.match(r.reply, /moved to Sun, 13 Dec, 3:30 pm IST/);
+  assert.ok(!/here are|other times/i.test(r.reply), "no list of times: it is done");
+  assert.equal(r.q.stage, "done"); assert.equal(r.q.callBooked.start, at(15.5));
+  // the time has gone: other times are offered rather than a hand-over
+  const taken = { now: () => now, waId: "919818660322", offer: async () => [at(18), at(19)], move: async () => ({ ok: false, taken: true }) };
+  const t2 = await startReschedule(booked, "Can we do it 3:30 today?", taken);
+  assert.equal(t2.kind, "slots-offered"); assert.match(t2.reply, /just taken/);
+  // a time minutes away is not moved to on our own: the usual offer of times stands
+  const soon = await startReschedule(booked, "can we do it at 2pm today?", { ...deps, move: async () => { throw new Error("must not move a call that is all but here"); } });
+  assert.equal(soon.kind, "reschedule-offered");
+  // and with no time named at all, nothing is moved
+  moves.length = 0;
+  const plain = await startReschedule(booked, "can we reschedule?", deps);
+  assert.equal(plain.kind, "reschedule-offered"); assert.equal(moves.length, 0);
+});

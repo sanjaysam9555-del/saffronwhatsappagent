@@ -16,6 +16,7 @@ import { testAllows } from "../../lib/testmode.mjs";
 import { draftReply, extractFields, fillFromChat, skipAnswered, readSlotReply, readSlotIntent, readCallPref, understandChat, draftOpening, draftAck, draftHold, draftAfter, classifySenderDetail, draftBudgetAnswer, draftClarify, draftFlowAnswer, readCallChange } from "../../lib/claude.mjs";
 import { lookupContact } from "../../lib/planning-studio.mjs";
 import { allow } from "../../lib/state.mjs";
+import { sentByAgent } from "../../lib/contacts.mjs";
 import { getContact, saveContact, AGENT_ECHO_MS } from "../../lib/contacts.mjs";
 import { holdContact } from "../../lib/qualify.mjs";
 import { introReply } from "../../lib/rules.mjs";
@@ -126,7 +127,9 @@ const runGated = async (req) => {
   if (isOutbound) {
     const c = await getContact(waId);
     // Shortly after the agent's own send it's the agent echoing; otherwise a person spoke.
-    if (Date.now() - (c.agentSent || 0) > AGENT_ECHO_MS && !isOwnFixedText(evt.text)) { // our own welcome echoing back is never a person (L42)
+    // L142 (Vidushi): a template of ours comes back with no words, so it used to be filed as "a person from the team spoke" — which
+    // stands the agent down in that chat. Our own record of what we sent says whose message it is.
+    if (Date.now() - (c.agentSent || 0) > AGENT_ECHO_MS && !isOwnFixedText(evt.text) && !sentByAgent(c, evt.text)) { // our own welcome echoing back is never a person (L42)
       await saveContact(waId, { humanSpoke: true, esc: false, lastOut: Date.now() });
     }
     return ok();
