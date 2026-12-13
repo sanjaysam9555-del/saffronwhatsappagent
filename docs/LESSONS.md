@@ -1184,5 +1184,5 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: deleting a message on a phone does not remove it from Wati's history, so the chat the agent reads still ended with three questions of ours and no answer. The follow-up job read that chat, gave it to Claude, and Claude reasonably followed up on an unanswered question. The question was its own. Three rules were missing: (1) our message sent moments after theirs is an ANSWER to them, not a question they ignored — the job only compared timestamps, and ours was later by fourteen seconds; (2) a chat a person from the team is in is theirs, which the code said only on the fallback branch for when Claude is unavailable, never on the path that actually runs; (3) someone already booked with us is a client, not a quiet lead, and nothing about their event is ours to ask for.
 - Rule: before any follow-up is written, the job asks three questions — is a person in this chat, is this someone we have already booked, and did our own last message answer theirs? Any yes and nothing is sent. The quiet follow-up asks the third as well.
 - Test: Aastha (L143)
-- Commit: pending
+- Commit: baffe31
 
