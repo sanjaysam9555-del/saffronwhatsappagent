@@ -1192,5 +1192,5 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: the handlers sent the bare PACKAGE_CLARIFY text at five places. lib/facts.mjs already had packageReply(q), written for exactly this (L74, L80): it answers from the requirement on file and falls back to the question only when nothing is there. None of the five called it. Two more faults in the same chat: three identical WhatsApp call confirmations went out in one minute, from parallel runs that each read the record before any of them wrote waConfirmSent; and the WhatsApp side was never told who she was, so after booking on Instagram her WhatsApp chat began as a stranger's, asked her guest count again ("Sorry, I did not understand that. Roughly how many guests are you expecting?") and offered her a second call for one she had already booked.
 - Rule: the package question is only ever asked through packageReply, which answers what they have already told us. A call confirmation is claimed before it is sent, once per lead. When a lead moves to WhatsApp — by booking on Instagram or by our first message — what they told us on Instagram goes with them, and their existing WhatsApp record is never written over.
 - Test: Apurva (L144), both parts
-- Commit: pending
+- Commit: 72eddbd
 
