@@ -3626,3 +3626,50 @@ test("Aastha (L143): the agent does not chase a client, a chat your team is in, 
   assert.ok(guards > 0 && guards < writes, "the three checks come before Claude is asked to write anything");
   assert.ok(readFileSync(new URL("../netlify/functions/quiet-followup.mjs", import.meta.url), "utf8").includes("nothingToChase(chat)"), "the quiet follow-up asks the same");
 });
+
+test("Apurva (L144): what they already told us is answered, never asked back", async () => {
+  const { packageReply, PACKAGE_CLARIFY } = await import("../lib/facts.mjs");
+  const { readFileSync } = await import("node:fs");
+  // Her record at the moment she asked "Wat will chrge for 2 days": we had just printed "Looking for: Planning and Decoration"
+  const hers = { stage: "confirm", fields: { occasion: "Wedding", date: "March 13 & 14 2027", location: "Dehradun and Manesar", guests: "50-60", requirement: "Planning + Decoration" } };
+  const answer = packageReply(hers);
+  assert.notEqual(answer, PACKAGE_CLARIFY, "we do not ask which package when she has told us");
+  assert.match(answer, /D[eé]cor|planning/i);
+  // nothing on file: the question is still the right thing to send
+  assert.equal(packageReply({ stage: "new", fields: {} }), PACKAGE_CLARIFY);
+  assert.equal(packageReply({ stage: "asking", fields: { requirement: "pending" } }), PACKAGE_CLARIFY, "a placeholder is not an answer");
+  // and no handler sends the bare question any more: every one of them goes through packageReply
+  for (const f of ["wati-process-background", "ig-process-background"]) {
+    const src = readFileSync(new URL(`../netlify/functions/${f}.mjs`, import.meta.url), "utf8");
+    const bare = [...src.matchAll(/(?:agentSend|send)\(PACKAGE_CLARIFY\)|\?\s*PACKAGE_CLARIFY\s*:/g)];
+    assert.equal(bare.length, 0, `${f} still sends the bare package question somewhere`);
+    assert.ok(src.includes("packageReply("), `${f} asks what we already know first`);
+  }
+  // one call confirmation per lead, whatever runs at the same time (three reached her in one minute)
+  const ig = readFileSync(new URL("../netlify/functions/ig-process-background.mjs", import.meta.url), "utf8");
+  const lock = ig.indexOf("waconfirm:${waId}"), sendIt = ig.indexOf('"call-confirmation")');
+  assert.ok(lock > 0 && lock < sendIt, "the confirmation is claimed before it is sent");
+  assert.match(ig, /saveContact\(waId, \{ name: name \|\| undefined, q: \{ \.\.\.q, waConfirmSent: true \} \}\)/, "WhatsApp is told who she is");
+});
+
+test("Apurva (L144): moving to WhatsApp carries over what she said on Instagram", async () => {
+  const { firstWhatsApp } = await import("../lib/wafirst.mjs");
+  const saved = [];
+  const igFields = { occasion: "Wedding", date: "March 13 & 14 2027", guests: "50-60", requirement: "Planning + Decoration" };
+  const deps = {
+    template: () => "quiet_1", getIg: async () => ({ username: "apurvakeshri", q: { stage: "confirm", fields: igFields } }),
+    getContact: async () => ({}), getInstagramHistory: async () => [{ from: "customer", text: "Wat will chrge for 2 days" }],
+    getIgHistory: async () => [], mergeHistory: (a) => a || [], contextCheck: async () => ({ send: true }),
+    sendTemplate: async () => {}, saveContact: async (id, patch) => { saved.push(patch); return patch; }, now: () => 1_700_000_000_000,
+  };
+  const r = await firstWhatsApp({ waId: "919599441375", name: "Apurva Keshri", mcId: "313934484" }, deps);
+  assert.equal(r.sent, true);
+  const carried = saved.find((p) => p.q);
+  assert.ok(carried, "her answers come with her");
+  assert.deepEqual(carried.q.fields, igFields);
+  assert.equal(carried.q.stage, "new");
+  // someone already talking to us on WhatsApp keeps the record they have
+  saved.length = 0;
+  await firstWhatsApp({ waId: "919599441375", name: "Apurva", mcId: "313934484" }, { ...deps, getContact: async () => ({ q: { stage: "asking", fields: { guests: "200" } } }) });
+  assert.ok(!saved.some((p) => p.q), "we never write over the WhatsApp record she already has");
+});

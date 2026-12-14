@@ -23,6 +23,7 @@ import { greetName } from "../../lib/leadfields.mjs";
 import { identifyLead } from "../../lib/adopt.mjs";
 import { sendInstagramText, getInstagramLastText, getInstagramInfo, parseManychatEvent } from "../../lib/manychat.mjs";
 import { isRepeatRun, DUP_WINDOW_MS, hasWaitingQuestion, answeredByChat, readKey, burstText } from "../../lib/dupe.mjs";
+import { saveContact } from "../../lib/contacts.mjs";
 import { getIg, saveIg, queueMessage, claimQueue, queuedTexts, newerLeadTexts, resetIg, addIgHistory, getIgHistory } from "../../lib/igstate.mjs";
 import { upsertInstagramLead } from "../../lib/sheet.mjs";
 import { logNeedsTeam } from "../../lib/needsteam.mjs";
@@ -239,9 +240,14 @@ const runGated = async (req) => {
       const history = confirmHistory({ wa, ig: Array.isArray(wa) && wa.length ? null : await chatHistory("") });
       const vw = await contextCheck({ channel: "WhatsApp", to: waId, history, planned: `Approved call-confirmation template for the call on ${q.callBooked.label} with their details`, purpose: "the Instagram lead booked a call and gave their number; the confirmation goes to their WhatsApp (if they have no WhatsApp chat with us yet, the chat shown is their Instagram chat, where they booked)" });
       if (!vw.send) { console.log(`ig ${sid}: WhatsApp call confirmation not sent (${vw.why})`); await logNeedsTeam({ channel: "Instagram", contact: label, name: name || label, reason: "call-confirmation-failed", lastMsg: `Not sent: ${vw.why}` }).catch(() => {}); return q; }
+      // L144 (Apurva): three identical confirmations went out in one minute, from runs that each read the record before any of them wrote to it.
+      if (!(await allow(`waconfirm:${waId}`, 24 * HOUR))) { console.log(`ig ${sid}: the WhatsApp call confirmation has already gone out`); return { ...q, waConfirmSent: true }; }
       await sendTemplateMessage(waId, tpl, callBookedParams(name, q.fields, q.callBooked.label, readingFor(q.fields)), "call-confirmation");
       await incr("call_confirmations_sent");
       if (q.callBooked.eventId) await touchCall(q.callBooked.eventId, { confirmedAt: Date.now() });
+      // L144 (Apurva): and WhatsApp is told who she is. Without this her WhatsApp chat starts as a stranger's and asks her
+      // date, guests and requirement again, and offers her a second call for one she has already booked.
+      await saveContact(waId, { name: name || undefined, q: { ...q, waConfirmSent: true } }).catch(() => {});
       await logExchange({ channel: "Instagram", contact: label, lead: "(call booked)", agent: `WhatsApp confirmation sent to +${waId}` });
       return { ...q, waConfirmSent: true };
     } catch (e) {
@@ -479,7 +485,7 @@ const runGated = async (req) => {
     // The chat is finished (call booked, declined, ...). Whatever they send now is answered in context by Claude, like a person would.
     if (!isVendor && c.q?.stage === "done") {
       if (inclQ && (await allow(`igguide:${sid}:inclusions`, 6 * HOUR))) { await send(inclusionsAnswer(text)); await incr("inclusions_answered"); return ok(); } // what is included: the website's own answer
-      if (packageQ && (await allow(`igpkg:${sid}`, 6 * HOUR))) { await send(PACKAGE_CLARIFY); await incr("package_clarified"); return ok(); } // which package do they mean (L74)
+      if (packageQ && (await allow(`igpkg:${sid}`, 6 * HOUR))) { await send(packageReply(c.q)); await incr("package_clarified"); return ok(); } // which package do they mean (L74)
       if (c.q.callBooked?.eventId && calendarEnabled()) {
         const ch = await readCallChange({ text, history: await chatHistory(text), call: c.q.callBooked }); // Claude reads move / cancel; the word lists only run when it could not (L129)
         if (ch ? ch.change === "cancel" : wantsCancel(text)) { await toHuman("call-cancel-request"); return ok(); }
@@ -644,7 +650,7 @@ const runGated = async (req) => {
       if (askText === HOLD_QUESTION) await logNeedsTeam({ channel: "Instagram", contact: label, name: name || label, reason: "lead-question", lastMsg: asksUs, reply: "(told a Founder will answer on the call; the questions carry on, the agent stays on the chat)" });
     }
     const pre = asking ? [priceText, guides.length ? guideText(guides) : "", askText].filter(Boolean).join("\n\n") : "";
-    if (packageQ && ["confirm", "call"].includes(q.stage) && (await allow(`igpkg:${sid}`, 6 * HOUR))) { await send(PACKAGE_CLARIFY); await incr("package_clarified"); return ok(); } // after the summary: ask which package, state unchanged (L74)
+    if (packageQ && ["confirm", "call"].includes(q.stage) && (await allow(`igpkg:${sid}`, 6 * HOUR))) { await send(packageReply(q)); await incr("package_clarified"); return ok(); } // after the summary: ask which package, state unchanged (L74)
     if ((guides.length || inclQ) && ["confirm", "call"].includes(q.stage) && (await allow(`igguide:${sid}:${inclQ ? "inclusions" : guides[0].url}`, 6 * HOUR))) {
       await send(inclQ ? inclusionsAnswer(text) : guideText(guides)); await incr(inclQ ? "inclusions_answered" : "guide_links_sent"); return ok(); // after the summary: just the link, state unchanged
     }

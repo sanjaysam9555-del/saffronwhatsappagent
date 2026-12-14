@@ -1186,3 +1186,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Test: Aastha (L143)
 - Commit: baffe31
 
+## L144 It asked her which package she wanted, one message after printing "Looking for: Planning and Decoration" (Apurva)
+- Date: 2026-12-14
+- Chat: Instagram @apurvakeshri and WhatsApp +91 95994 41375, Apurva Keshri, 2:15-2:30 am. She asked charges for a two-day wedding, gave her date, number, guest count and what she was looking for. The agent sent her the summary of her event, which ends "Looking for: Planning and Decoration", and then answered her "Wat will chrge for 2 days" with "Happy to share the right details. Are you looking for a package for the entire wedding, a décor package, or a planning package?" Swati: "Why did the last message went out?"
+- Went wrong: the handlers sent the bare PACKAGE_CLARIFY text at five places. lib/facts.mjs already had packageReply(q), written for exactly this (L74, L80): it answers from the requirement on file and falls back to the question only when nothing is there. None of the five called it. Two more faults in the same chat: three identical WhatsApp call confirmations went out in one minute, from parallel runs that each read the record before any of them wrote waConfirmSent; and the WhatsApp side was never told who she was, so after booking on Instagram her WhatsApp chat began as a stranger's, asked her guest count again ("Sorry, I did not understand that. Roughly how many guests are you expecting?") and offered her a second call for one she had already booked.
+- Rule: the package question is only ever asked through packageReply, which answers what they have already told us. A call confirmation is claimed before it is sent, once per lead. When a lead moves to WhatsApp — by booking on Instagram or by our first message — what they told us on Instagram goes with them, and their existing WhatsApp record is never written over.
+- Test: Apurva (L144), both parts
+- Commit: pending
+

@@ -450,7 +450,7 @@ const runGated = async (req) => {
     // 3b. The chat is finished (call booked, declined, ...). Whatever they send now is answered in context by Claude, like a person would.
     if (!c.humanSpoke && !c.esc && !isVendor && c.q?.stage === "done") {
       if (inclQ && (await allow(`guide:${waId}:inclusions`, 6 * HOUR))) { await agentSend(inclusionsAnswer(text)); await incr("inclusions_answered"); return ok(); } // what is included: the website's own answer
-      if (packageQ && (await allow(`pkg:${waId}`, 6 * HOUR))) { await agentSend(PACKAGE_CLARIFY); await incr("package_clarified"); return ok(); } // which package do they mean (L74)
+      if (packageQ && (await allow(`pkg:${waId}`, 6 * HOUR))) { await agentSend(packageReply(c.q)); await incr("package_clarified"); return ok(); } // which package do they mean (L74)
       if (c.q.callBooked?.eventId && calendarEnabled()) {
         // Claude reads whether they want the call moved or cancelled ("can we shift this to tomorrow?"); the word lists only run when Claude could not read (L129).
         const ch = await readCallChange({ text, history: withoutCurrent((await getRecentMessages(waId, 12)) || [], text), call: c.q.callBooked });
@@ -592,7 +592,7 @@ const runGated = async (req) => {
         if (askText === HOLD_QUESTION) await logNeedsTeam({ waId, name, reason: "lead-question", lastMsg: asksUs, reply: "(told a Founder will answer on the call; the questions carry on, the agent stays on the chat)" });
       }
       const pre = asking && !dupAnswered ? [priceText, guides.length ? guideText(guides) : "", askText].filter(Boolean).join("\n\n") : "";
-      if (packageQ && ["confirm", "call"].includes(q.stage) && (await allow(`pkg:${waId}`, 6 * HOUR))) { await agentSend(PACKAGE_CLARIFY); await incr("package_clarified"); return ok(); } // after the summary: ask which package (L74)
+      if (packageQ && ["confirm", "call"].includes(q.stage) && (await allow(`pkg:${waId}`, 6 * HOUR))) { await agentSend(packageReply(q)); await incr("package_clarified"); return ok(); } // after the summary: ask which package (L74)
       if ((guides.length || inclQ) && ["confirm", "call"].includes(q.stage) && (await allow(`guide:${waId}:${inclQ ? "inclusions" : guides[0].url}`, 6 * HOUR))) {
         await agentSend(inclQ ? inclusionsAnswer(text) : guideText(guides)); await incr(inclQ ? "inclusions_answered" : "guide_links_sent"); return ok(); // after the summary: just the link, state unchanged
       }
@@ -697,7 +697,7 @@ const runGated = async (req) => {
     // decides. Chats already handed to the team are left alone unless it is a vendor. If it cannot decide, the older rules below do.
     if (operatorOn() && (isVendor || (!c.esc && !c.humanSpoke))) {
       const act = await routeMessage({ channel: "WhatsApp", profileName: name, text, history: (await getRecentMessages(waId, 12)) || [], state: { bookedCall: bookedCall?.label, knownLead: knownLead ? { ...rowFields(knownLead.row), guests: String(knownLead.row[COL.notes] || "").match(/Guests:\s*([^/\n]+)/i)?.[1]?.trim() || "", source: knownLead.row[COL.source] || "" } : null, kind: isVendor ? "vendor" : c.kind, stage: c.q?.stage, greeted: c.greeted, fields: c.q?.fields } });
-      if (act?.kind === "price") { if (await allow(`reply:${waId}:price`, 6 * HOUR)) await agentSend(inclQ ? inclusionsAnswer(text) : packageQ ? PACKAGE_CLARIFY : totalKind ? await draftBudgetAnswer({ text, name: who, history: (await getRecentMessages(waId, 12)) || [], kind: totalKind }) : priceAnswer(text)); return ok(); }
+      if (act?.kind === "price") { if (await allow(`reply:${waId}:price`, 6 * HOUR)) await agentSend(inclQ ? inclusionsAnswer(text) : packageQ ? packageReply(q) : totalKind ? await draftBudgetAnswer({ text, name: who, history: (await getRecentMessages(waId, 12)) || [], kind: totalKind }) : priceAnswer(text)); return ok(); }
       // We sent the vendor link, and Claude reads this person as a client planning an event ("Not relevant. Not a vendor"): the flag is cleared and a person apologises (L117).
       if (isVendor && !c.jobSeeker && act?.kind === "client") { await saveContact(waId, { kind: "", greeted: true }); await toHuman("vendor-flag-wrong", false); return ok(); }
       if (act && act.kind !== "client" && (await applyRoute(act))) return ok();
