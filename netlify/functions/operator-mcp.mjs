@@ -1,7 +1,7 @@
 import { withChat } from "../../lib/readgate.mjs";
 import { handleRpc, keyOk } from "../../lib/mcpops.mjs";
 import { listContacts } from "../../lib/contacts.mjs";
-import { listIgContacts, saveIg } from "../../lib/igstate.mjs";
+import { listIgContacts, saveIg, getIg } from "../../lib/igstate.mjs";
 import { extractPhone } from "../../lib/phone.mjs";
 import { newState } from "../../lib/qualify.mjs";
 import { upsertInstagramLead } from "../../lib/sheet.mjs";
@@ -29,6 +29,12 @@ const deps = {
     if (!q) return [];
     const digits = q.replace(/\D/g, "");
     const out = [];
+    // L145 (Shreeya): the Instagram list stops at 600 records in key order, not by when they last wrote, so the newest leads
+    // fall outside it and the owner cannot read, pause or even see the chat that is live right now. A sid is fetched directly.
+    if (/^\d{6,}$/.test(q)) {
+      const one = await getIg(q).catch(() => null);
+      if (one) return [{ channel: "Instagram", id: q, name: one.name || (one.username ? `@${one.username}` : ""), c: one }];
+    }
     const [wa, ig] = await Promise.all([listContacts(), listIgContacts(600, { all: true })]); // both lists at once (L100)
     for (const [id, c] of wa) if ((digits.length >= 7 && last10(id) === digits.slice(-10)) || (digits.length < 7 && String(c.name || "").toLowerCase().includes(q))) out.push({ channel: "WhatsApp", id, name: c.name || "", c });
     for (const c of ig) if (c.sid === q || String(c.username || "").toLowerCase() === q || (digits.length < 7 && String(c.name || "").toLowerCase().includes(q))) out.push({ channel: "Instagram", id: c.sid, name: c.name || (c.username ? `@${c.username}` : ""), c });

@@ -200,3 +200,14 @@ test("operator connector: the offer can be shown, set and cleared (L136); settin
   assert.equal(MCP_TOOLS.find((t) => t.name === "set_offer").annotations.readOnlyHint, false);
   assert.equal(MCP_TOOLS.find((t) => t.name === "clear_offer").annotations.readOnlyHint, false);
 });
+
+test("Shreeya (L145): an Instagram lead is found by id even when the capped list has dropped them", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../netlify/functions/operator-mcp.mjs", import.meta.url), "utf8");
+  // The list is capped at 600 records in key order, so the newest leads fall outside it: a sid is fetched on its own first.
+  const direct = src.indexOf("await getIg(q)"), listed = src.indexOf("listIgContacts(600");
+  assert.ok(direct > 0, "the lookup must fetch an Instagram lead by sid");
+  assert.ok(direct < listed, "and it must do so before falling back to the capped list");
+  assert.match(src, /import \{ listIgContacts, saveIg, getIg \}/);
+  assert.match(src, /\/\^\\d\{6,\}\$\/\.test\(q\)/, "only an id is looked up this way, never a name");
+});

@@ -144,3 +144,4 @@ send_vendor_link, send_message, show_chat, pause_agent, resume_agent, answer_lea
 - Never chase a follow-up in a chat a person from the team is in, with someone already booked with us, or on a message of ours that was itself an answer to theirs (sent within three minutes of it). The checks come before Claude is asked to write anything (L143, Aastha).
 - Never send the package question on its own: go through packageReply(q), which answers from the requirement already on file and only asks when nothing is there (L144, Apurva).
 - A lead who moves from Instagram to WhatsApp takes their answers with them, and the WhatsApp call confirmation is claimed before it is sent, so it goes once (L144, Apurva).
+- The owner must always be able to reach the chat in front of them: an Instagram lead is fetched by id directly, never only through the capped list, which drops the newest leads (L145, Shreeya).

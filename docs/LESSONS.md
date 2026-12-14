@@ -1194,3 +1194,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Test: Apurva (L144), both parts
 - Commit: 72eddbd
 
+## L145 The owner's tools could not see, read or pause the Instagram chat that was live (Shreeya)
+- Date: 2026-12-14
+- Chat: Instagram @drshreeya.pedia (sid 541333199), 4:05 pm. Swati asked for the agent to be paused in that chat. pause_agent, read_chat and list_chats all answered that there was no such lead, while the agent was replying to her in the same minute. Apurva's chat the day before could not be found either.
+- Went wrong: the lookup lists Instagram leads with listIgContacts(600), and the store returns keys in id order, not by when anyone last wrote. Past six hundred Instagram leads, whether a lead can be found depends on where their id sorts alphabetically. The newest leads — the ones a chat screenshot is always about — are the most likely to be missing, and the tools say "I could not find" rather than "the list is capped", so it reads as though the lead does not exist.
+- Rule: a lookup for something that is only digits fetches that Instagram record directly and answers from it, before any listing. The capped list stays as the fallback for names and handles.
+- Test: Shreeya (L145)
+- Commit: pending
+
