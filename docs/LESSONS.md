@@ -1200,5 +1200,5 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: the lookup lists Instagram leads with listIgContacts(600), and the store returns keys in id order, not by when anyone last wrote. Past six hundred Instagram leads, whether a lead can be found depends on where their id sorts alphabetically. The newest leads — the ones a chat screenshot is always about — are the most likely to be missing, and the tools say "I could not find" rather than "the list is capped", so it reads as though the lead does not exist.
 - Rule: a lookup for something that is only digits fetches that Instagram record directly and answers from it, before any listing. The capped list stays as the fallback for names and handles.
 - Test: Shreeya (L145)
-- Commit: pending
+- Commit: 8332ac7
 
