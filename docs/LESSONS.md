@@ -1208,5 +1208,5 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: the flow has a rule for not knowing, and it was wired only to the date. For every other question an "I do not know" left the field empty, so the next turn asked it again; the one thing she had just said she could not do was the only way past it. And the guard from L80 that keeps a second question out of a message was keyed to one exact sentence, "Would you like more details?", so a message that offered the call instead had the question stapled on underneath.
 - Rule: not knowing is an answer to any question. It is kept as theirs ("To decide on the call"), the question is never put again, and the flow moves on — here, straight to the call. The guard keys on what the message is doing: a question is never added under our own words offering the call or telling them they need not decide now.
 - Test: Shefali (L146)
-- Commit: pending
+- Commit: c1f3008
 
