@@ -3673,3 +3673,26 @@ test("Apurva (L144): moving to WhatsApp carries over what she said on Instagram"
   await firstWhatsApp({ waId: "919599441375", name: "Apurva", mcId: "313934484" }, { ...deps, getContact: async () => ({ q: { stage: "asking", fields: { guests: "200" } } }) });
   assert.ok(!saved.some((p) => p.q), "we never write over the WhatsApp record she already has");
 });
+
+test("Shefali (L146): not knowing is an answer, and the question we excused them from does not come back", async () => {
+  const { advance, UNDECIDED } = await import("../lib/qualify.mjs");
+  const { checkOutgoing } = await import("../lib/guard.mjs");
+  // Her chat: everything in but what she is looking for, and she has just been asked it twice
+  const hers = { stage: "asking", asked: "requirement", lang: "en", channel: "instagram", greeted: true, serviceAsked: false,
+    fields: { occasion: "Wedding", date: "Nov-Dec 2027", location: "Rishikesh", guests: "250-300", number: "+917717787499" } };
+  const r = advance(hers, "I am not sure of it right now", {}, "Shefali", "", "That is perfectly fine, Shefali, there is no need to decide right now.");
+  assert.equal(r.q.fields.requirement, UNDECIDED, "what she said is kept as her answer");
+  assert.ok(!/full planning, decoration only, or both/i.test(r.reply), "the question she just declined is not asked a third time");
+  assert.notEqual(r.q.asked, "requirement");
+  assert.notEqual(r.kind, "ask", "with nothing left to ask, the flow moves on instead of asking");
+  // a real answer is still read as one, and an unsure reply to a question we have not asked changes nothing
+  const real = advance(hers, "both please", { requirement: "both" }, "Shefali");
+  assert.equal(real.q.fields.requirement, "Planning + Decoration");
+  const done = advance({ ...hers, stage: "confirm", asked: null }, "not sure", {}, "Shefali");
+  assert.ok(!done.q.fields.requirement, "nothing is invented for a question that was never put");
+  // and the guard keeps a question out of a message that has just excused them from it
+  const both = "That is perfectly fine, Shefali, there is no need to decide right now. Our Founders can talk you through the options on a short, no-obligation call.\n\nWould you like help with full planning, decoration only, or both?";
+  const out = checkOutgoing({ msg: both, prev: {}, lastIn: "I am not sure of it right now", now: Date.now() });
+  const kept = String(out?.msg ?? "");
+  assert.ok(/no need to decide/.test(kept) && !/full planning, decoration only, or both/i.test(kept), "the excuse stays, the question goes");
+});

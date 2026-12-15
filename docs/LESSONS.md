@@ -1202,3 +1202,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Test: Shreeya (L145)
 - Commit: 8332ac7
 
+## L146 "There is no need to decide right now" — and then the same question again, in the same message (Shefali)
+- Date: 2026-12-16
+- Chat: Instagram @shefali.rani. She gave us the occasion, Nov-Dec 2027, Rishikesh, 250-300 guests and her number. Asked "Would you like help with full planning, decoration only, or both?", she said she was new to this and asked the difference; we explained and asked again. She said "I am not sure of it right now". The agent answered "That is perfectly fine, Shefali, there is no need to decide right now. Our Founders can talk you through the options on a short, no-obligation call" — and put the same question underneath it, a third time.
+- Went wrong: the flow has a rule for not knowing, and it was wired only to the date. For every other question an "I do not know" left the field empty, so the next turn asked it again; the one thing she had just said she could not do was the only way past it. And the guard from L80 that keeps a second question out of a message was keyed to one exact sentence, "Would you like more details?", so a message that offered the call instead had the question stapled on underneath.
+- Rule: not knowing is an answer to any question. It is kept as theirs ("To decide on the call"), the question is never put again, and the flow moves on — here, straight to the call. The guard keys on what the message is doing: a question is never added under our own words offering the call or telling them they need not decide now.
+- Test: Shefali (L146)
+- Commit: pending
+
