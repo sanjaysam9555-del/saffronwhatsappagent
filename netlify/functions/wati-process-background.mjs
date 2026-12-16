@@ -24,6 +24,7 @@ import { isRepeatOut, isNearRepeat, oneEmoji, paragraphs, askedUs, continuesQues
 import { checkOutgoing, questionAlreadyOpen } from "../../lib/guard.mjs";
 import { brainMode, brainTurn } from "../../lib/brain.mjs";
 import { getOffer } from "../../lib/offer.mjs";
+import { callStepGate, markSenders } from "../../lib/decide.mjs";
 import { answeredByChat, readKey } from "../../lib/dupe.mjs";
 import { withoutCurrent } from "../../lib/igapi.mjs";
 import { newState, advance, pendingQuestion, serviceLine, ORDER, doneContext, applyAfter, CORRECTION } from "../../lib/qualify.mjs";
@@ -565,6 +566,19 @@ const runGated = async (req) => {
         if (await allow(`reply:${waId}:open`, 6 * HOUR)) { await agentSend(greetingText(who)); await incr("open_greetings"); }
         else await toHuman("who-is-this", false);
         return ok();
+      }
+      // CLAUDE DECIDES FIRST, step one: the call step (L147, Aadya). While the call question or a list of times is open, nothing goes
+      // out unless Claude, having read the whole chat, chose it. A thank-you is not a choice; "I'm travelling" is a no; a person from
+      // the team writing means silence.
+      if (["call", "slots"].includes(q.stage) && !dupAnswered) {
+        const g = await callStepGate({ channel: "WhatsApp", name: who, text, q, offer: await getOffer(), standing: c.humanSpoke ? "a person from our team has been handling this chat" : "",
+          history: markSenders((await getRecentMessages(waId, 30)) || [], c.sentLog || []) });
+        console.log(`decide: wa ${waId} ${g.kind}${g.chose ? ` (${g.chose})` : ""}${g.why ? ` [${g.why}]` : ""}: ${g.read || ""}${g.notes?.length ? ` | refused: ${g.notes.join("; ")}` : ""}`);
+        await incr(`decide_${g.kind}`);
+        if (g.kind === "quiet") return ok("quiet");
+        if (g.kind === "team") { if (g.q) await saveContact(waId, { q: g.q }); await toHuman(g.reason, false); return ok(); }
+        if (g.kind === "send") { await saveContact(waId, { q: g.q }); await agentSend(g.text); if (g.team) await toHuman(g.reason, false); return ok(); }
+        if (g.pre) await agentSend(g.pre); // their question is answered first; the booking code below then carries out what Claude chose
       }
       // Read first: Claude reads the recent chat, what we hold and the newest message before any rule answers.
       // Short replies in the booking steps ("2", "ok") need no reading.

@@ -3808,3 +3808,37 @@ test("Aadya (L147): last round — a welcome on the first reply, the fee answer 
   const rows = await replay({ name: "Aastha", standing: "a person from our team has been handling this chat", history: [{ from: "customer", text: "Like this combination!" }], decideFn: async (a) => { got = a; return { known: {}, actions: [{ do: "answer", words: "Thank you for sharing these." }] }; } });
   assert.match(got.standing, /handling this chat/); assert.ok(!/Welcome to Saffron/.test(rows[0].text));
 });
+
+test("Aadya (L147): live in the call step — nothing goes out unless Claude chose it", async () => {
+  const { callStepGate } = await import("../lib/decide.mjs");
+  const { readFileSync } = await import("node:fs");
+  const fields = { occasion: "Wedding", date: "Early December 2027", location: "Tijara", guests: "Around 250", requirement: "Planning" };
+  const q = { stage: "call", lang: "en", fields, notes: "" };
+  const gate = (d, over = {}) => callStepGate({ name: "Aadya", text: "x", history: [{ from: "us", text: "Would you prefer a Google Meet video call or a phone call?" }, { from: "customer", text: "x" }], q, decideFn: async () => ({ known: fields, ...d }), ...over });
+  // "I'm travelling won't be able to get on a call but I wanted … your fees and what all you cover"
+  const a = await gate({ read: "cannot call, wants fees", call: "declined", actions: [{ do: "answer_inclusions" }, { do: "offer_call" }] });
+  assert.equal(a.kind, "send"); assert.match(a.text, /Full Wedding Planning/); assert.ok(!/Google Meet/.test(a.text));
+  assert.equal(a.q.stage, "done", "the call step is closed: the question cannot come round again"); assert.equal(a.q.callDeclined, true); assert.equal(a.team, true);
+  // "Okay thank you" / "Great thank you": nothing, and never a list of times
+  assert.equal((await gate({ call: "declined", actions: [{ do: "stay_quiet" }] })).kind, "quiet");
+  assert.equal((await gate({ call: "wanted", call_kind: "", actions: [{ do: "send_times" }] })).kind, "quiet", "times without a choice of Meet or phone become the call question, which was already asked once");
+  // a real choice moves forward, and the booking code carries it out
+  assert.equal((await gate({ call: "wanted", call_kind: "phone", actions: [{ do: "send_times", when: "morning" }] })).kind, "proceed");
+  assert.equal((await gate({ call: "wanted", actions: [{ do: "book_time", when: "1" }] }, { q: { ...q, stage: "slots" } })).kind, "proceed");
+  // a question in the call step is answered, and the call question is not put again under it
+  const ans = await gate({ call: "not_raised", actions: [{ do: "share_contact" }, { do: "offer_call" }] });
+  assert.equal(ans.kind, "send"); assert.match(ans.text, /info@saffroncollective\.in/); assert.equal(ans.q.stage, "call");
+  // a person from the team is answering: silence, or the team is told when there is something to answer
+  assert.equal((await gate({ team_is_answering: true, actions: [{ do: "offer_call" }] })).kind, "quiet");
+  assert.equal((await gate({ team_is_answering: true, needs_reply: true, actions: [{ do: "answer", words: "x" }] })).kind, "team");
+  // Claude cannot be reached, or the switch is off: the old flow runs and says why
+  assert.match((await gate({}, { decideFn: async () => ({ failed: "http 429" }) })).why, /429/);
+  process.env.DECIDE_FIRST = "off";
+  try { assert.equal((await gate({ actions: [{ do: "stay_quiet" }] })).kind, "proceed"); } finally { delete process.env.DECIDE_FIRST; }
+  // both handlers ask the gate before their own call-step code
+  for (const f of ["wati-process-background", "ig-process-background"]) {
+    const src = readFileSync(new URL(`../netlify/functions/${f}.mjs`, import.meta.url), "utf8");
+    const gateAt = src.indexOf("await callStepGate("), flowAt = src.indexOf("const cr = await consultTurn(q, text, consultDeps)");
+    assert.ok(gateAt > 0 && gateAt < flowAt, `${f}: the gate comes before the booking code`);
+  }
+});

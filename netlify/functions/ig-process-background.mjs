@@ -9,6 +9,7 @@ import { guidesFor, guideText, readingFor } from "../../lib/guides.mjs";
 import { numberFromChat, extractPhone } from "../../lib/phone.mjs";
 import { brainMode, brainTurn } from "../../lib/brain.mjs";
 import { getOffer } from "../../lib/offer.mjs";
+import { callStepGate } from "../../lib/decide.mjs";
 import { sendTemplateMessage } from "../../lib/wati.mjs";
 import { callBookedParams } from "../../lib/leadfields.mjs";
 import { recordQuestion, answerFromPlaybook, logExchange } from "../../lib/playbook.mjs";
@@ -619,6 +620,16 @@ const runGated = async (req) => {
       if (await allow(`igreply:${sid}:open`, 6 * HOUR)) { await send(greetingText(who)); await incr("ig_open_greetings"); }
       else await toHuman("who-is-this", false);
       return ok();
+    }
+    // CLAUDE DECIDES FIRST, step one: the call step (L147, Aadya). The same gate as on WhatsApp.
+    if (["call", "slots"].includes(q.stage)) {
+      const g = await callStepGate({ channel: "Instagram", name: who, text, q, offer: await getOffer(), history: [...(await chatHistory(text)), { from: "customer", text }] });
+      console.log(`decide: ig ${sid} ${g.kind}${g.chose ? ` (${g.chose})` : ""}${g.why ? ` [${g.why}]` : ""}: ${g.read || ""}${g.notes?.length ? ` | refused: ${g.notes.join("; ")}` : ""}`);
+      await incr(`decide_${g.kind}`);
+      if (g.kind === "quiet") return ok();
+      if (g.kind === "team") { if (g.q) await saveIg(sid, { q: g.q }); await toHuman(g.reason, false); return ok(); }
+      if (g.kind === "send") { await saveIg(sid, { q: g.q }); await send(g.text); if (g.team) await toHuman(g.reason, false); return ok(); }
+      if (g.pre) await send(g.pre);
     }
     // Read first: Claude reads the recent chat, what we hold and the newest message before any rule answers.
     // Short replies in the booking steps ("2", "ok") need no reading.
