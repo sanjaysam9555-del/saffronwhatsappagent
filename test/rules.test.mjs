@@ -3753,3 +3753,36 @@ test("Aadya (L147): a decision that does not come back says why, and has room to
     assert.match(rows[0].failed, /http 429/, "the replay shows the reason instead of a blank");
   } finally { globalThis.fetch = realFetch; if (key === undefined) delete process.env.ANTHROPIC_API_KEY; else process.env.ANTHROPIC_API_KEY = key; }
 });
+
+test("Aadya (L147): what the first replay got wrong — the offer, the order, repeats, reactions, a picked time, a cut-off message", async () => {
+  const { settle, render, replay, isReaction, ACTIONS } = await import("../lib/decide.mjs");
+  const { readFileSync } = await import("node:fs");
+  for (const a of ["share_offer", "book_time", "move_call"]) assert.ok(ACTIONS[a], `${a} is on the menu`);
+  const offer = { text: "It is a full heritage venue: a 250-year-old haveli with 52 rooms and 40 luxury tents.", when: "Leads who ask about the venue" };
+  // Shefali's first message asked about the venue: the offer goes out, then one question, in order
+  const d1 = { known: {}, call: "not_raised", actions: [{ do: "share_offer" }, { do: "ask_next", field: "guests" }] };
+  const p1 = settle(d1, { channel: "Instagram" });
+  assert.equal(p1.actions[1].field, "occasion", "details are asked in order, not the one Claude happened to pick");
+  assert.match(render(d1, p1, { offer }).text, /250-year-old haveli[\s\S]*\?/);
+  // her "what is the difference?": the explanation stays, only the paragraph that asked a second question goes
+  const d2 = { known: { occasion: "Wedding", date: "Nov-Dec 2027", location: "Rishikesh", guests: "250-300" }, actions: [{ do: "ask_next", field: "requirement", words: "With full planning our team looks after your wedding from day one. Decor and styling is the creative side.\n\nWhich feels closer to what you need?" }] };
+  const t2 = render(d2, settle(d2)).text;
+  assert.match(t2, /With full planning our team looks after/); assert.equal((t2.match(/\?/g) || []).length, 1);
+  // fees and what we cover together: once, not two long blocks; and nothing already said in the chat is said again
+  const d3 = { known: { requirement: "Planning" }, call: "declined", actions: [{ do: "answer_fees" }, { do: "answer_inclusions" }] };
+  assert.deepEqual(settle(d3).actions.map((a) => a.do), ["answer_inclusions"]);
+  const fees = render({ known: {} }, { actions: [{ do: "answer_fees" }] }, { text: "charges" }).text;
+  const again = render({ known: {} }, { actions: [{ do: "answer_fees" }] }, { text: "charges", said: fees.split(/\n\n+/) });
+  assert.equal(again.send, false); assert.equal(again.repeated, 1);
+  // "1" picks a time we offered; "can we do it 3:30 today?" moves a booked call; "call me in the morning" keeps the morning
+  assert.match(render({ known: {} }, { actions: [{ do: "book_time", when: "Mon, 14 Dec, 3:30 pm" }] }).text, /books "Mon, 14 Dec, 3:30 pm"/);
+  assert.match(render({ known: {} }, { actions: [{ do: "move_call", when: "3:30 today" }] }).text, /moves the call to "3:30 today"/);
+  assert.match(render({ known: {} }, settle({ known: {}, call: "wanted", call_kind: "phone", actions: [{ do: "send_times", when: "morning" }] })).text, /open times for "morning"/);
+  // an emoji reaction is not a turn and is never shown to Claude
+  assert.ok(isReaction({ text: "[2]" }) && !isReaction({ text: "2" }) && !isReaction({ text: "[media]" }));
+  const seen = [];
+  const rows = await replay({ history: [{ from: "customer", text: "Chrges" }, { from: "us", text: "fees…" }, { from: "customer", text: "[2]" }], decideFn: async ({ history }) => { seen.push(history.map((m) => m.text)); return { known: {}, actions: [{ do: "stay_quiet" }] }; } });
+  assert.equal(rows.length, 1, "the reaction is not a turn to answer"); assert.ok(!seen.flat().includes("[2]"));
+  // and a long message reaches Claude whole
+  assert.match(readFileSync(new URL("../lib/wati.mjs", import.meta.url), "utf8"), /String\(m\.text \?\? ""\)\.slice\(0, 1500\)/);
+});
