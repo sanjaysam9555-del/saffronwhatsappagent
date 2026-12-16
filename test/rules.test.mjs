@@ -3838,7 +3838,45 @@ test("Aadya (L147): live in the call step — nothing goes out unless Claude cho
   // both handlers ask the gate before their own call-step code
   for (const f of ["wati-process-background", "ig-process-background"]) {
     const src = readFileSync(new URL(`../netlify/functions/${f}.mjs`, import.meta.url), "utf8");
-    const gateAt = src.indexOf("await callStepGate("), flowAt = src.indexOf("const cr = await consultTurn(q, text, consultDeps)");
+    const gateAt = src.indexOf("await leadGate("), flowAt = src.indexOf("const cr = await consultTurn(q, text, consultDeps)");
     assert.ok(gateAt > 0 && gateAt < flowAt, `${f}: the gate comes before the booking code`);
+  }
+});
+
+test("Aadya (L147): Claude decides first at every stage — details, summary, call, and after booking", async () => {
+  const { leadGate } = await import("../lib/decide.mjs");
+  const { claimOnce, sendKey } = await import("../lib/state.mjs");
+  const { readFileSync } = await import("node:fs");
+  const fields = { occasion: "Wedding", date: "Nov-Dec 2027", location: "Rishikesh", guests: "250-300" };
+  const run = (stage, d, extra = {}) => leadGate({ name: "Shefali", text: "x", history: [{ from: "customer", text: "x" }], q: { stage, lang: "en", fields, notes: "", ...extra }, decideFn: async (a) => { run.saw = a.standing; return { known: fields, ...d }; } });
+  // DETAILS: "I am not sure of it right now" — the flow carries on, told that this detail is theirs to decide later
+  const a = await run("asking", { undecided: ["requirement"], actions: [{ do: "send_summary" }] }, { asked: "requirement" });
+  assert.equal(a.kind, "proceed"); assert.deepEqual(a.undecided, ["requirement"]); assert.equal(a.pre, "", "while details are collected the stage's own code answers and asks in one message");
+  assert.match(run.saw, /last asked for: requirement/);
+  // a bare "ok" while we wait for a detail: nothing; a person from the team answering: nothing
+  assert.equal((await run("asking", { actions: [{ do: "stay_quiet" }] })).kind, "quiet");
+  assert.equal((await run("asking", { team_is_answering: true, actions: [{ do: "ask_next", field: "requirement" }] })).kind, "quiet");
+  // SUMMARY: they confirm, Claude invites them to the call, the flow sends the invitation; they say they cannot call, the step closes
+  assert.equal((await run("confirm", { call: "not_raised", actions: [{ do: "offer_call" }] })).kind, "proceed");
+  const no = await run("confirm", { call: "declined", actions: [{ do: "continue_in_chat", words: "That is absolutely fine, please share whatever you like here." }] });
+  assert.equal(no.kind, "send"); assert.equal(no.q.stage, "done"); assert.equal(no.team, true);
+  // AFTER BOOKING: "Okay!" gets nothing; "Chrges" gets the fees and the chat stays as it is; "can we do 3:30 today?" goes to the code that moves calls
+  const booked = { callBooked: { label: "Mon, 14 Dec, 3:30 pm", eventId: "ev1" } };
+  assert.equal((await run("done", { call: "booked", actions: [{ do: "stay_quiet" }] }, booked)).kind, "quiet");
+  assert.match(run.saw, /a call with our Founders is booked for Mon, 14 Dec, 3:30 pm/);
+  const fees = await run("done", { call: "booked", actions: [{ do: "answer_fees" }] }, booked);
+  assert.equal(fees.kind, "send"); assert.match(fees.text, /flat fee/); assert.equal(fees.q.stage, "done");
+  assert.equal((await run("done", { call: "booked", actions: [{ do: "move_call", when: "3:30 today" }] }, booked)).kind, "proceed");
+  // ONE COPY: the same words to the same person in the same minute are one message; a different minute or person is another
+  const t = Date.parse("2026-12-16T14:43:10Z");
+  assert.equal(sendKey("919650082667", "Hello Aadya,\n\nWelcome!", t), sendKey("919650082667", "hello aadya,  welcome!", t + 30_000));
+  assert.notEqual(sendKey("919650082667", "Hello", t), sendKey("919650082667", "Hello", t + 61_000));
+  assert.notEqual(sendKey("919650082667", "Hello", t), sendKey("919990003850", "Hello", t));
+  assert.equal(typeof (await claimOnce(`test:${t}`)), "boolean");
+  for (const f of ["wati-process-background", "ig-process-background"]) {
+    const src = readFileSync(new URL(`../netlify/functions/${f}.mjs`, import.meta.url), "utf8");
+    assert.equal((src.match(/await leadGate\(/g) || []).length, 2, `${f}: one gate for the open stages, one for a finished chat`);
+    assert.match(src, /claimOnce\(sendKey\(/, `${f}: a message is claimed before it is sent`);
+    assert.ok(src.indexOf("await leadGate(") < src.indexOf("brainTurn("), `${f}: the gate comes before the brain and the flow`);
   }
 });

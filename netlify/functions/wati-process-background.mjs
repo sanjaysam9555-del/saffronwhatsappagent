@@ -24,7 +24,9 @@ import { isRepeatOut, isNearRepeat, oneEmoji, paragraphs, askedUs, continuesQues
 import { checkOutgoing, questionAlreadyOpen } from "../../lib/guard.mjs";
 import { brainMode, brainTurn } from "../../lib/brain.mjs";
 import { getOffer } from "../../lib/offer.mjs";
-import { callStepGate, markSenders } from "../../lib/decide.mjs";
+import { leadGate, markSenders } from "../../lib/decide.mjs";
+import { UNDECIDED } from "../../lib/qualify.mjs";
+import { claimOnce, sendKey } from "../../lib/state.mjs";
 import { answeredByChat, readKey } from "../../lib/dupe.mjs";
 import { withoutCurrent } from "../../lib/igapi.mjs";
 import { newState, advance, pendingQuestion, serviceLine, ORDER, doneContext, applyAfter, CORRECTION } from "../../lib/qualify.mjs";
@@ -189,6 +191,8 @@ const runGated = async (req) => {
         return;
       }
     }
+    // One copy, whatever else is running: the store refuses a second claim on the same words to the same person in the same minute (L147).
+    if (!repeatOk && !(await claimOnce(sendKey(waId, msg)))) { console.log(`${waId}: the same message is already going out from another run; not sent twice`); await incr("duplicates_stopped"); return; }
     await logExchange({ channel: "WhatsApp", contact: `+${waId}`, lead: text, agent: msg });
     await saveContact(waId, { agentSent: Date.now(), lastOut: Date.now(), lastOutText: String(msg).slice(0, 600) });
     return sendSessionMessage(waId, msg);
@@ -450,6 +454,15 @@ const runGated = async (req) => {
 
     // 3b. The chat is finished (call booked, declined, ...). Whatever they send now is answered in context by Claude, like a person would.
     if (!c.humanSpoke && !c.esc && !isVendor && c.q?.stage === "done") {
+      { // CLAUDE DECIDES FIRST here too (L147): a booked or finished chat is answered only by what Claude chose from the whole chat
+        const g = await leadGate({ channel: "WhatsApp", name: who, text, q: c.q, offer: await getOffer(), history: markSenders((await getRecentMessages(waId, 30)) || [], c.sentLog || []) });
+        console.log(`decide: wa ${waId} [done] ${g.kind}${g.chose ? ` (${g.chose})` : ""}${g.why ? ` [${g.why}]` : ""}: ${g.read || ""}${g.notes?.length ? ` | refused: ${g.notes.join("; ")}` : ""}`);
+        await incr(`decide_${g.kind}`);
+        if (g.kind === "quiet") return ok("quiet");
+        if (g.kind === "team") { await toHuman(g.reason, false); return ok(); }
+        if (g.kind === "send") { await saveContact(waId, { q: g.q }); await agentSend(g.text); if (g.team) await toHuman(g.reason, false); return ok(); }
+        if (g.pre) await agentSend(g.pre);
+      }
       if (inclQ && (await allow(`guide:${waId}:inclusions`, 6 * HOUR))) { await agentSend(inclusionsAnswer(text)); await incr("inclusions_answered"); return ok(); } // what is included: the website's own answer
       if (packageQ && (await allow(`pkg:${waId}`, 6 * HOUR))) { await agentSend(packageReply(c.q)); await incr("package_clarified"); return ok(); } // which package do they mean (L74)
       if (c.q.callBooked?.eventId && calendarEnabled()) {
@@ -534,6 +547,20 @@ const runGated = async (req) => {
         if (yes || no) { q.dupResolved = true; delete q.cand; dupAnswered = true; }
       }
 
+      // CLAUDE DECIDES FIRST (L147, Aadya): while details are being collected, at the summary, and through the call step, nothing goes
+      // out unless Claude, having read the whole chat, chose it. A thank-you is not a choice; "I'm travelling" is a no; "I'm not sure"
+      // is an answer; a person from the team writing means silence. The stage's own code below runs only on "proceed".
+      if (["asking", "confirm", "call", "slots"].includes(q.stage) && !dupAnswered && !firstTouch) {
+        const g = await leadGate({ channel: "WhatsApp", name: who, text, q, offer: await getOffer(), standing: c.humanSpoke ? "a person from our team has been handling this chat" : "",
+          history: markSenders((await getRecentMessages(waId, 30)) || [], c.sentLog || []) });
+        console.log(`decide: wa ${waId} [${q.stage}] ${g.kind}${g.chose ? ` (${g.chose})` : ""}${g.why ? ` [${g.why}]` : ""}: ${g.read || ""}${g.notes?.length ? ` | refused: ${g.notes.join("; ")}` : ""}`);
+        await incr(`decide_${g.kind}`);
+        if (g.kind === "quiet") return ok("quiet");
+        if (g.kind === "team") { if (g.q) await saveContact(waId, { q: g.q }); await toHuman(g.reason, false); return ok(); }
+        if (g.kind === "send") { await saveContact(waId, { q: g.q }); await agentSend(g.text); if (g.team) await toHuman(g.reason, false); return ok(); }
+        for (const k of g.undecided || []) if (!q.fields[k]) q = { ...q, fields: { ...q.fields, [k]: UNDECIDED } }; // "I am not sure": their answer, never asked again
+        if (g.pre) await agentSend(g.pre); // in the call step their question is answered first; the booking code below then carries out what Claude chose
+      }
       const asking = q.stage === "new" || q.stage === "asking";
       // The brain (L128), behind BRAIN_MODE and BRAIN_CHANNELS: one Claude call reads the whole chat and writes the reply; the code only checks it. Anything it routes
       // away (a call to book, a complaint) and any failure fall through to the question flow below, unchanged. The number is already known on WhatsApp.
@@ -566,19 +593,6 @@ const runGated = async (req) => {
         if (await allow(`reply:${waId}:open`, 6 * HOUR)) { await agentSend(greetingText(who)); await incr("open_greetings"); }
         else await toHuman("who-is-this", false);
         return ok();
-      }
-      // CLAUDE DECIDES FIRST, step one: the call step (L147, Aadya). While the call question or a list of times is open, nothing goes
-      // out unless Claude, having read the whole chat, chose it. A thank-you is not a choice; "I'm travelling" is a no; a person from
-      // the team writing means silence.
-      if (["call", "slots"].includes(q.stage) && !dupAnswered) {
-        const g = await callStepGate({ channel: "WhatsApp", name: who, text, q, offer: await getOffer(), standing: c.humanSpoke ? "a person from our team has been handling this chat" : "",
-          history: markSenders((await getRecentMessages(waId, 30)) || [], c.sentLog || []) });
-        console.log(`decide: wa ${waId} ${g.kind}${g.chose ? ` (${g.chose})` : ""}${g.why ? ` [${g.why}]` : ""}: ${g.read || ""}${g.notes?.length ? ` | refused: ${g.notes.join("; ")}` : ""}`);
-        await incr(`decide_${g.kind}`);
-        if (g.kind === "quiet") return ok("quiet");
-        if (g.kind === "team") { if (g.q) await saveContact(waId, { q: g.q }); await toHuman(g.reason, false); return ok(); }
-        if (g.kind === "send") { await saveContact(waId, { q: g.q }); await agentSend(g.text); if (g.team) await toHuman(g.reason, false); return ok(); }
-        if (g.pre) await agentSend(g.pre); // their question is answered first; the booking code below then carries out what Claude chose
       }
       // Read first: Claude reads the recent chat, what we hold and the newest message before any rule answers.
       // Short replies in the booking steps ("2", "ok") need no reading.

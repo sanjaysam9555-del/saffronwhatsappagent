@@ -9,7 +9,9 @@ import { guidesFor, guideText, readingFor } from "../../lib/guides.mjs";
 import { numberFromChat, extractPhone } from "../../lib/phone.mjs";
 import { brainMode, brainTurn } from "../../lib/brain.mjs";
 import { getOffer } from "../../lib/offer.mjs";
-import { callStepGate } from "../../lib/decide.mjs";
+import { leadGate } from "../../lib/decide.mjs";
+import { UNDECIDED } from "../../lib/qualify.mjs";
+import { claimOnce, sendKey } from "../../lib/state.mjs";
 import { sendTemplateMessage } from "../../lib/wati.mjs";
 import { callBookedParams } from "../../lib/leadfields.mjs";
 import { recordQuestion, answerFromPlaybook, logExchange } from "../../lib/playbook.mjs";
@@ -190,6 +192,7 @@ const runGated = async (req) => {
         return;
       }
     }
+    if (!repeatOk && !(await claimOnce(sendKey(sid, msg)))) { console.log(`ig ${sid}: the same message is already going out from another run; not sent twice`); await incr("duplicates_stopped"); return; } // L147
     await logExchange({ channel: "Instagram", contact: label, lead: text, agent: msg });
     await addIgHistory(sid, "us", msg);
     for (const part of chunk(msg)) { await sendInstagramText(sid, part, { username }); await sleep(400); }
@@ -485,6 +488,15 @@ const runGated = async (req) => {
 
     // The chat is finished (call booked, declined, ...). Whatever they send now is answered in context by Claude, like a person would.
     if (!isVendor && c.q?.stage === "done") {
+      { // CLAUDE DECIDES FIRST here too (L147)
+        const g = await leadGate({ channel: "Instagram", name: who, text, q: c.q, offer: await getOffer(), history: [...(await chatHistory(text)), { from: "customer", text }] });
+        console.log(`decide: ig ${sid} [done] ${g.kind}${g.chose ? ` (${g.chose})` : ""}${g.why ? ` [${g.why}]` : ""}: ${g.read || ""}${g.notes?.length ? ` | refused: ${g.notes.join("; ")}` : ""}`);
+        await incr(`decide_${g.kind}`);
+        if (g.kind === "quiet") return ok();
+        if (g.kind === "team") { await toHuman(g.reason, false); return ok(); }
+        if (g.kind === "send") { await saveIg(sid, { q: g.q }); await send(g.text); if (g.team) await toHuman(g.reason, false); return ok(); }
+        if (g.pre) await send(g.pre);
+      }
       if (inclQ && (await allow(`igguide:${sid}:inclusions`, 6 * HOUR))) { await send(inclusionsAnswer(text)); await incr("inclusions_answered"); return ok(); } // what is included: the website's own answer
       if (packageQ && (await allow(`igpkg:${sid}`, 6 * HOUR))) { await send(packageReply(c.q)); await incr("package_clarified"); return ok(); } // which package do they mean (L74)
       if (c.q.callBooked?.eventId && calendarEnabled()) {
@@ -586,6 +598,17 @@ const runGated = async (req) => {
     let q = c.q || newState({}, "Instagram", "instagram");
     if (c.greeted && !q.greeted) q = { ...q, greeted: true };
     if (c.refShared && !q.refNoted) q = { ...q, refNoted: true, notes: [q.notes, REF_NOTE].filter(Boolean).join(" / ") };
+    // CLAUDE DECIDES FIRST (L147, Aadya): the same gate as on WhatsApp, for the details, the summary and the call step.
+    if (["asking", "confirm", "call", "slots"].includes(q.stage) && !firstTouch) {
+      const g = await leadGate({ channel: "Instagram", name: who, text, q, offer: await getOffer(), history: [...(await chatHistory(text)), { from: "customer", text }] });
+      console.log(`decide: ig ${sid} [${q.stage}] ${g.kind}${g.chose ? ` (${g.chose})` : ""}${g.why ? ` [${g.why}]` : ""}: ${g.read || ""}${g.notes?.length ? ` | refused: ${g.notes.join("; ")}` : ""}`);
+      await incr(`decide_${g.kind}`);
+      if (g.kind === "quiet") return ok();
+      if (g.kind === "team") { if (g.q) await saveIg(sid, { q: g.q }); await toHuman(g.reason, false); return ok(); }
+      if (g.kind === "send") { await saveIg(sid, { q: g.q }); await send(g.text); if (g.team) await toHuman(g.reason, false); return ok(); }
+      for (const k of g.undecided || []) if (!q.fields[k]) q = { ...q, fields: { ...q.fields, [k]: UNDECIDED } };
+      if (g.pre) await send(g.pre);
+    }
     const asking = q.stage === "new" || q.stage === "asking";
     const ph0 = extractPhone(text);
     // The brain (L128), behind BRAIN_MODE: one Claude call reads the whole chat and writes the reply; the code only checks it. Anything it routes away
@@ -620,16 +643,6 @@ const runGated = async (req) => {
       if (await allow(`igreply:${sid}:open`, 6 * HOUR)) { await send(greetingText(who)); await incr("ig_open_greetings"); }
       else await toHuman("who-is-this", false);
       return ok();
-    }
-    // CLAUDE DECIDES FIRST, step one: the call step (L147, Aadya). The same gate as on WhatsApp.
-    if (["call", "slots"].includes(q.stage)) {
-      const g = await callStepGate({ channel: "Instagram", name: who, text, q, offer: await getOffer(), history: [...(await chatHistory(text)), { from: "customer", text }] });
-      console.log(`decide: ig ${sid} ${g.kind}${g.chose ? ` (${g.chose})` : ""}${g.why ? ` [${g.why}]` : ""}: ${g.read || ""}${g.notes?.length ? ` | refused: ${g.notes.join("; ")}` : ""}`);
-      await incr(`decide_${g.kind}`);
-      if (g.kind === "quiet") return ok();
-      if (g.kind === "team") { if (g.q) await saveIg(sid, { q: g.q }); await toHuman(g.reason, false); return ok(); }
-      if (g.kind === "send") { await saveIg(sid, { q: g.q }); await send(g.text); if (g.team) await toHuman(g.reason, false); return ok(); }
-      if (g.pre) await send(g.pre);
     }
     // Read first: Claude reads the recent chat, what we hold and the newest message before any rule answers.
     // Short replies in the booking steps ("2", "ok") need no reading.
