@@ -3786,3 +3786,25 @@ test("Aadya (L147): what the first replay got wrong — the offer, the order, re
   // and a long message reaches Claude whole
   assert.match(readFileSync(new URL("../lib/wati.mjs", import.meta.url), "utf8"), /String\(m\.text \?\? ""\)\.slice\(0, 1500\)/);
 });
+
+test("Aadya (L147): last round — a welcome on the first reply, the fee answer by what they want, records, and the team told", async () => {
+  const { settle, render, replay, ACTIONS } = await import("../lib/decide.mjs");
+  assert.ok(ACTIONS.leave_to_team);
+  // the first reply opens with the welcome, once; later replies do not
+  const d = { known: { occasion: "Wedding" }, actions: [{ do: "answer_inclusions" }, { do: "ask_next", field: "date" }] };
+  const first = render(d, settle(d), { name: "Aadya", first: true }).text;
+  assert.match(first, /^Hello Aadya,\n\nWelcome to Saffron Collective!/); assert.match(first, /Full Wedding Planning/);
+  assert.ok(!/^Hello/.test(render(d, settle(d), { name: "Aadya" }).text));
+  // "planning and coordination" in her message no longer picks the day-coordination package
+  const all = render({ known: {} }, { actions: [{ do: "answer_inclusions" }] }, { text: "overall planning and coordination" }).text;
+  assert.match(all, /Full Wedding Planning[\s\S]*Partial Planning[\s\S]*Wedding Day Coordination/);
+  // a new question in a chat our team is handling: nothing is sent, and the team is told
+  const p = settle({ known: {}, team_is_answering: true, needs_reply: true, actions: [{ do: "answer", words: "Here are the next steps." }] });
+  assert.deepEqual(p.actions.map((a) => a.do), ["leave_to_team"]);
+  const out = render({}, p); assert.equal(out.send, false); assert.equal(out.handover, true);
+  assert.deepEqual(settle({ known: {}, team_is_answering: true, actions: [{ do: "offer_call" }] }).actions.map((a) => a.do), ["stay_quiet"]);
+  // what our records say reaches Claude, and someone on record is not welcomed as new
+  let got = null;
+  const rows = await replay({ name: "Aastha", standing: "a person from our team has been handling this chat", history: [{ from: "customer", text: "Like this combination!" }], decideFn: async (a) => { got = a; return { known: {}, actions: [{ do: "answer", words: "Thank you for sharing these." }] }; } });
+  assert.match(got.standing, /handling this chat/); assert.ok(!/Welcome to Saffron/.test(rows[0].text));
+});
