@@ -1216,5 +1216,5 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: Claude read every message correctly. The flow decided what happened next, and the flow only listens through patterns: "won't be able to get on a call" matched none, so the call step stayed open. About forty places in the WhatsApp handler can send without Claude having chosen the message, and Claude's own step was told to stand aside for anything about a call. Every earlier fix widened one pattern.
 - Rule: Claude decides first (lib/decide.mjs). It is given the whole chat, says what it read, and picks one or two actions from the menu of approved messages; the code carries out only that, with the fixed words and facts, and refuses a choice that contradicts the reading (a call offered to someone who declined one, times sent without a choice of Meet or phone, a detail asked that was given or left undecided, anything at all while a person from the team is answering). This entry adds the decision step and the owner's replay check (preview_decisions), which sends nothing; the handlers are moved onto it step by step after Swati has seen the replays. The agent now holds our email (TEAM_EMAIL).
 - Test: Aadya (L147)
-- Commit: pending
+- Commit: a253b47
 
