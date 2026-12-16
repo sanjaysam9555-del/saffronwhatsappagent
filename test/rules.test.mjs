@@ -3696,3 +3696,45 @@ test("Shefali (L146): not knowing is an answer, and the question we excused them
   const kept = String(out?.msg ?? "");
   assert.ok(/no need to decide/.test(kept) && !/full planning, decoration only, or both/i.test(kept), "the excuse stays, the question goes");
 });
+
+test("Aadya (L147): Claude decides first, and the code holds the choice to the reading", async () => {
+  const { settle, render, replay, markSenders } = await import("../lib/decide.mjs");
+  const { TEAM_EMAIL, contactFull } = await import("../lib/facts.mjs");
+  assert.equal(TEAM_EMAIL, "info@saffroncollective.in"); assert.match(contactFull(), /info@saffroncollective\.in/);
+  const known = { occasion: "Wedding", date: "Early December 2027", location: "Tijara", guests: "Around 250", requirement: "Planning" };
+  // "I'm travelling won't be able to get on a call but I wanted a general idea of your fees and what all you cover"
+  const travelling = { read: "She cannot take a call and wants fees and what we cover.", known, call: "declined", actions: [{ do: "answer_inclusions" }, { do: "offer_call", words: "" }] };
+  const p1 = settle(travelling);
+  assert.deepEqual(p1.actions.map((a) => a.do), ["answer_inclusions"], "the call is not offered to someone who said she cannot take one");
+  assert.ok(p1.notes.some((n) => /cannot take a call/.test(n)));
+  // "Great thank you" is not a choice of Google Meet: no times
+  const p2 = settle({ known, call: "wanted", call_kind: "", actions: [{ do: "send_times" }] });
+  assert.deepEqual(p2.actions.map((a) => a.do), ["offer_call"]);
+  // a person from the team is answering: nothing goes out, whatever was chosen
+  const p3 = settle({ known, team_is_answering: true, actions: [{ do: "offer_call" }] });
+  assert.equal(render({ known }, p3).send, false);
+  // a detail they left undecided is never asked; with nothing else missing the summary goes instead (Shefali, L146)
+  const shefali = { known: { ...known, requirement: "" }, undecided: ["requirement"], call: "not_raised", actions: [{ do: "ask_next", field: "requirement", words: "That is perfectly fine." }] };
+  const p4 = settle(shefali);
+  assert.deepEqual(p4.actions.map((a) => a.do), ["send_summary"]);
+  const out4 = render(shefali, p4, { name: "Shefali" });
+  assert.ok(!/full planning, decoration only, or both/i.test(out4.text)); assert.match(out4.text, /To decide on the call/);
+  // one question to a message, and her email question gets the email
+  assert.equal(settle({ known: {}, actions: [{ do: "ask_next", field: "date" }, { do: "offer_call" }] }).actions.length, 1);
+  assert.match(render({ known }, { actions: [{ do: "share_contact" }] }).text, /info@saffroncollective\.in/);
+  // words that carry a call question are dropped for someone who declined the call; figures never pass
+  const cont = render({ known, call: "declined" }, { actions: [{ do: "continue_in_chat", words: "Of course, please share here.\n\nWould you prefer a Google Meet video call or a phone call?" }] });
+  assert.ok(!/Google Meet/.test(cont.text) && /share here/.test(cont.text));
+  assert.equal(render({ known }, { actions: [{ do: "answer", words: "It starts at ₹3 lakh." }] }).send, false);
+  // the replay: a burst is one turn, the team's lines are marked, and nothing is sent by it
+  const t0 = Date.parse("2026-12-16T14:51:00Z");
+  const hist = markSenders([
+    { from: "customer", text: "Can I send a detailed message or email?", t: t0 },
+    { from: "us", text: "Sure", t: t0 + 5_000 }, { from: "us", text: "Of course, please share here.", t: t0 + 9_000 },
+    { from: "customer", text: "As we haven't finalised many things", t: t0 + 20_000 }, { from: "customer", text: "Great thank you", t: t0 + 25_000 },
+  ], [{ t: t0 + 9_500, text: "Of course, please share here." }]);
+  assert.equal(hist[1].by, "team"); assert.equal(hist[2].by, "agent");
+  const rows = await replay({ channel: "WhatsApp", name: "Aadya", history: hist, decideFn: async ({ history }) => ({ read: `saw ${history.length}`, known, call: "declined", team_is_answering: history.length > 2, actions: [{ do: "offer_call" }] }) });
+  assert.equal(rows.length, 2, "two turns: the burst of two messages is answered once");
+  assert.equal(rows[1].them.length, 2); assert.equal(rows[1].text, "(nothing is sent)");
+});

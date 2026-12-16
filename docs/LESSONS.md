@@ -1210,3 +1210,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Test: Shefali (L146)
 - Commit: c1f3008
 
+## L147 She said she could not take a call, and was asked for one three more times, then sent time slots (Aadya)
+- Date: 2026-12-16
+- Chat: WhatsApp +91 96500 82667, Aadya Nath, a two-day wedding at Tijara for about 250 guests. The welcome went out three times. She wrote "I'm travelling won't be able to get on a call but I wanted to get a general idea of your fees and what all you cover"; the fees went out, then the call question again, then again under an answer to "Can I send a detailed message or email in the meanwhile?", then her "Great thank you" was taken as choosing Google Meet and three time slots were sent, while Swati and Sanjay were answering her by hand. The agent had no email address to give. Swati: "How do we put the flow later and Claude's understanding and approval first?"
+- Went wrong: Claude read every message correctly. The flow decided what happened next, and the flow only listens through patterns: "won't be able to get on a call" matched none, so the call step stayed open. About forty places in the WhatsApp handler can send without Claude having chosen the message, and Claude's own step was told to stand aside for anything about a call. Every earlier fix widened one pattern.
+- Rule: Claude decides first (lib/decide.mjs). It is given the whole chat, says what it read, and picks one or two actions from the menu of approved messages; the code carries out only that, with the fixed words and facts, and refuses a choice that contradicts the reading (a call offered to someone who declined one, times sent without a choice of Meet or phone, a detail asked that was given or left undecided, anything at all while a person from the team is answering). This entry adds the decision step and the owner's replay check (preview_decisions), which sends nothing; the handlers are moved onto it step by step after Swati has seen the replays. The agent now holds our email (TEAM_EMAIL).
+- Test: Aadya (L147)
+- Commit: pending
+

@@ -20,9 +20,9 @@ test("operator connector: speaks the protocol; reads are read-only and every sen
   assert.ok(init.result.capabilities.tools);
   assert.equal(await handleRpc({ jsonrpc: "2.0", method: "notifications/initialized" }, deps), null);
   const list = await handleRpc({ jsonrpc: "2.0", id: 2, method: "tools/list" }, deps);
-  assert.deepEqual(list.result.tools.map((t) => t.name), ["list_chats", "read_chat", "catch_up_start", "catch_up_result", "catch_up_send_status", "catch_up_send", "check_instagram", "backfill_ids", "backfill_ids_result", "save_number", "send_message", "offer_call_times", "answer_lead", "show_offer", "set_offer", "clear_offer", "pause_agent", "resume_agent"]);
+  assert.deepEqual(list.result.tools.map((t) => t.name), ["list_chats", "read_chat", "catch_up_start", "catch_up_result", "catch_up_send_status", "catch_up_send", "check_instagram", "backfill_ids", "backfill_ids_result", "save_number", "send_message", "offer_call_times", "answer_lead", "show_offer", "set_offer", "clear_offer", "preview_decisions", "pause_agent", "resume_agent"]);
   // reads are marked read-only; every tool that can reach a lead or change the agent is marked as a write, so the client asks the owner before each call (L75)
-  for (const t of MCP_TOOLS) assert.equal(t.annotations.readOnlyHint, ["list_chats", "read_chat", "catch_up_start", "catch_up_result", "catch_up_send_status", "check_instagram", "backfill_ids_result", "show_offer"].includes(t.name), t.name);
+  for (const t of MCP_TOOLS) assert.equal(t.annotations.readOnlyHint, ["list_chats", "read_chat", "catch_up_start", "catch_up_result", "catch_up_send_status", "check_instagram", "backfill_ids_result", "show_offer", "preview_decisions"].includes(t.name), t.name);
   assert.ok(!MCP_TOOLS.some((t) => /book|correct/i.test(t.name))); // booking and corrections stay with the WhatsApp orders for now
   assert.equal((await handleRpc({ jsonrpc: "2.0", id: 3, method: "nope" }, deps)).error.code, -32601);
   assert.equal((await handleRpc({ jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "delete_everything" } }, deps)).error.code, -32602);
