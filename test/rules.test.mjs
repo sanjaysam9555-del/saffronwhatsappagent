@@ -3738,3 +3738,18 @@ test("Aadya (L147): Claude decides first, and the code holds the choice to the r
   assert.equal(rows.length, 2, "two turns: the burst of two messages is answered once");
   assert.equal(rows[1].them.length, 2); assert.equal(rows[1].text, "(nothing is sent)");
 });
+
+test("Aadya (L147): a decision that does not come back says why, and has room to be written", async () => {
+  const { decide, replay } = await import("../lib/decide.mjs");
+  const realFetch = globalThis.fetch, key = process.env.ANTHROPIC_API_KEY; process.env.ANTHROPIC_API_KEY = "test";
+  let cap = 0;
+  try {
+    globalThis.fetch = async (_u, init) => { cap = JSON.parse(init.body).max_tokens; return { ok: true, json: async () => ({ stop_reason: "max_tokens", content: [{ type: "text", text: '{"read":"She cannot take a call' }] }) }; };
+    const cut = await decide({ history: [{ from: "customer", text: "hi" }] });
+    assert.equal(cut.failed, "cut off at the token cap"); assert.ok(cap >= 4000, "the reading, the details and the words need room");
+    globalThis.fetch = async () => ({ ok: false, status: 429, text: async () => "slow down" });
+    assert.match((await decide({ history: [] })).failed, /^http 429/);
+    const rows = await replay({ history: [{ from: "customer", text: "hi" }] });
+    assert.match(rows[0].failed, /http 429/, "the replay shows the reason instead of a blank");
+  } finally { globalThis.fetch = realFetch; if (key === undefined) delete process.env.ANTHROPIC_API_KEY; else process.env.ANTHROPIC_API_KEY = key; }
+});

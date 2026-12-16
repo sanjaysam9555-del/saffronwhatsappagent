@@ -149,3 +149,4 @@ send_vendor_link, send_message, show_chat, pause_agent, resume_agent, answer_lea
 - Never add a question under our own words that have just excused them from answering it or offered the call that settles it (L146, Shefali; widens L80).
 - CLAUDE DECIDES FIRST (L147, Aadya): one decision per message from the whole chat, chosen from the menu in lib/decide.mjs; the flow's messages are the menu, never the driver, and the code refuses a choice that contradicts what Claude read. New send paths go through it. `preview_decisions` replays a real chat without sending.
 - Our email for leads is TEAM_EMAIL in lib/facts.mjs (info@saffroncollective.in); it is shared when asked, with the team number (L147).
+- A Claude call that returns nothing must say why (status, token cap, not JSON, timeout) in the log and to whoever asked; the decision step has a 4,000-token cap (L147 addendum).
