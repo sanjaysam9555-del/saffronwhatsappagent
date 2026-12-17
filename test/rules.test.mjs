@@ -3880,3 +3880,72 @@ test("Aadya (L147): Claude decides first at every stage — details, summary, ca
     assert.ok(src.indexOf("await leadGate(") < src.indexOf("brainTurn("), `${f}: the gate comes before the brain and the flow`);
   }
 });
+
+// L148 (Achal, Instagram): "Can you text me on WhatsApp instead" was answered with the whole package list, and his next question with silence.
+test("Achal (L148): the chat reaches Claude in its real order, WhatsApp is a yes, a chosen answer is not dropped, and the chat stays open", async () => {
+  const { mergeHistory } = await import("../lib/igapi.mjs");
+  const { leadGate, settle, render, whatsappMove, ACTIONS, decideSystem } = await import("../lib/decide.mjs");
+  const { WA_ASKED_NOTE } = await import("../lib/leadfields.mjs");
+  const { readFileSync } = await import("node:fs");
+  const T = (text) => ({ from: "customer", text }), U = (text) => ({ from: "us", text });
+  // 1. THE ORDER. Our record holds the whole chat; Instagram returned only the newest part. The older messages keep their place at the front.
+  const own = [T("Hi! I'm looking for a wedding planner. Could you share your packages and services?"), U("Hello Achal, Welcome to Saffron Collective!"), T("Every thing expect venue"), U("Could you share your mobile number"), T("9149201505"), U("Which city"), T("Gurgaon"), U("Here is what we have noted"), T("Yes"), U("Would you prefer a Google Meet video call or a phone call?")];
+  const merged = mergeHistory(own.slice(2), own);
+  assert.equal(merged.length, 10);
+  assert.match(merged[0].text, /looking for a wedding planner/, "his first enquiry is the FIRST line Claude reads");
+  assert.match(merged.at(-1).text, /Google Meet/, "and the last line is the last thing that was said");
+  // Instagram lagging behind (it has not yet shown our newest messages): those still go at the end, as before
+  assert.match(mergeHistory(own.slice(0, 6), own).at(-1).text, /Google Meet/);
+  assert.deepEqual(mergeHistory([T("x")], [T("y")]).map((m) => m.text), ["x", "y"]);
+  // a message the team typed by hand (only Instagram has it) stays where Instagram put it
+  const withTeam = mergeHistory([...own.slice(2, 5), U("typed by the team"), ...own.slice(6)], own);
+  assert.ok(withTeam.findIndex((m) => m.text === "typed by the team") < withTeam.findIndex((m) => m.text === "Gurgaon"));
+
+  // 2. WHATSAPP IS A YES, in fixed words, on the number we hold; the row gets the note that starts the WhatsApp chat; the chat is not closed
+  assert.ok(ACTIONS.move_to_whatsapp); assert.match(decideSystem(null), /Answer their LAST message/);
+  const fields = { occasion: "Wedding", date: "March 2027", location: "Gurgaon", guests: "200-250", requirement: "Planning", number: "+919149201505" };
+  const gate = (stage, d, extra = {}, channel = "Instagram") => leadGate({ channel, name: "Achal", text: "Can you tect me on WhatsApp instead", history: [T("Can you tect me on WhatsApp instead")], q: { stage, lang: "en", fields, notes: "", ...extra }, decideFn: async () => ({ known: fields, ...d }) });
+  const wa = await gate("call", { call: "declined", actions: [{ do: "move_to_whatsapp" }] });
+  assert.equal(wa.kind, "send");
+  assert.equal(wa.text, "Of course, Achal. We will message you on WhatsApp on +91 91492 01505. \u{1F33C}");
+  assert.doesNotMatch(wa.text, /lakh|Full Wedding Planning|Google Meet/);
+  assert.equal(wa.q.stage, "done"); assert.match(wa.q.notes, new RegExp(WA_ASKED_NOTE));
+  assert.equal(wa.team, true); assert.equal(wa.soft, true, "the team is told and the chat stays open");
+  assert.equal(wa.reason, "asked-for-whatsapp");
+  // no number held: it is asked for, once, and that is what we wait for
+  const noNum = await leadGate({ channel: "Instagram", name: "Achal", text: "text me on whatsapp", history: [T("text me on whatsapp")], q: { stage: "asking", fields: { occasion: "Wedding" }, notes: "" }, decideFn: async () => ({ known: { occasion: "Wedding" }, actions: [{ do: "move_to_whatsapp" }, { do: "ask_next", field: "date" }] }) });
+  assert.equal(noNum.text, "Of course, Achal. Could you share your WhatsApp number, so we can message you there?");
+  assert.equal(noNum.q.stage, "asking"); assert.equal(noNum.q.asked, "number");
+  assert.equal((noNum.text.match(/\?/g) || []).length, 1, "one question to a message");
+  // on WhatsApp itself the action means nothing: it becomes carrying on in the chat
+  assert.deepEqual(settle({ actions: [{ do: "move_to_whatsapp" }] }, { channel: "WhatsApp" }).actions.map((a) => a.do), ["continue_in_chat"]);
+  assert.match(whatsappMove("", "9149201505"), /\+91 91492 01505/);
+
+  // 3. A CHOSEN ANSWER IS NOT DROPPED while details are collected: it is handed to the stage's code to go out with the next question
+  const ans = await gate("asking", { actions: [{ do: "answer_inclusions" }, { do: "ask_next", field: "number" }] }, { fields: { occasion: "Wedding" } });
+  assert.equal(ans.kind, "proceed"); assert.equal(ans.pre, ""); assert.match(ans.answer, /Full Wedding Planning/);
+  // already in the chat: not handed over a second time
+  const again = await leadGate({ channel: "Instagram", name: "Achal", text: "Yes", history: [U(render({}, { actions: [{ do: "answer_inclusions" }] }, {}).text), T("Yes")], q: { stage: "confirm", fields, notes: "" }, decideFn: async () => ({ known: fields, actions: [{ do: "answer_inclusions" }, { do: "offer_call" }] }) });
+  assert.equal(again.kind, "proceed"); assert.equal(again.answer, "");
+  // Claude's own free words are not sent this way (the flow has its own answer there); in the call step the answer still goes first, as before
+  assert.equal((await gate("asking", { actions: [{ do: "answer", words: "We work across India." }, { do: "ask_next", field: "date" }] }, { fields: { occasion: "Wedding" } })).answer, "");
+  const inCall = await gate("call", { call: "wanted", call_kind: "meet", actions: [{ do: "answer_fees" }, { do: "send_times" }] });
+  assert.match(inCall.pre, /flat fee/); assert.equal(inCall.answer, "");
+
+  // 4. "CARRYING ON IN THE CHAT" DOES NOT CLOSE THE CHAT: the team is told softly; a real hand-over still closes it
+  const cont = await gate("call", { call: "declined", actions: [{ do: "continue_in_chat", words: "That is absolutely fine." }] });
+  assert.equal(cont.soft, true); assert.equal(cont.q.stage, "done");
+  const hard = await gate("done", { call: "declined", actions: [{ do: "hand_to_team", words: "Our team will look into this for you." }] }, { callDeclined: true });
+  assert.equal(hard.team, true); assert.equal(hard.soft, false, "a complaint or money matter is still handed over");
+  // his next question in the finished chat is answered, not met with silence
+  const next = await gate("done", { call: "declined", actions: [{ do: "answer", words: "Our planning fees are just above, and none of them includes a venue." }] }, { callDeclined: true });
+  assert.equal(next.kind, "send"); assert.match(next.text, /none of them includes a venue/);
+  // both handlers: a soft hand-over never goes through toHuman (which closes the chat), and the chosen answer reaches the flow
+  for (const f of ["ig-process-background.mjs", "wati-process-background.mjs"]) {
+    const src = readFileSync(new URL(`../netlify/functions/${f}`, import.meta.url), "utf8");
+    assert.ok(/const softTeam = async/.test(src), `${f}: softTeam`);
+    assert.equal((src.match(/g\.soft \? softTeam\(/g) || []).length, 4, `${f}: every gate hand-over checks soft`);
+    assert.doesNotMatch(src.slice(src.indexOf("const softTeam = async"), src.indexOf("const softTeam = async") + 700), /esc: true/, `${f}: softTeam does not close the chat`);
+    assert.match(src, /gateAnswer = g\.answer/); assert.match(src, /gateAnswer \? /);
+  }
+});

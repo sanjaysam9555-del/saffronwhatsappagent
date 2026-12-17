@@ -229,6 +229,15 @@ const runGated = async (req) => {
     await logNeedsTeam({ channel: "Instagram", contact: label, name: name || label, reason, lastMsg: text, reply: ack ? "(holding reply sent)" : "" });
     if (ROW_REASONS.has(reason) && !vendorChat) await upsertInstagramLead(sid, name || label, leadQ || { fields: {}, stage: "new" }, { notes: `Asked: ${text.slice(0, 120)}`, lastMsg: text.slice(0, 200) });
   };
+  // The team is told and the chat stays OPEN (L148, Achal): "carrying on in the chat" and "we will message you on WhatsApp" are not the
+  // end of the chat. Their next message is still read and answered; the lead's row carries the note that starts the WhatsApp chat.
+  const softTeam = async (reason, q2) => {
+    noteWhy(`the team was told (${reason}); the chat stays open`);
+    await incr("soft_handovers");
+    console.log(`TEAM-TOLD ig ${sid} (${reason}): ${text.slice(0, 120)}`);
+    await logNeedsTeam({ channel: "Instagram", contact: label, name: name || label, reason, lastMsg: text, reply: "(answered; the agent stays on the chat)" });
+    if (q2 && !vendorChat) await upsertInstagramLead(sid, name || label, q2, { notes: q2.notes, lastMsg: text.slice(0, 200) });
+  };
 
   // Once a call is booked and we hold their number: a WhatsApp with what they told us, the call time and one page to read.
   // Needs the approved template named in CALL_TEMPLATE_NAME; without it nothing is sent. Sent once per lead. Never throws.
@@ -493,8 +502,8 @@ const runGated = async (req) => {
         console.log(`decide: ig ${sid} [done] ${g.kind}${g.chose ? ` (${g.chose})` : ""}${g.why ? ` [${g.why}]` : ""}: ${g.read || ""}${g.notes?.length ? ` | refused: ${g.notes.join("; ")}` : ""}`);
         await incr(`decide_${g.kind}`);
         if (g.kind === "quiet") return ok();
-        if (g.kind === "team") { await toHuman(g.reason, false); return ok(); }
-        if (g.kind === "send") { await saveIg(sid, { q: g.q }); await send(g.text); if (g.team) await toHuman(g.reason, false); return ok(); }
+        if (g.kind === "team") { if (g.q) await saveIg(sid, { q: g.q }); await (g.soft ? softTeam(g.reason, g.q) : toHuman(g.reason, false)); return ok(); }
+        if (g.kind === "send") { await saveIg(sid, { q: g.q }); await send(g.text); if (g.team) await (g.soft ? softTeam(g.reason, g.q) : toHuman(g.reason, false)); return ok(); }
         if (g.pre) await send(g.pre);
       }
       if (inclQ && (await allow(`igguide:${sid}:inclusions`, 6 * HOUR))) { await send(inclusionsAnswer(text)); await incr("inclusions_answered"); return ok(); } // what is included: the website's own answer
@@ -599,21 +608,24 @@ const runGated = async (req) => {
     if (c.greeted && !q.greeted) q = { ...q, greeted: true };
     if (c.refShared && !q.refNoted) q = { ...q, refNoted: true, notes: [q.notes, REF_NOTE].filter(Boolean).join(" / ") };
     // CLAUDE DECIDES FIRST (L147, Aadya): the same gate as on WhatsApp, for the details, the summary and the call step.
+    let gateAnswer = "", gateSent = false; // a fixed answer Claude chose while details are collected or confirmed: it goes out with the next question (L148)
     if (["asking", "confirm", "call", "slots"].includes(q.stage) && !firstTouch) {
       const g = await leadGate({ channel: "Instagram", name: who, text, q, offer: await getOffer(), history: [...(await chatHistory(text)), { from: "customer", text }] });
       console.log(`decide: ig ${sid} [${q.stage}] ${g.kind}${g.chose ? ` (${g.chose})` : ""}${g.why ? ` [${g.why}]` : ""}: ${g.read || ""}${g.notes?.length ? ` | refused: ${g.notes.join("; ")}` : ""}`);
       await incr(`decide_${g.kind}`);
       if (g.kind === "quiet") return ok();
-      if (g.kind === "team") { if (g.q) await saveIg(sid, { q: g.q }); await toHuman(g.reason, false); return ok(); }
-      if (g.kind === "send") { await saveIg(sid, { q: g.q }); await send(g.text); if (g.team) await toHuman(g.reason, false); return ok(); }
+      if (g.kind === "team") { if (g.q) await saveIg(sid, { q: g.q }); await (g.soft ? softTeam(g.reason, g.q) : toHuman(g.reason, false)); return ok(); }
+      if (g.kind === "send") { await saveIg(sid, { q: g.q }); await send(g.text); if (g.team) await (g.soft ? softTeam(g.reason, g.q) : toHuman(g.reason, false)); return ok(); }
       for (const k of g.undecided || []) if (!q.fields[k]) q = { ...q, fields: { ...q.fields, [k]: UNDECIDED } };
       if (g.pre) await send(g.pre);
+      gateAnswer = g.answer || "";
+      if (gateAnswer && q.stage !== "asking") { await send(gateAnswer); gateSent = true; } // on the summary: answered first, then the stage carries on
     }
     const asking = q.stage === "new" || q.stage === "asking";
     const ph0 = extractPhone(text);
     // The brain (L128), behind BRAIN_MODE: one Claude call reads the whole chat and writes the reply; the code only checks it. Anything it routes away
     // (a call to book, a complaint, an unclear number) and any failure fall through to the question flow below, unchanged.
-    const bMode = asking && !guides.length ? brainMode("instagram") : "off";
+    const bMode = asking && !guides.length && !gateAnswer ? brainMode("instagram") : "off"; // with an answer Claude chose, the question flow carries it and asks the next detail
     if (bMode !== "off") {
       const bHist = await chatHistory(text);
       const bHave = q.fields?.number && !/pending|not shared|shared in this chat/i.test(String(q.fields.number));
@@ -665,7 +677,7 @@ const runGated = async (req) => {
     if (read?.intent === "confused") extracted.confused = true; // they did not understand us: said again in simpler words (L37)
     let opener = "";
     if (firstTouch && !GREETING.test(text)) opener = (await draftOpening({ text, name: who, greeted: c.greeted })) || "";
-    const priceText = inclQ ? inclusionsAnswer(text) : totalKind ? await draftBudgetAnswer({ text, name: who, history: await chatHistory(text), kind: totalKind }) : packageQ ? packageReply(q) : priceQ ? priceAnswer(text) : "";
+    const priceText = gateAnswer ? (gateSent ? "" : gateAnswer) : inclQ ? inclusionsAnswer(text) : totalKind ? await draftBudgetAnswer({ text, name: who, history: await chatHistory(text), kind: totalKind }) : packageQ ? packageReply(q) : priceQ ? priceAnswer(text) : "";
     // Something they ask that no price rule covers ("do you do weddings in Ranakpur?", "help me understand the difference..."): Claude answers from the facts, otherwise we say a Founder will, and the team is told (Prachi, L92).
     let askText = "";
     const asksUs = askedUs(read, text, chat1); // Claude's reading first; a message built as a question is never read as nothing (Chinmai, L98)
@@ -674,8 +686,8 @@ const runGated = async (req) => {
       if (askText === HOLD_QUESTION) await logNeedsTeam({ channel: "Instagram", contact: label, name: name || label, reason: "lead-question", lastMsg: asksUs, reply: "(told a Founder will answer on the call; the questions carry on, the agent stays on the chat)" });
     }
     const pre = asking ? [priceText, guides.length ? guideText(guides) : "", askText].filter(Boolean).join("\n\n") : "";
-    if (packageQ && ["confirm", "call"].includes(q.stage) && (await allow(`igpkg:${sid}`, 6 * HOUR))) { await send(packageReply(q)); await incr("package_clarified"); return ok(); } // after the summary: ask which package, state unchanged (L74)
-    if ((guides.length || inclQ) && ["confirm", "call"].includes(q.stage) && (await allow(`igguide:${sid}:${inclQ ? "inclusions" : guides[0].url}`, 6 * HOUR))) {
+    if (!gateSent && packageQ && ["confirm", "call"].includes(q.stage) && (await allow(`igpkg:${sid}`, 6 * HOUR))) { await send(packageReply(q)); await incr("package_clarified"); return ok(); } // after the summary: ask which package, state unchanged (L74)
+    if (!gateSent && (guides.length || inclQ) && ["confirm", "call"].includes(q.stage) && (await allow(`igguide:${sid}:${inclQ ? "inclusions" : guides[0].url}`, 6 * HOUR))) {
       await send(inclQ ? inclusionsAnswer(text) : guideText(guides)); await incr(inclQ ? "inclusions_answered" : "guide_links_sent"); return ok(); // after the summary: just the link, state unchanged
     }
     // Booking the Founders' call: they choose a time, then give an email, then the event is created.

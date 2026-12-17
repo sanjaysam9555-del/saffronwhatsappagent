@@ -227,6 +227,14 @@ const runGated = async (req) => {
     await logNeedsTeam({ waId, name, reason, lastMsg: text, reply: ack ? "(holding reply sent)" : "" });
     if (ROW_REASONS.has(reason) && !vendorChat) await saveLead(waId, name, leadQ || { fields: {}, stage: "new" }, { notes: `Asked: ${text.slice(0, 120)}`, country: countryOf(waId).name });
   };
+  // The team is told and the chat stays OPEN (L148, Achal): "carrying on in the chat" is not the end of the chat. Their next message is
+  // still read and answered by what Claude chooses.
+  const softTeam = async (reason) => {
+    noteWhy(`the team was told (${reason}); the chat stays open`);
+    await incr("soft_handovers");
+    console.log(`TEAM-TOLD ${waId} (${reason}): ${text.slice(0, 120)}`);
+    await logNeedsTeam({ waId, name, reason, lastMsg: text, reply: "(answered; the agent stays on the chat)" });
+  };
 
   // What the operator (Claude) decided for a message outside the question flow. Returns true when it has been dealt with.
   const HANDOVER_REASON = { money: "money-or-commitment", existing_client: "existing-client", complaint: "complaint", unclear: "who-is-this", other: "unclear" };
@@ -459,8 +467,8 @@ const runGated = async (req) => {
         console.log(`decide: wa ${waId} [done] ${g.kind}${g.chose ? ` (${g.chose})` : ""}${g.why ? ` [${g.why}]` : ""}: ${g.read || ""}${g.notes?.length ? ` | refused: ${g.notes.join("; ")}` : ""}`);
         await incr(`decide_${g.kind}`);
         if (g.kind === "quiet") return ok("quiet");
-        if (g.kind === "team") { await toHuman(g.reason, false); return ok(); }
-        if (g.kind === "send") { await saveContact(waId, { q: g.q }); await agentSend(g.text); if (g.team) await toHuman(g.reason, false); return ok(); }
+        if (g.kind === "team") { if (g.q) await saveContact(waId, { q: g.q }); await (g.soft ? softTeam(g.reason) : toHuman(g.reason, false)); return ok(); }
+        if (g.kind === "send") { await saveContact(waId, { q: g.q }); await agentSend(g.text); if (g.team) await (g.soft ? softTeam(g.reason) : toHuman(g.reason, false)); return ok(); }
         if (g.pre) await agentSend(g.pre);
       }
       if (inclQ && (await allow(`guide:${waId}:inclusions`, 6 * HOUR))) { await agentSend(inclusionsAnswer(text)); await incr("inclusions_answered"); return ok(); } // what is included: the website's own answer
@@ -550,21 +558,24 @@ const runGated = async (req) => {
       // CLAUDE DECIDES FIRST (L147, Aadya): while details are being collected, at the summary, and through the call step, nothing goes
       // out unless Claude, having read the whole chat, chose it. A thank-you is not a choice; "I'm travelling" is a no; "I'm not sure"
       // is an answer; a person from the team writing means silence. The stage's own code below runs only on "proceed".
+      let gateAnswer = "", gateSent = false; // a fixed answer Claude chose while details are collected or confirmed: it goes out with the next question (L148)
       if (["asking", "confirm", "call", "slots"].includes(q.stage) && !dupAnswered && !firstTouch) {
         const g = await leadGate({ channel: "WhatsApp", name: who, text, q, offer: await getOffer(), standing: c.humanSpoke ? "a person from our team has been handling this chat" : "",
           history: markSenders((await getRecentMessages(waId, 30)) || [], c.sentLog || []) });
         console.log(`decide: wa ${waId} [${q.stage}] ${g.kind}${g.chose ? ` (${g.chose})` : ""}${g.why ? ` [${g.why}]` : ""}: ${g.read || ""}${g.notes?.length ? ` | refused: ${g.notes.join("; ")}` : ""}`);
         await incr(`decide_${g.kind}`);
         if (g.kind === "quiet") return ok("quiet");
-        if (g.kind === "team") { if (g.q) await saveContact(waId, { q: g.q }); await toHuman(g.reason, false); return ok(); }
-        if (g.kind === "send") { await saveContact(waId, { q: g.q }); await agentSend(g.text); if (g.team) await toHuman(g.reason, false); return ok(); }
+        if (g.kind === "team") { if (g.q) await saveContact(waId, { q: g.q }); await (g.soft ? softTeam(g.reason) : toHuman(g.reason, false)); return ok(); }
+        if (g.kind === "send") { await saveContact(waId, { q: g.q }); await agentSend(g.text); if (g.team) await (g.soft ? softTeam(g.reason) : toHuman(g.reason, false)); return ok(); }
         for (const k of g.undecided || []) if (!q.fields[k]) q = { ...q, fields: { ...q.fields, [k]: UNDECIDED } }; // "I am not sure": their answer, never asked again
         if (g.pre) await agentSend(g.pre); // in the call step their question is answered first; the booking code below then carries out what Claude chose
+        gateAnswer = g.answer || "";
+        if (gateAnswer && q.stage !== "asking") { await agentSend(gateAnswer); gateSent = true; } // on the summary: answered first, then the stage carries on
       }
       const asking = q.stage === "new" || q.stage === "asking";
       // The brain (L128), behind BRAIN_MODE and BRAIN_CHANNELS: one Claude call reads the whole chat and writes the reply; the code only checks it. Anything it routes
       // away (a call to book, a complaint) and any failure fall through to the question flow below, unchanged. The number is already known on WhatsApp.
-      const bMode = asking && !dupAnswered && !guides.length ? brainMode("whatsapp") : "off";
+      const bMode = asking && !dupAnswered && !guides.length && !gateAnswer ? brainMode("whatsapp") : "off"; // with an answer Claude chose, the question flow carries it and asks the next detail
       if (bMode !== "off") {
         const bHist = withoutCurrent((await getRecentMessages(waId, 30)) || [], text);
         const bt = await brainTurn({ channel: "whatsapp", name: who, text, history: bHist, q, ph: { status: "none" }, firstTouch, offer: await getOffer() });
@@ -612,7 +623,7 @@ const runGated = async (req) => {
       if (read?.intent === "confused") extracted.confused = true; // they did not understand us: said again in simpler words (L37)
       let opener = "";
       if (firstTouch && !GREETING.test(text)) opener = (await draftOpening({ text, name: who, greeted: c.greeted })) || "";
-      const priceText = !(asking && !dupAnswered) ? "" : inclQ ? inclusionsAnswer(text) : totalKind ? await draftBudgetAnswer({ text, name: who, history: withoutCurrent((await getRecentMessages(waId, 12)) || [], text), kind: totalKind }) : packageQ ? packageReply(q) : priceQ ? priceAnswer(text) : "";
+      const priceText = !(asking && !dupAnswered) ? "" : gateAnswer ? gateAnswer : inclQ ? inclusionsAnswer(text) : totalKind ? await draftBudgetAnswer({ text, name: who, history: withoutCurrent((await getRecentMessages(waId, 12)) || [], text), kind: totalKind }) : packageQ ? packageReply(q) : priceQ ? priceAnswer(text) : "";
       let askText = ""; // something they ask that no price rule covers: answered from the facts, otherwise a Founder will, and the team is told (Prachi, L92)
       const asksUs = askedUs(read, text, chat1); // Claude's reading first; a message built as a question is never read as nothing (Chinmai, L98)
       if (asking && !dupAnswered && asksUs && !priceText && !guides.length) {
@@ -620,8 +631,8 @@ const runGated = async (req) => {
         if (askText === HOLD_QUESTION) await logNeedsTeam({ waId, name, reason: "lead-question", lastMsg: asksUs, reply: "(told a Founder will answer on the call; the questions carry on, the agent stays on the chat)" });
       }
       const pre = asking && !dupAnswered ? [priceText, guides.length ? guideText(guides) : "", askText].filter(Boolean).join("\n\n") : "";
-      if (packageQ && ["confirm", "call"].includes(q.stage) && (await allow(`pkg:${waId}`, 6 * HOUR))) { await agentSend(packageReply(q)); await incr("package_clarified"); return ok(); } // after the summary: ask which package (L74)
-      if ((guides.length || inclQ) && ["confirm", "call"].includes(q.stage) && (await allow(`guide:${waId}:${inclQ ? "inclusions" : guides[0].url}`, 6 * HOUR))) {
+      if (!gateSent && packageQ && ["confirm", "call"].includes(q.stage) && (await allow(`pkg:${waId}`, 6 * HOUR))) { await agentSend(packageReply(q)); await incr("package_clarified"); return ok(); } // after the summary: ask which package (L74)
+      if (!gateSent && (guides.length || inclQ) && ["confirm", "call"].includes(q.stage) && (await allow(`guide:${waId}:${inclQ ? "inclusions" : guides[0].url}`, 6 * HOUR))) {
         await agentSend(inclQ ? inclusionsAnswer(text) : guideText(guides)); await incr(inclQ ? "inclusions_answered" : "guide_links_sent"); return ok(); // after the summary: just the link, state unchanged
       }
       // Booking the Founders' call: they choose a time, then give an email, then the event is created.
