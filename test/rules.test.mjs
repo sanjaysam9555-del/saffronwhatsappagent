@@ -3949,3 +3949,42 @@ test("Achal (L148): the chat reaches Claude in its real order, WhatsApp is a yes
     assert.match(src, /gateAnswer = g\.answer/); assert.match(src, /gateAnswer \? /);
   }
 });
+
+// L149 (Abhishek, WhatsApp): "Hey Swati", then his studio's name, then "Please call me once you free" — asked three times what event he is planning.
+test("Abhishek (L149): who is writing comes first, a chosen call is never swapped for the next question, and one send is one line", async () => {
+  const { leadGate, decideSystem, ACTIONS } = await import("../lib/decide.mjs");
+  const { repairOwnMessages } = await import("../lib/wati.mjs");
+  const { readFileSync } = await import("node:fs");
+  const T = (text) => ({ from: "customer", text });
+  // 1. Claude is told to work out who is writing, and that an unanswered question is not put again in other words
+  const sys = decideSystem(null);
+  assert.match(sys, /Work out WHO is writing/); assert.match(sys, /Hostculture Studio/);
+  assert.match(sys, /never send them call slots/); assert.match(sys, /not asked again in other words/);
+  assert.match(ACTIONS.hand_to_team, /not a new enquiry/);
+  // someone we know asking for a call back: one line, the team is told, and the chat is with the team (no more questions from the agent)
+  const q = { stage: "asking", asked: "occasion", lang: "en", fields: {}, notes: "" };
+  const him = await leadGate({ name: "Abhishek", text: "Please call me once you free.", history: [T("Hey Swati, good evening."), T("Abhishek Rajput this side, from Hostculture Studio."), T("Please call me once you free.")], q,
+    decideFn: async () => ({ known: {}, call: "not_raised", actions: [{ do: "hand_to_team", words: "Thank you, Abhishek. We have passed your message to Swati, and she will call you back." }] }) });
+  assert.equal(him.kind, "send"); assert.equal(him.team, true); assert.equal(him.soft, false);
+  assert.equal(him.text, "Thank you, Abhishek. We have passed your message to Swati, and she will call you back.");
+  assert.doesNotMatch(him.text, /\?|occasion|event/);
+  // 2. A real lead who says "please call me" while details are still open: Claude's choice of call times reaches the handler as callNow
+  const lead = await leadGate({ name: "Riya", text: "Please call me", history: [T("Please call me")], q, decideFn: async () => ({ known: {}, call: "wanted", call_kind: "phone", actions: [{ do: "send_times" }] }) });
+  assert.equal(lead.kind, "proceed"); assert.equal(lead.callNow, true);
+  assert.equal((await leadGate({ name: "Riya", text: "Wedding", history: [T("Wedding")], q, decideFn: async () => ({ known: { occasion: "Wedding" }, actions: [{ do: "ask_next", field: "date" }] }) })).callNow, false);
+  assert.equal((await leadGate({ name: "Riya", text: "phone", history: [T("phone")], q: { ...q, stage: "call" }, decideFn: async () => ({ known: {}, call: "wanted", call_kind: "phone", actions: [{ do: "send_times" }] }) })).callNow, false, "in the call step the booking code already does this");
+  for (const f of ["ig-process-background.mjs", "wati-process-background.mjs"]) {
+    const src = readFileSync(new URL(`../netlify/functions/${f}`, import.meta.url), "utf8");
+    const at = src.indexOf("if (g.callNow");
+    assert.ok(at > 0, `${f}: callNow is carried out`);
+    const block = src.slice(at, at + 1400);
+    assert.match(block, /fastTrack\(/); assert.match(block, /toHuman\("call-time-request", true\); return ok\(\)/, `${f}: with no times, a person calls; the next detail is never asked instead`);
+  }
+  // 3. One send is one line. Wati's own blank event lines next to a message we typed are not copies of it; a template still explains ONE blank line
+  const t0 = 1_797_683_690_000;
+  const chat = [{ from: "customer", text: "Hey Swati, good evening.", t: t0 }, { from: "us", text: "Hello Abhishek, Welcome", t: t0 + 2000 }, { from: "customer", text: "[media]", t: t0 + 3000 }, { from: "customer", text: "[1]", t: t0 + 4000 }];
+  const typed = repairOwnMessages(chat, [{ t: t0 + 2000, text: "Hello Abhishek, Welcome" }, { t: t0 + 2100, text: "Hello Abhishek, Welcome", kind: "message" }]);
+  assert.equal(typed.filter((m) => m.from === "us").length, 1, "the welcome is in the chat once");
+  const tpl = repairOwnMessages([{ from: "customer", text: "[media]", t: t0 }, { from: "customer", text: "[media]", t: t0 + 5000 }], [{ t: t0 + 100, text: "(our call reminder message)", kind: "template" }]);
+  assert.deepEqual(tpl.map((m) => m.from), ["us", "customer"], "one template, one line");
+});

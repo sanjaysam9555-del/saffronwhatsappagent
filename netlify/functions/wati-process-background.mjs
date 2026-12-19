@@ -571,6 +571,22 @@ const runGated = async (req) => {
         if (g.pre) await agentSend(g.pre); // in the call step their question is answered first; the booking code below then carries out what Claude chose
         gateAnswer = g.answer || "";
         if (gateAnswer && q.stage !== "asking") { await agentSend(gateAnswer); gateSent = true; } // on the summary: answered first, then the stage carries on
+        // "Please call me": Claude chose call times before the details were in. The times go out now; the next detail is NOT asked instead (L149).
+        if (g.callNow && calendarEnabled()) {
+          try {
+            const ft = await fastTrack({ ...q, greeted: true, fields: { ...q.fields, number: `+${waId}` } }, { name, svc: "", deps: consultDeps });
+            if (ft) {
+              const nq = { ...ft.q, callPref: "phone", notes: [ft.q.notes, "Asked for a call before the details were in"].filter(Boolean).join(" / ").slice(0, 400) };
+              await saveContact(waId, { q: nq });
+              await saveLead(waId, name, nq, { notes: nq.notes, country: countryOf(waId).name });
+              if (gateAnswer && !gateSent) await agentSend(gateAnswer);
+              await agentSend(ft.reply);
+              await incr("calls_requested");
+              return ok();
+            }
+          } catch (e) { console.error("call times at Claude's choice failed:", e.message); }
+          await toHuman("call-time-request", true); return ok(); // no times could be read: a person calls them, and no other question is asked
+        }
       }
       const asking = q.stage === "new" || q.stage === "asking";
       // The brain (L128), behind BRAIN_MODE and BRAIN_CHANNELS: one Claude call reads the whole chat and writes the reply; the code only checks it. Anything it routes

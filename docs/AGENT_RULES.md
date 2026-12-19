@@ -158,3 +158,7 @@ send_vendor_link, send_message, show_chat, pause_agent, resume_agent, answer_lea
 - "Message me on WhatsApp instead" (Instagram) is move_to_whatsapp: a yes in fixed words on the number we hold, or the number is asked for; the lead's row gets the note that starts the WhatsApp chat; no list and no call question go with it (L148).
 - A fixed answer Claude chose while details are collected or confirmed (what we cover, fees, the offer, our contact) is never dropped: it goes out with the next question, once (L148).
 - "Carrying on in the chat" and a move to WhatsApp tell the team and leave the chat OPEN (softTeam): the next message is read and answered. Only a real hand-over (toHuman) makes the agent silent (L148).
+- Who is writing comes first: someone who writes to one of us by name, introduces their own company or studio, or asks a person to call them back is not a lead. hand_to_team with one line saying who will come back to them; no event questions, no call slots (L149).
+- A question they did not answer is never put again in other words; answer what they said instead (L149).
+- Call times chosen by Claude while details are still open (callNow) are sent at once, or a person calls; the next detail is never asked in their place (L149).
+- Only a template we sent explains a blank line in the WhatsApp chat, and each send explains one line: a message we typed is never copied onto Wati's blank event lines (L149).

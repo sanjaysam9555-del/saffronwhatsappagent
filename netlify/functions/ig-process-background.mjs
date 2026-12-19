@@ -620,6 +620,24 @@ const runGated = async (req) => {
       if (g.pre) await send(g.pre);
       gateAnswer = g.answer || "";
       if (gateAnswer && q.stage !== "asking") { await send(gateAnswer); gateSent = true; } // on the summary: answered first, then the stage carries on
+      // "Please call me": Claude chose call times before the details were in. With their number held, the times go out now; the next
+      // detail is NOT asked instead (L149). With no number yet, the flow below asks for it, which is what a call needs.
+      const numHeld = q.fields?.number && !/pending|not shared|shared in this chat/i.test(String(q.fields.number));
+      if (g.callNow && numHeld && calendarEnabled()) {
+        try {
+          const ft = await fastTrack({ ...q, greeted: true }, { name: name || label, svc: "", deps: consultDeps });
+          if (ft) {
+            const nq = { ...ft.q, callPref: "phone", notes: [ft.q.notes, "Asked for a call before the details were in"].filter(Boolean).join(" / ").slice(0, 400) };
+            await saveIg(sid, { q: nq });
+            await upsertInstagramLead(sid, name || label, nq, { notes: nq.notes, lastMsg: text.slice(0, 200) });
+            if (gateAnswer && !gateSent) await send(gateAnswer);
+            await send(ft.reply);
+            await incr("calls_requested");
+            return ok();
+          }
+        } catch (e) { console.error("call times at Claude's choice failed:", e.message); }
+        await toHuman("call-time-request", true); return ok();
+      }
     }
     const asking = q.stage === "new" || q.stage === "asking";
     const ph0 = extractPhone(text);
