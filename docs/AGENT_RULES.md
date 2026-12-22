@@ -166,3 +166,4 @@ send_vendor_link, send_message, show_chat, pause_agent, resume_agent, answer_lea
 - The offer's closing request for details is left out when we already hold any of occasion, date, place or guests (L150).
 - While details are collected, a fixed answer (what we cover, fees, offer, contact) always goes with the next missing question; never an answer with no next step (L150).
 - A month without a year counts as next year when the part named is already past ("first week of Dec" on 19 Dec is Dec next year) (L150).
+- The Instagram list never depends on the order of ids: every message in or out updates the recent-chats index (idx:recent), the list reads it first, and records past the cap are read once to fill it (L151).

@@ -1247,3 +1247,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: the offer goes only to a lead who has not named another place; one planning elsewhere who asks about venues is told that finding and shortlisting the property there is part of Full Wedding Planning. The offer's "please share" line is left out when we hold details already. While details are collected, a fixed answer goes with the next missing question. A day or part of this month that is already past is next year.
 - Test: Nihar (L150)
 - Commit: c1df8f5
+
+## L151 A lead who wrote an hour ago was missing from the owner's list of Instagram chats (Nihar)
+- Date: 2026-12-19
+- Chat: Instagram @niharc (Nihar Chawalla), first wrote at 8:07 pm. list_chats did not show him and read_chat could not find "niharc" or "@niharc"; he was found only through the logs, by his subscriber id.
+- Went wrong: the list of Instagram leads read the first 600 saved records in the order of their ids, not by when they last wrote. Every lead whose id sorts after the first 600 was invisible to the list, the name search and every owner tool that uses them. L145 only fixed a lookup by the numeric id.
+- Rule: every message in or out puts the lead at the top of a small index of recent Instagram chats, and the list reads that index first. The records the cap used to hide are read once, within a time budget, and those active in the last 30 days go into the index.
+- Test: Nihar (L151)
+- Commit: (pending)

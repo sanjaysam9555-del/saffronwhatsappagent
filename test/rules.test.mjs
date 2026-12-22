@@ -4020,3 +4020,26 @@ test("Nihar (L150): the offer stays in its place, it never re-asks what he gave,
   assert.equal(normalizeDate("end of Dec", now), "End of Dec 2026");
   assert.equal(normalizeDate("March", now), "March 2027");
 });
+
+// L151 (Nihar): the Instagram list read the first 600 records by id, so a lead who wrote an hour ago but whose id sorts late was missing.
+test("Nihar (L151): the newest Instagram chats are always in the list, whatever their id, and the hidden ones are found once", async () => {
+  const { listIgContacts, noteRecent, recentSids } = await import("../lib/igstate.mjs");
+  const mem = new Map();
+  const now = Date.now();
+  for (let i = 0; i < 700; i++) mem.set(`c:1${String(i).padStart(8, "0")}`, { q: { stage: "asking" }, name: `Old ${i}`, lastIn: now - 90 * 86_400_000 });
+  mem.set("c:258863870", { q: { stage: "asking" }, name: "Nihar Chawalla", lastIn: now - 3_600_000 });
+  const st = { list: async ({ prefix }) => ({ blobs: [...mem.keys()].filter((k) => k.startsWith(prefix)).sort().map((key) => ({ key })) }), get: async (k) => mem.get(k) ?? null, setJSON: async (k, v) => { mem.set(k, v); } };
+  assert.ok([...mem.keys()].filter((k) => k.startsWith("c:")).sort().indexOf("c:258863870") >= 600);
+  const first = await listIgContacts(600, { st });
+  assert.ok(first.some((c) => c.name === "Nihar Chawalla"), "Nihar is listed");
+  assert.deepEqual(await recentSids(st), ["258863870"]);
+  assert.ok(mem.get("idx:seeded"), "the one-off fill finished and is not run again");
+  const second = await listIgContacts(600, { st });
+  assert.equal(second[0].sid, "258863870");
+  mem.set("c:999999999", { q: { stage: "asking" }, name: "Newest", lastIn: now });
+  await noteRecent("999999999", now, st);
+  assert.deepEqual((await recentSids(st)).slice(0, 2), ["999999999", "258863870"]);
+  assert.equal((await listIgContacts(600, { st }))[0].name, "Newest");
+  const src = (await import("node:fs")).readFileSync(new URL("../lib/igstate.mjs", import.meta.url), "utf8");
+  assert.match(src, /if \(patch\.lastIn \|\| patch\.lastOut\) await noteRecent\(sid/);
+});
