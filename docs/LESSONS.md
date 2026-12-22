@@ -1270,4 +1270,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: nothing was false, but a Gurgaon firm answering a Mumbai bride said nothing about her city, so the first thing she would wonder (do you even work there?) was left open. "How can you help us" got only prices.
 - Rule: a lead who names a place outside Delhi NCR is told once, in words Swati approved: "We plan weddings across India, so a wedding in <place> works well for us." It goes with the first answer (after the welcome) and is never repeated in the chat.
 - Test: Hinal (L153)
-- Commit: (pending)
+- Commit: 41d3e69
