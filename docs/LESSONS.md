@@ -1279,3 +1279,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: what Claude's decision read as already answered (occasion, date, place, guests, what they want; never the number) fills any detail the flow has left empty, before the flow picks the next question. "All", "all of it" and "the whole thing" mean planning and décor.
 - Test: Arpit (L154)
 - Commit: ceab381
+
+## L155 After L151 went live, a lead who wrote that afternoon vanished from the list and from the search by name (Priyanka)
+- Date: 2026-12-22
+- Chat: Instagram, Priyanka Bajpai (194387485). Found by name at 4:47 pm; after the deploy at about 5 pm, read_chat "Priyanka Bajpai" answered "I could not find" and she was not in list_chats.
+- Went wrong: L151 puts the recent-chats index first and still reads 600 records in all. As the index grew, records that used to be inside the first 600 were pushed past the cap. The one-off fill had only looked at records that were past the cap on its first run, and it was marked done; a lead who wrote before the index existed and sat near the end of the first 600 was in neither list.
+- Rule: every active chat (a message in or out in the last 30 days) the list reads goes into the index straight away, and the pass over the records past the cap runs again (idx:seeded2), continuing where it stopped, until every one has been looked at.
+- Test: Priyanka (L155)
+- Commit: (pending)

@@ -4033,7 +4033,7 @@ test("Nihar (L151): the newest Instagram chats are always in the list, whatever 
   const first = await listIgContacts(600, { st });
   assert.ok(first.some((c) => c.name === "Nihar Chawalla"), "Nihar is listed");
   assert.deepEqual(await recentSids(st), ["258863870"]);
-  assert.ok(mem.get("idx:seeded"), "the one-off fill finished and is not run again");
+  assert.ok(mem.get("idx:seeded2")?.done, "the one-off fill finished and is not run again");
   const second = await listIgContacts(600, { st });
   assert.equal(second[0].sid, "258863870");
   mem.set("c:999999999", { q: { stage: "asking" }, name: "Newest", lastIn: now });
@@ -4138,4 +4138,27 @@ test("Arpit (L154): what Claude read as answered fills the flow, so 'All' brings
     const src = readFileSync(new URL(`../netlify/functions/${f}`, import.meta.url), "utf8");
     assert.match(src, /for \(const \[k, v\] of Object\.entries\(g\.known \|\| \{\}\)\) if \(!q\.fields\[k\]\)/, `${f}: Claude's reading fills the empty details`);
   }
+});
+
+// L155 (Priyanka): after L151 went live, a lead who wrote before it disappeared from the list and from the search by name.
+test("Priyanka (L155): a growing recent-chats index never pushes an active lead out of the list", async () => {
+  const { listIgContacts, recentSids } = await import("../lib/igstate.mjs");
+  const mem = new Map(), now = Date.now();
+  for (let i = 0; i < 700; i++) mem.set(`c:1${String(i).padStart(8, "0")}`, { q: { stage: "asking" }, name: `Old ${i}`, lastIn: now - 90 * 86_400_000 });
+  // Priyanka: active today, wrote before the index existed, inside the first 600 by key, so the first fill never looked at her
+  mem.set("c:100000550x", { q: { stage: "asking" }, name: "Priyanka Bajpai", lastIn: now - 5 * 3_600_000 });
+  const st = { list: async ({ prefix }) => ({ blobs: [...mem.keys()].filter((k) => k.startsWith(prefix)).sort().map((key) => ({ key })) }), get: async (k) => mem.get(k) ?? null, setJSON: async (k, v) => { mem.set(k, v); } };
+  // the state production was in: the old one-off fill done, and 200 newer leads in the index with ids that sort after hers
+  mem.set("idx:seeded", { at: now });
+  const index = [];
+  for (let i = 0; i < 200; i++) { mem.set(`c:9${String(i).padStart(8, "0")}`, { q: { stage: "asking" }, name: `New ${i}`, lastIn: now - i * 60_000 }); index.push({ sid: `9${String(i).padStart(8, "0")}`, t: now - i * 60_000 }); }
+  mem.set("idx:recent", index);
+  const sorted = [...mem.keys()].filter((k) => k.startsWith("c:")).sort();
+  assert.ok(sorted.indexOf("c:100000550x") < 600 && 200 + sorted.indexOf("c:100000550x") >= 600, "with the index first, her record sits past the cap");
+  const first = await listIgContacts(600, { st });
+  assert.ok(first.some((c) => c.name === "Priyanka Bajpai"), "she is found again");
+  assert.ok((await recentSids(st)).includes("100000550x"), "and she is in the index now");
+  const second = await listIgContacts(600, { st });
+  assert.ok(second.some((c) => c.name === "Priyanka Bajpai"), "and stays in the list");
+  assert.ok(second.findIndex((c) => c.name === "Priyanka Bajpai") < 600);
 });

@@ -171,3 +171,4 @@ send_vendor_link, send_message, show_chat, pause_agent, resume_agent, answer_lea
 - While details are collected, Claude's own checked answer is carried with the next question exactly like a fixed one; never dropped (L152).
 - A lead marrying outside Delhi NCR is told once, in fixed words approved by Swati: "We plan weddings across India, so a wedding in <place> works well for us." (acrossIndia in lib/decide.mjs; after the welcome, before the answer) (L153).
 - Claude's reading of the details (decide's known: occasion, date, place, guests, requirement; never the number) fills any detail the flow left empty, so a question is never asked twice. "All" means planning and décor (L154).
+- Every active Instagram chat the list reads is added to the recent-chats index at once, and the pass over records past the cap continues until done (idx:seeded2): a growing index must never push an active lead out (L155).
