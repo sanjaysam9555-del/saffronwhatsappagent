@@ -170,3 +170,4 @@ send_vendor_link, send_message, show_chat, pause_agent, resume_agent, answer_lea
 - Every message from a lead reaches Claude's decision, the first one included (stage "new"), once the front desk has sent vendors, businesses and plain greetings their own way (L152).
 - While details are collected, Claude's own checked answer is carried with the next question exactly like a fixed one; never dropped (L152).
 - A lead marrying outside Delhi NCR is told once, in fixed words approved by Swati: "We plan weddings across India, so a wedding in <place> works well for us." (acrossIndia in lib/decide.mjs; after the welcome, before the answer) (L153).
+- Claude's reading of the details (decide's known: occasion, date, place, guests, requirement; never the number) fills any detail the flow left empty, so a question is never asked twice. "All" means planning and décor (L154).

@@ -1271,3 +1271,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: a lead who names a place outside Delhi NCR is told once, in words Swati approved: "We plan weddings across India, so a wedding in <place> works well for us." It goes with the first answer (after the welcome) and is never repeated in the chat.
 - Test: Hinal (L153)
 - Commit: 41d3e69
+
+## L154 He answered "All", and the agent asked the same question again (Arpit)
+- Date: 2026-12-22
+- Chat: Instagram @arpit_jain_2000, Arpit Jain, a wedding in Delhi in Nov 2027. Asked "Are you looking for full wedding planning, decor and styling only, or both?", he wrote "All". The agent replied "Wonderful, we can take care of the full planning and the decor and styling together. Would you like help with full planning, decoration only, or both?"
+- Went wrong: Claude's decision read it right ("Arpit answered the requirement question with 'All', meaning full planning and decor. We now have every detail") and chose the summary. The details flow runs after it and keeps its own record of the answers; it did not know that "All" answers that question, left the field empty and asked it again. Claude's reading never reached the flow's record. The brain then wrote the warm line in front of the old question.
+- Rule: what Claude's decision read as already answered (occasion, date, place, guests, what they want; never the number) fills any detail the flow has left empty, before the flow picks the next question. "All", "all of it" and "the whole thing" mean planning and décor.
+- Test: Arpit (L154)
+- Commit: (pending)

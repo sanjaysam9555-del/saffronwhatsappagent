@@ -25,7 +25,7 @@ import { checkOutgoing, questionAlreadyOpen } from "../../lib/guard.mjs";
 import { brainMode, brainTurn } from "../../lib/brain.mjs";
 import { getOffer } from "../../lib/offer.mjs";
 import { leadGate, markSenders } from "../../lib/decide.mjs";
-import { UNDECIDED } from "../../lib/qualify.mjs";
+import { UNDECIDED, normalizeRequirement } from "../../lib/qualify.mjs";
 import { claimOnce, sendKey } from "../../lib/state.mjs";
 import { answeredByChat, readKey } from "../../lib/dupe.mjs";
 import { withoutCurrent } from "../../lib/igapi.mjs";
@@ -570,6 +570,8 @@ const runGated = async (req) => {
         if (g.kind === "team") { if (g.q) await saveContact(waId, { q: g.q }); await (g.soft ? softTeam(g.reason) : toHuman(g.reason, false)); return ok(); }
         if (g.kind === "send") { await saveContact(waId, { q: g.q }); await agentSend(g.text); if (g.team) await (g.soft ? softTeam(g.reason) : toHuman(g.reason, false)); return ok(); }
         for (const k of g.undecided || []) if (!q.fields[k]) q = { ...q, fields: { ...q.fields, [k]: UNDECIDED } }; // "I am not sure": their answer, never asked again
+        // What Claude read as already answered fills the flow's empty details, so a question is never asked twice (Arpit, "All", L154).
+        for (const [k, v] of Object.entries(g.known || {})) if (!q.fields[k]) q = { ...q, fields: { ...q.fields, [k]: k === "requirement" ? normalizeRequirement(v) : v } };
         if (g.pre) await agentSend(g.pre); // in the call step their question is answered first; the booking code below then carries out what Claude chose
         gateAnswer = g.answer || "";
         if (gateAnswer && !["new", "asking"].includes(q.stage)) { await agentSend(gateAnswer); gateSent = true; } // on the summary: answered first, then the stage carries on

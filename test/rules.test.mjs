@@ -4106,3 +4106,36 @@ test("Hinal (L153): a lead marrying outside Delhi NCR is told once, in fixed wor
   const home = await leadGate({ channel: "Instagram", name: "Riya", text: "fees?", history: [T("fees?")], q: { stage: "asking", fields: { location: "Gurgaon" }, notes: "" }, decideFn: async () => ({ known: { occasion: "Wedding", location: "Gurgaon" }, actions: [{ do: "answer_fees" }] }) });
   assert.doesNotMatch(home.answer, /across India/);
 });
+
+// L154 (Arpit, Instagram): asked "full wedding planning, decor and styling only, or both?", he wrote "All"; the agent asked the same thing again.
+test("Arpit (L154): what Claude read as answered fills the flow, so 'All' brings the summary, not the same question again", async () => {
+  const { leadGate } = await import("../lib/decide.mjs");
+  const { advance, normalizeRequirement, UNDECIDED } = await import("../lib/qualify.mjs");
+  const { readFileSync } = await import("node:fs");
+  const T = (text) => ({ from: "customer", text }), U = (text) => ({ from: "us", text });
+  assert.equal(normalizeRequirement("All"), "Planning + Decoration");
+  assert.equal(normalizeRequirement("all of it"), "Planning + Decoration");
+  assert.equal(normalizeRequirement("Full planning and decor"), "Planning + Decoration");
+  const fields = { occasion: "Wedding", date: "Nov 2027", number: "+919910510304", location: "Delhi", guests: UNDECIDED };
+  const history = [T("I am getting married."), U("What date are you planning your event for?"), T("Nov 2027"), U("Could you share your mobile number"), T("9910510304"), U("Which city"), T("Delhi"), U("Roughly how many guests are you expecting?"), T("Different on different functions"), U("Are you looking for full wedding planning, decor and styling only, or both?"), T("All")];
+  const q = { stage: "asking", asked: "requirement", lang: "en", fields, notes: "" };
+  const g = await leadGate({ channel: "Instagram", name: "Arpit", text: "All", history, q,
+    decideFn: async () => ({ read: "Arpit answered the requirement question with 'All', meaning full planning and decor.", known: { ...fields, requirement: "Full planning and decor" }, actions: [{ do: "send_summary" }] }) });
+  assert.equal(g.kind, "proceed");
+  assert.equal(g.known.requirement, "Full planning and decor");
+  assert.equal(g.known.number, undefined, "the number is never taken from Claude's reading");
+  // what the handler does with it, then the flow
+  let q2 = q;
+  for (const [k, v] of Object.entries(g.known || {})) if (!q2.fields[k]) q2 = { ...q2, fields: { ...q2.fields, [k]: k === "requirement" ? normalizeRequirement(v) : v } };
+  assert.equal(q2.fields.requirement, "Planning + Decoration");
+  const r = advance(q2, "All", {}, "Arpit");
+  assert.equal(r.q.stage, "confirm", "every detail is in: the summary comes next");
+  assert.doesNotMatch(r.reply || "", /full planning, decoration only, or both/i, "the same question is not asked again");
+  // even without Claude, the flow itself now takes "All" as the answer to that question
+  const alone = advance({ ...q, fields: { ...fields } }, "All", {}, "Arpit");
+  assert.equal(alone.q.fields.requirement, "Planning + Decoration");
+  for (const f of ["ig-process-background.mjs", "wati-process-background.mjs"]) {
+    const src = readFileSync(new URL(`../netlify/functions/${f}`, import.meta.url), "utf8");
+    assert.match(src, /for \(const \[k, v\] of Object\.entries\(g\.known \|\| \{\}\)\) if \(!q\.fields\[k\]\)/, `${f}: Claude's reading fills the empty details`);
+  }
+});
