@@ -169,3 +169,4 @@ send_vendor_link, send_message, show_chat, pause_agent, resume_agent, answer_lea
 - The Instagram list never depends on the order of ids: every message in or out updates the recent-chats index (idx:recent), the list reads it first, and records past the cap are read once to fill it (L151).
 - Every message from a lead reaches Claude's decision, the first one included (stage "new"), once the front desk has sent vendors, businesses and plain greetings their own way (L152).
 - While details are collected, Claude's own checked answer is carried with the next question exactly like a fixed one; never dropped (L152).
+- A lead marrying outside Delhi NCR is told once, in fixed words approved by Swati: "We plan weddings across India, so a wedding in <place> works well for us." (acrossIndia in lib/decide.mjs; after the welcome, before the answer) (L153).

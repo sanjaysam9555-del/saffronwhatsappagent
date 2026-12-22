@@ -4079,3 +4079,30 @@ test("Priyanka (L152): a lead's first question reaches Claude, and Claude's own 
     assert.match(src, /gateAnswer && !\["new", "asking"\]\.includes\(q\.stage\)/, `${f}: for a new lead the answer goes with the next question`);
   }
 });
+
+// L153 (Hinal, Instagram): marrying "near Mumbai, like Karjat" and asking how we can help; the reply never said we plan weddings there.
+test("Hinal (L153): a lead marrying outside Delhi NCR is told once, in fixed words, that we plan weddings there", async () => {
+  const { leadGate, acrossIndia } = await import("../lib/decide.mjs");
+  const T = (text) => ({ from: "customer", text });
+  assert.equal(acrossIndia("near Mumbai, like Karjat"), "We plan weddings across India, so a wedding in Karjat works well for us.");
+  assert.equal(acrossIndia("Karjat (near Mumbai)"), "We plan weddings across India, so a wedding in Karjat works well for us.");
+  assert.equal(acrossIndia("Rishikesh"), "We plan weddings across India, so a wedding in Rishikesh works well for us.");
+  for (const home of ["Gurgaon", "Gurugram", "Delhi NCR", "Noida", ""]) assert.equal(acrossIndia(home), "", `${home || "no place"}: nothing is added`);
+  const known = { occasion: "Wedding", date: "Nov 2027", location: "near Mumbai, like Karjat" };
+  const ask = "Hey there, I wanna know how can you help us? I am from Mumbai and I am planning to get married in nov 2027 near mumbai like karjat. Can you let me know your quotation";
+  // her first message: the line goes with the answer and the next question
+  const g = await leadGate({ channel: "Instagram", name: "Hinal", text: ask, history: [T(ask)], q: { stage: "new", fields: {}, notes: "" }, decideFn: async () => ({ known, actions: [{ do: "answer_inclusions" }] }) });
+  assert.equal(g.kind, "proceed");
+  assert.match(g.answer, /^We plan weddings across India, so a wedding in Karjat works well for us\.\n\nHere is what each of our planning options includes/);
+  // said once: a chat that already has it does not get it again
+  const again = await leadGate({ channel: "Instagram", name: "Hinal", text: "Okay", history: [T(ask), { from: "us", text: "We plan weddings across India, so a wedding in Karjat works well for us." }, T("Okay")], q: { stage: "asking", fields: known, notes: "" }, decideFn: async () => ({ known, actions: [{ do: "answer_fees" }] }) });
+  assert.doesNotMatch(again.answer, /across India/);
+  // a reply Claude sends directly: after the welcome, before the answer
+  const all = { ...known, guests: "200", requirement: "Planning", number: "+919999999999" };
+  const s = await leadGate({ channel: "Instagram", name: "Hinal", text: ask, history: [T(ask)], q: { stage: "new", fields: all, notes: "" }, decideFn: async () => ({ known: all, actions: [{ do: "answer", words: "Our Founders plan every wedding with you from the first call." }] }) });
+  assert.equal(s.kind, "send");
+  assert.match(s.text, /^Hello Hinal,\n\nWelcome to Saffron Collective! \u{1F33C}\n\nWe plan weddings across India, so a wedding in Karjat works well for us\.\n\nOur Founders plan every wedding/u);
+  // a lead in Gurgaon gets nothing extra
+  const home = await leadGate({ channel: "Instagram", name: "Riya", text: "fees?", history: [T("fees?")], q: { stage: "asking", fields: { location: "Gurgaon" }, notes: "" }, decideFn: async () => ({ known: { occasion: "Wedding", location: "Gurgaon" }, actions: [{ do: "answer_fees" }] }) });
+  assert.doesNotMatch(home.answer, /across India/);
+});

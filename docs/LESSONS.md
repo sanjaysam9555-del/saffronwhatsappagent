@@ -1263,3 +1263,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: every message from a lead reaches Claude's decision, the first one included, once the front desk has ruled out vendors, businesses and a plain greeting. While details are collected, Claude's own answer (checked: no question, no figure, no refusal) goes out with the next question, like a fixed one. A reply to someone who has heard nothing from us starts with the welcome.
 - Test: Priyanka (L152)
 - Commit: 9975db6
+
+## L153 Marrying "near Mumbai, like Karjat", and the reply never said we plan weddings there (Hinal)
+- Date: 2026-12-22
+- Chat: Instagram, Hinal Jain, from an ad. "Hey there, I wanna know how can you help us? I am from Mumbai and I am planning to get married in nov 2027 near mumbai like karjat. Can you let me know your quotation". The reply gave our fees, the pricing link and asked for her number.
+- Went wrong: nothing was false, but a Gurgaon firm answering a Mumbai bride said nothing about her city, so the first thing she would wonder (do you even work there?) was left open. "How can you help us" got only prices.
+- Rule: a lead who names a place outside Delhi NCR is told once, in words Swati approved: "We plan weddings across India, so a wedding in <place> works well for us." It goes with the first answer (after the welcome) and is never repeated in the chat.
+- Test: Hinal (L153)
+- Commit: (pending)
