@@ -1246,4 +1246,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: (1) Claude chose share_offer because "property" is in who the offer applies to. The offer is one venue in Jaipur; he is marrying in Rishikesh and meant a property there. Nothing in the code knew the offer has a place. (2) The offer's own closing line asks for the occasion and date, which he wrote in his first message. (3) A fixed answer alone in the details stage left the chat with no next step: guests were never asked. (4) His date was saved as "First week of Dec 2026": a December date written on 19 December was given this year, which has already passed.
 - Rule: the offer goes only to a lead who has not named another place; one planning elsewhere who asks about venues is told that finding and shortlisting the property there is part of Full Wedding Planning. The offer's "please share" line is left out when we hold details already. While details are collected, a fixed answer goes with the next missing question. A day or part of this month that is already past is next year.
 - Test: Nihar (L150)
-- Commit: (pending)
+- Commit: c1df8f5
