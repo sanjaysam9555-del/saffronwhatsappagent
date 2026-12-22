@@ -167,3 +167,5 @@ send_vendor_link, send_message, show_chat, pause_agent, resume_agent, answer_lea
 - While details are collected, a fixed answer (what we cover, fees, offer, contact) always goes with the next missing question; never an answer with no next step (L150).
 - A month without a year counts as next year when the part named is already past ("first week of Dec" on 19 Dec is Dec next year) (L150).
 - The Instagram list never depends on the order of ids: every message in or out updates the recent-chats index (idx:recent), the list reads it first, and records past the cap are read once to fill it (L151).
+- Every message from a lead reaches Claude's decision, the first one included (stage "new"), once the front desk has sent vendors, businesses and plain greetings their own way (L152).
+- While details are collected, Claude's own checked answer is carried with the next question exactly like a fixed one; never dropped (L152).

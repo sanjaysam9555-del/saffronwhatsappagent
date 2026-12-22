@@ -3927,8 +3927,8 @@ test("Achal (L148): the chat reaches Claude in its real order, WhatsApp is a yes
   // already in the chat: not handed over a second time
   const again = await leadGate({ channel: "Instagram", name: "Achal", text: "Yes", history: [U(render({}, { actions: [{ do: "answer_inclusions" }] }, {}).text), T("Yes")], q: { stage: "confirm", fields, notes: "" }, decideFn: async () => ({ known: fields, actions: [{ do: "answer_inclusions" }, { do: "offer_call" }] }) });
   assert.equal(again.kind, "proceed"); assert.equal(again.answer, "");
-  // Claude's own free words are not sent this way (the flow has its own answer there); in the call step the answer still goes first, as before
-  assert.equal((await gate("asking", { actions: [{ do: "answer", words: "We work across India." }, { do: "ask_next", field: "date" }] }, { fields: { occasion: "Wedding" } })).answer, "");
+  // Claude's own checked words are carried too since L152 (Priyanka's "What services do you offer?" was dropped); in the call step the answer still goes first
+  assert.equal((await gate("asking", { actions: [{ do: "answer", words: "We work across India." }, { do: "ask_next", field: "date" }] }, { fields: { occasion: "Wedding" } })).answer, "We work across India.");
   const inCall = await gate("call", { call: "wanted", call_kind: "meet", actions: [{ do: "answer_fees" }, { do: "send_times" }] });
   assert.match(inCall.pre, /flat fee/); assert.equal(inCall.answer, "");
 
@@ -4042,4 +4042,40 @@ test("Nihar (L151): the newest Instagram chats are always in the list, whatever 
   assert.equal((await listIgContacts(600, { st }))[0].name, "Newest");
   const src = (await import("node:fs")).readFileSync(new URL("../lib/igstate.mjs", import.meta.url), "utf8");
   assert.match(src, /if \(patch\.lastIn \|\| patch\.lastOut\) await noteRecent\(sid/);
+});
+
+// L152 (Priyanka, Instagram ad): "What services do you offer?" got a warm line and the occasion question; on "Wedding", Claude chose to
+// answer it at last and the answer was dropped.
+test("Priyanka (L152): a lead's first question reaches Claude, and Claude's own answer is never dropped while details are collected", async () => {
+  const { leadGate } = await import("../lib/decide.mjs");
+  const { readFileSync } = await import("node:fs");
+  const T = (text) => ({ from: "customer", text }), U = (text) => ({ from: "us", text });
+  const services = "We plan weddings from the first call to the last dance: full planning, partial planning, wedding day coordination, and décor and styling.";
+  // 1. Her first real question, right after our greeting (stage "new"): Claude answers it, and the occasion is asked with it, in one message
+  const first = await leadGate({ channel: "Instagram", name: "Priyanka", text: "What services do you offer?", history: [T("Hi"), U("Hi Priyanka! Welcome to Saffron Collective. How can we help you?"), T("What services do you offer?")], q: { stage: "new", greeted: true, fields: {}, notes: "" },
+    decideFn: async () => ({ known: {}, actions: [{ do: "answer", words: services }, { do: "ask_next", field: "occasion" }] }) });
+  assert.equal(first.kind, "proceed");
+  assert.equal(first.answer, services, "the answer goes to the flow, which asks the occasion with it");
+  assert.doesNotMatch(first.answer, /Welcome/, "she was already greeted: no second welcome");
+  // 2. "Wedding": Claude sees the question was never answered and answers it now; that answer is carried, not dropped
+  const second = await leadGate({ channel: "Instagram", name: "Priyanka", text: "Wedding", history: [T("Hi"), U("Hi Priyanka!"), T("What services do you offer?"), U("Is this for a wedding, a reception, or another occasion?"), T("Wedding")], q: { stage: "asking", asked: "occasion", fields: { occasion: "Wedding" }, notes: "" },
+    decideFn: async () => ({ known: { occasion: "Wedding" }, actions: [{ do: "answer", words: services }, { do: "ask_next", field: "number" }] }) });
+  assert.equal(second.answer, services);
+  // Claude's words still pass the checks: a question or a figure in them is not sent
+  const checked = await leadGate({ channel: "Instagram", name: "P", text: "x", history: [T("x")], q: { stage: "asking", fields: { occasion: "Wedding" }, notes: "" },
+    decideFn: async () => ({ known: { occasion: "Wedding" }, actions: [{ do: "answer", words: "Our planning starts at 2 lakh. Shall we talk?" }, { do: "ask_next", field: "date" }] }) });
+  assert.doesNotMatch(checked.answer, /lakh|\?/);
+  // 3. A brand-new lead who has heard nothing from us and gets a reply from Claude directly: the welcome comes first
+  const all = { occasion: "Wedding", date: "March 2027", location: "Gurgaon", guests: "200", requirement: "Planning", number: "+919999999999" };
+  const fresh = await leadGate({ channel: "Instagram", name: "Priyanka", text: "What services do you offer?", history: [T("What services do you offer?")], q: { stage: "new", fields: all, notes: "" },
+    decideFn: async () => ({ known: all, actions: [{ do: "answer", words: services }] }) });
+  assert.equal(fresh.kind, "send"); assert.match(fresh.text, /^Hello Priyanka/); assert.match(fresh.text, /from the first call to the last dance/);
+  // 4. Both handlers: the decision step also runs for a new lead and on a first message
+  for (const f of ["ig-process-background.mjs", "wati-process-background.mjs"]) {
+    const src = readFileSync(new URL(`../netlify/functions/${f}`, import.meta.url), "utf8");
+    assert.match(src, /\["new", "asking", "confirm", "call", "slots"\]\.includes\(q\.stage\)/, `${f}: a new lead reaches Claude`);
+    const at = src.indexOf('["new", "asking", "confirm", "call", "slots"].includes(q.stage)');
+    assert.doesNotMatch(src.slice(at, at + 120), /!firstTouch/, `${f}: a first message is not kept from Claude`);
+    assert.match(src, /gateAnswer && !\["new", "asking"\]\.includes\(q\.stage\)/, `${f}: for a new lead the answer goes with the next question`);
+  }
 });

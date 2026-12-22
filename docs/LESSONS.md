@@ -1255,3 +1255,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: every message in or out puts the lead at the top of a small index of recent Instagram chats, and the list reads that index first. The records the cap used to hide are read once, within a time budget, and those active in the last 30 days go into the index.
 - Test: Nihar (L151)
 - Commit: 8b9c214
+
+## L152 "What services do you offer?" was never answered: once by the old flow, then dropped after Claude chose to answer it (Priyanka)
+- Date: 2026-12-22
+- Chat: Instagram, Priyanka Bajpai, replying to an ad. "Hi" got our greeting ("How can we help you?"). "What services do you offer?" got "Thank you for reaching out, we're so glad you thought of us. We'd be delighted to share how we can help with your event." and the occasion question. "Wedding" got "A wedding, how lovely!" and the request for her number. Her question was never answered.
+- Went wrong: (1) A lead's message counted as a "first message" until her details had started, and first messages went to the old flow, not to Claude's decision (the gap left open in L147): the old flow wrote a warm line and asked the next detail. (2) On "Wedding", Claude read it right ("Earlier she asked what services we offer, and we never answered that") and chose answer + ask_next. While details are collected only FIXED answers were passed on (L148); Claude's own words were dropped, so only the number was asked.
+- Rule: every message from a lead reaches Claude's decision, the first one included, once the front desk has ruled out vendors, businesses and a plain greeting. While details are collected, Claude's own answer (checked: no question, no figure, no refusal) goes out with the next question, like a fixed one. A reply to someone who has heard nothing from us starts with the welcome.
+- Test: Priyanka (L152)
+- Commit: (pending)

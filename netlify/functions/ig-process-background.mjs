@@ -609,7 +609,9 @@ const runGated = async (req) => {
     if (c.refShared && !q.refNoted) q = { ...q, refNoted: true, notes: [q.notes, REF_NOTE].filter(Boolean).join(" / ") };
     // CLAUDE DECIDES FIRST (L147, Aadya): the same gate as on WhatsApp, for the details, the summary and the call step.
     let gateAnswer = "", gateSent = false; // a fixed answer Claude chose while details are collected or confirmed: it goes out with the next question (L148)
-    if (["asking", "confirm", "call", "slots"].includes(q.stage) && !firstTouch) {
+    // L152 (Priyanka): a lead's first question (after our greeting, before any detail) also reaches Claude. The front desk above has
+    // already sent vendors, businesses and plain greetings their own way; only a lead gets here.
+    if (["new", "asking", "confirm", "call", "slots"].includes(q.stage)) {
       const g = await leadGate({ channel: "Instagram", name: who, text, q, offer: await getOffer(), history: [...(await chatHistory(text)), { from: "customer", text }] });
       console.log(`decide: ig ${sid} [${q.stage}] ${g.kind}${g.chose ? ` (${g.chose})` : ""}${g.why ? ` [${g.why}]` : ""}: ${g.read || ""}${g.notes?.length ? ` | refused: ${g.notes.join("; ")}` : ""}`);
       await incr(`decide_${g.kind}`);
@@ -619,7 +621,7 @@ const runGated = async (req) => {
       for (const k of g.undecided || []) if (!q.fields[k]) q = { ...q, fields: { ...q.fields, [k]: UNDECIDED } };
       if (g.pre) await send(g.pre);
       gateAnswer = g.answer || "";
-      if (gateAnswer && q.stage !== "asking") { await send(gateAnswer); gateSent = true; } // on the summary: answered first, then the stage carries on
+      if (gateAnswer && !["new", "asking"].includes(q.stage)) { await send(gateAnswer); gateSent = true; } // on the summary: answered first, then the stage carries on
       // "Please call me": Claude chose call times before the details were in. With their number held, the times go out now; the next
       // detail is NOT asked instead (L149). With no number yet, the flow below asks for it, which is what a call needs.
       const numHeld = q.fields?.number && !/pending|not shared|shared in this chat/i.test(String(q.fields.number));

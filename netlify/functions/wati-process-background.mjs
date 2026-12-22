@@ -559,7 +559,9 @@ const runGated = async (req) => {
       // out unless Claude, having read the whole chat, chose it. A thank-you is not a choice; "I'm travelling" is a no; "I'm not sure"
       // is an answer; a person from the team writing means silence. The stage's own code below runs only on "proceed".
       let gateAnswer = "", gateSent = false; // a fixed answer Claude chose while details are collected or confirmed: it goes out with the next question (L148)
-      if (["asking", "confirm", "call", "slots"].includes(q.stage) && !dupAnswered && !firstTouch) {
+      // L152 (Priyanka): a lead's first question (after our greeting, before any detail) also reaches Claude. The front desk above has
+      // already sent vendors, businesses and plain greetings their own way; only a lead gets here.
+      if (["new", "asking", "confirm", "call", "slots"].includes(q.stage) && !dupAnswered) {
         const g = await leadGate({ channel: "WhatsApp", name: who, text, q, offer: await getOffer(), standing: c.humanSpoke ? "a person from our team has been handling this chat" : "",
           history: markSenders((await getRecentMessages(waId, 30)) || [], c.sentLog || []) });
         console.log(`decide: wa ${waId} [${q.stage}] ${g.kind}${g.chose ? ` (${g.chose})` : ""}${g.why ? ` [${g.why}]` : ""}: ${g.read || ""}${g.notes?.length ? ` | refused: ${g.notes.join("; ")}` : ""}`);
@@ -570,7 +572,7 @@ const runGated = async (req) => {
         for (const k of g.undecided || []) if (!q.fields[k]) q = { ...q, fields: { ...q.fields, [k]: UNDECIDED } }; // "I am not sure": their answer, never asked again
         if (g.pre) await agentSend(g.pre); // in the call step their question is answered first; the booking code below then carries out what Claude chose
         gateAnswer = g.answer || "";
-        if (gateAnswer && q.stage !== "asking") { await agentSend(gateAnswer); gateSent = true; } // on the summary: answered first, then the stage carries on
+        if (gateAnswer && !["new", "asking"].includes(q.stage)) { await agentSend(gateAnswer); gateSent = true; } // on the summary: answered first, then the stage carries on
         // "Please call me": Claude chose call times before the details were in. The times go out now; the next detail is NOT asked instead (L149).
         if (g.callNow && calendarEnabled()) {
           try {
