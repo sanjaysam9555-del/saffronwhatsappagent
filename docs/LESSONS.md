@@ -1262,4 +1262,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: (1) A lead's message counted as a "first message" until her details had started, and first messages went to the old flow, not to Claude's decision (the gap left open in L147): the old flow wrote a warm line and asked the next detail. (2) On "Wedding", Claude read it right ("Earlier she asked what services we offer, and we never answered that") and chose answer + ask_next. While details are collected only FIXED answers were passed on (L148); Claude's own words were dropped, so only the number was asked.
 - Rule: every message from a lead reaches Claude's decision, the first one included, once the front desk has ruled out vendors, businesses and a plain greeting. While details are collected, Claude's own answer (checked: no question, no figure, no refusal) goes out with the next question, like a fixed one. A reply to someone who has heard nothing from us starts with the welcome.
 - Test: Priyanka (L152)
-- Commit: (pending)
+- Commit: 9975db6
