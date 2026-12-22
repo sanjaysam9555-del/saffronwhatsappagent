@@ -3988,3 +3988,35 @@ test("Abhishek (L149): who is writing comes first, a chosen call is never swappe
   const tpl = repairOwnMessages([{ from: "customer", text: "[media]", t: t0 }, { from: "customer", text: "[media]", t: t0 + 5000 }], [{ t: t0 + 100, text: "(our call reminder message)", kind: "template" }]);
   assert.deepEqual(tpl.map((m) => m.from), ["us", "customer"], "one template, one line");
 });
+
+// L150 (Nihar, Instagram): a wedding in Rishikesh, "planning package, property etc" — sent the Jaipur haveli and asked for details he had given.
+test("Nihar (L150): the offer stays in its place, it never re-asks what he gave, the next detail is asked, and a past month is next year", async () => {
+  const { leadGate, offerPlaces, elsewhere, offerFor, venueElsewhere, decideSystem } = await import("../lib/decide.mjs");
+  const { normalizeDate } = await import("../lib/qualify.mjs");
+  const T = (text) => ({ from: "customer", text });
+  const offer = { when: "Leads who ask about the property, a venue, a haveli or Jaipur, or reply to a venue post or reel we shared.", text: "It is a full heritage venue: a 250-year-old haveli with 52 rooms and 40 luxury tents. The rental for two days, for up to 250 guests, goes up to \u20B930 lakh inclusive of taxes, without catering. You are free to bring your own caterer. Please share as many details as you can (the occasion, date, number of guests and what you have in mind) so that we can set up a call with our Founders." };
+  assert.deepEqual(offerPlaces(offer), ["Jaipur"]);
+  assert.equal(elsewhere(offer, "Rishikesh"), true); assert.equal(elsewhere(offer, "Jaipur, Rajasthan"), false); assert.equal(elsewhere(offer, ""), false);
+  assert.equal(elsewhere({ when: "asks about a venue or a haveli" }, "Rishikesh"), false, "an offer with no place is not held back");
+  assert.match(decideSystem(offer), /ONE venue in ONE place/);
+  const fields = { occasion: "Wedding", date: "First week of Dec 2027", location: "Rishikesh" };
+  const q = { stage: "asking", lang: "en", fields, notes: "" };
+  const history = [T("Hi we are looking to plan our wedding in Rishikesh. Tentatively first week of Dec. Could you share some details"), { from: "us", text: "Hello Nihar, Welcome to Saffron Collective!" }, T("First I would like to explore the planning package, property etc")];
+  const g = await leadGate({ channel: "Instagram", name: "Nihar", text: history.at(-1).text, history, q, offer, decideFn: async () => ({ known: fields, actions: [{ do: "answer_inclusions" }, { do: "share_offer" }] }) });
+  assert.equal(g.kind, "proceed", "the next detail is asked, so the stage's code carries the answer with it");
+  assert.match(g.chose, /answer_inclusions \+ venue_elsewhere \+ ask_next/);
+  assert.match(g.answer, /Full Wedding Planning \(starts at/);
+  assert.match(g.answer, /Finding and shortlisting the right property in Rishikesh, and negotiating with it, is part of our Full Wedding Planning\./);
+  assert.doesNotMatch(g.answer, /haveli|30 lakh|Please share/);
+  assert.ok(g.notes.some((n) => /the offer is for Jaipur; they are planning in Rishikesh/.test(n)));
+  const j = await leadGate({ channel: "Instagram", name: "Riya", text: "tell me about the property", history: [T("tell me about the property")], q: { stage: "asking", fields: { occasion: "Wedding" }, notes: "" }, offer, decideFn: async () => ({ known: { occasion: "Wedding" }, actions: [{ do: "share_offer" }] }) });
+  assert.match(j.answer, /250-year-old haveli/); assert.doesNotMatch(j.answer, /Please share/);
+  assert.equal(offerFor(offer.text, {}), offer.text, "with nothing known, the offer goes as it was set");
+  assert.equal(venueElsewhere(""), "Finding and shortlisting the right property, and negotiating with it, is part of our Full Wedding Planning.");
+  const now = Date.parse("2026-12-19T15:00:00Z");
+  assert.equal(normalizeDate("first week of Dec", now), "First week of Dec 2027");
+  assert.equal(normalizeDate("12 Dec", now), "12 Dec 2027");
+  assert.equal(normalizeDate("28 Dec", now), "28 Dec 2026");
+  assert.equal(normalizeDate("end of Dec", now), "End of Dec 2026");
+  assert.equal(normalizeDate("March", now), "March 2027");
+});

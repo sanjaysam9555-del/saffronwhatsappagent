@@ -162,3 +162,7 @@ send_vendor_link, send_message, show_chat, pause_agent, resume_agent, answer_lea
 - A question they did not answer is never put again in other words; answer what they said instead (L149).
 - Call times chosen by Claude while details are still open (callNow) are sent at once, or a person calls; the next detail is never asked in their place (L149).
 - Only a template we sent explains a blank line in the WhatsApp chat, and each send explains one line: a message we typed is never copied onto Wati's blank event lines (L149).
+- The venue offer is for its own place (the capitalised places in who it applies to, today Jaipur). A lead planning somewhere else who asks about a venue or "property" gets venue_elsewhere: finding and shortlisting the property there is part of Full Wedding Planning. Never the offer (L150).
+- The offer's closing request for details is left out when we already hold any of occasion, date, place or guests (L150).
+- While details are collected, a fixed answer (what we cover, fees, offer, contact) always goes with the next missing question; never an answer with no next step (L150).
+- A month without a year counts as next year when the part named is already past ("first week of Dec" on 19 Dec is Dec next year) (L150).

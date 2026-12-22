@@ -289,7 +289,7 @@ test("Rishav: a first message that is only a date ('Nov 2027') is kept as the da
   assert.notEqual(r.q.asked, "date");
   assert.doesNotMatch(r.reply, /What date/);
   assert.equal(advance(newState(), "May I know the price?", {}, "X").q.fields.date, undefined);
-  assert.equal(advance(newState(), "15 Dec", {}, "X").q.fields.date, "15 Dec 2026");
+  assert.match(advance(newState(), "15 Dec", {}, "X").q.fields.date, /^15 Dec 20\d\d$/); // the year depends on today (L150: a day already past is next year)
 });
 
 test("the same message fired twice is answered once, even when the second run starts after the first has finished (Rishav, Ananya, Pallavi, Priya, charasgan)", async () => {
