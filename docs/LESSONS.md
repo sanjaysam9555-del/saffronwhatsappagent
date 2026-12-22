@@ -1286,4 +1286,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: L151 puts the recent-chats index first and still reads 600 records in all. As the index grew, records that used to be inside the first 600 were pushed past the cap. The one-off fill had only looked at records that were past the cap on its first run, and it was marked done; a lead who wrote before the index existed and sat near the end of the first 600 was in neither list.
 - Rule: every active chat (a message in or out in the last 30 days) the list reads goes into the index straight away, and the pass over the records past the cap runs again (idx:seeded2), continuing where it stopped, until every one has been looked at.
 - Test: Priyanka (L155)
-- Commit: (pending)
+- Commit: 1942bda
