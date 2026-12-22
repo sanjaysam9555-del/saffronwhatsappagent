@@ -1278,4 +1278,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: Claude's decision read it right ("Arpit answered the requirement question with 'All', meaning full planning and decor. We now have every detail") and chose the summary. The details flow runs after it and keeps its own record of the answers; it did not know that "All" answers that question, left the field empty and asked it again. Claude's reading never reached the flow's record. The brain then wrote the warm line in front of the old question.
 - Rule: what Claude's decision read as already answered (occasion, date, place, guests, what they want; never the number) fills any detail the flow has left empty, before the flow picks the next question. "All", "all of it" and "the whole thing" mean planning and décor.
 - Test: Arpit (L154)
-- Commit: (pending)
+- Commit: ceab381
