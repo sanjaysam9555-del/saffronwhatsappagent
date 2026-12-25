@@ -1358,4 +1358,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: the WhatsApp nudge never sees Instagram leads, and Instagram had none of its own. Instagram only lets us write within 24 hours of the lead's last message, so the chance passed in silence.
 - Rule: one gentle nudge per Instagram lead (netlify/functions/ig-nudge.mjs, rules in lib/ignudge.mjs): about 3 hours after our open question, while their last message is under 23 hours old, 10:00-20:00 IST, only in the agent's own chats (no team message, no handover, no booked call), only for leads who wrote after it was switched on. The real chat is read first; Claude writes it from the chat or decides there is nothing to chase. Off with IG_NUDGE=off.
 - Test: Instagram nudge (L164)
-- Commit: pending
+- Commit: 2ea3255
