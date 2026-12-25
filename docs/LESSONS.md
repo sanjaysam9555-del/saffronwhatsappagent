@@ -1294,4 +1294,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: (1) Claude read the question ("They want to know our availability for a wedding in Bulandshahr on 18 and 19 May 2027") but had no answer it could give, so it only asked the next detail. (2) Since L154, Claude's reading fills the flow's empty details before the flow runs, so guests was already "100-120". The flow's rule that digits answering the question we asked are not a phone number only worked while that answer was still empty; "100-120" was taken for a broken number and the flow wrote "That number looks incomplete". The guard stopped it (number-ask-misplaced) and handed the chat over with a holding line. A regression from L154.
 - Rule: digits equal to a detail we already hold (or to the answer to the question we asked) are never a broken phone number. A question about our dates gets fixed words: "Thank you for sharing your dates. Our team will check <dates> and confirm our availability." The team is told and the chat stays open; never a yes or a no from the agent.
 - Test: Ramjee (L156)
-- Commit: (pending)
+- Commit: 923a5aa
