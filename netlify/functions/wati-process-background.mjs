@@ -16,7 +16,7 @@ import { testAllows } from "../../lib/testmode.mjs";
 import { draftReply, extractFields, fillFromChat, skipAnswered, readSlotReply, readSlotIntent, readCallPref, understandChat, draftOpening, draftAck, draftHold, draftAfter, classifySenderDetail, draftBudgetAnswer, draftClarify, draftFlowAnswer, readCallChange } from "../../lib/claude.mjs";
 import { lookupContact } from "../../lib/planning-studio.mjs";
 import { allow } from "../../lib/state.mjs";
-import { sentByAgent } from "../../lib/contacts.mjs";
+import { sentByAgent, noteAgentSend } from "../../lib/contacts.mjs";
 import { getContact, saveContact, AGENT_ECHO_MS } from "../../lib/contacts.mjs";
 import { holdContact } from "../../lib/qualify.mjs";
 import { introReply } from "../../lib/rules.mjs";
@@ -43,6 +43,7 @@ import { GREETING } from "../../lib/rules.mjs";
 import { incr } from "../../lib/metrics.mjs";
 import { acquireLock } from "../../lib/lock.mjs";
 import { introAfterBooking } from "../../lib/introvideo.mjs";
+import { withPriceImage, sendWhatsAppPriceImage, quietLinks, PRICE_IMAGE_NOTE } from "../../lib/priceimage.mjs";
 import { teamChatReason } from "../../lib/callflag.mjs";
 
 const HOUR = 3600_000;
@@ -193,6 +194,9 @@ const runGated = async (req) => {
     }
     // One copy, whatever else is running: the store refuses a second claim on the same words to the same person in the same minute (L147).
     if (!repeatOk && !(await claimOnce(sendKey(waId, msg)))) { console.log(`${waId}: the same message is already going out from another run; not sent twice`); await incr("duplicates_stopped"); return; }
+    // The price and services block goes as the planning options image plus one line (L159); our links go without a preview card.
+    // The image is recorded as ours (kind template), so its blank line in Wati's chat is never read back as the lead (L142, L149).
+    msg = quietLinks(await withPriceImage(msg, { sendImage: async () => { await sendWhatsAppPriceImage(waId); await noteAgentSend(waId, PRICE_IMAGE_NOTE, "template"); }, sendText: (t) => sendSessionMessage(waId, quietLinks(t)), log: (m) => console.log(`${waId}: ${m}`) }));
     await logExchange({ channel: "WhatsApp", contact: `+${waId}`, lead: text, agent: msg });
     await saveContact(waId, { agentSent: Date.now(), lastOut: Date.now(), lastOutText: String(msg).slice(0, 600) });
     return sendSessionMessage(waId, msg);

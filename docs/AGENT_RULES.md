@@ -178,3 +178,5 @@ send_vendor_link, send_message, show_chat, pause_agent, resume_agent, answer_lea
 - The across-India line goes once: Claude's own paragraph saying the same is dropped when the fixed line is added (L157).
 - "Full (wedding) planning" is Planning; "full service", "everything", "all" or planning with décor mean Planning + Decoration (L157).
 - The 9:30 am counts message to the team is off (Swati, 25 Dec); it runs only with MORNING_DIGEST=on. Urgent alerts use only the detailed alert template, never the counts message (L158).
+- The fixed price or services block never goes as a long text: it goes as the planning options image (public/media/saffron-planning-options.png) plus one line with the link, in the message's order; the full text only if the image fails. PRICE_IMAGE=off switches it off. When a fee or a point changes in lib/facts.mjs, rebuild the image from design/planning-options-image.py (L159).
+- Our own website links go without "https://" so no preview card shows; LINK_PREVIEW=on brings previews back (L159).

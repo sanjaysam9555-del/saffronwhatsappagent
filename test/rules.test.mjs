@@ -4237,3 +4237,42 @@ test("L158: the morning counts message is off unless switched on, and no alert f
   assert.doesNotMatch(nt, /rich \|\| process\.env\.TEAM_DIGEST_TEMPLATE/, "the urgent alert never falls back to the counts message");
   assert.doesNotMatch(nt, /lead_count:/);
 });
+
+// L159 (Swati, 25 Dec): instead of the long price and services text, one image in our branding plus one line with the link; links without a preview.
+test("L159: the price and services block goes as the planning options image and one line, in order, with the full text if the image fails", async () => {
+  const { priceImageFor, withPriceImage, quietLinks, PRICE_IMAGE_LINE } = await import("../lib/priceimage.mjs");
+  const { inclusionsAnswer, priceAnswer } = await import("../lib/facts.mjs");
+  const { readFileSync, statSync } = await import("node:fs");
+  // the services answer alone: the whole message becomes the image and one line
+  const inc = priceImageFor(inclusionsAnswer(""));
+  assert.equal(inc.before, ""); assert.equal(inc.after, PRICE_IMAGE_LINE);
+  // the fees inside a welcome and a next question: welcome first, then the image, then the line and the question; one flower in all
+  const msg = `Hello Hinal,\n\nWelcome to Saffron Collective! \u{1F33C}\n\n${priceAnswer("")}\n\nCould you share your mobile number so our Founders can send you the right details?`;
+  const sent = [];
+  const rest = await withPriceImage(msg, { sendText: async (t) => sent.push(["text", t]), sendImage: async () => sent.push(["image"]), log: () => {} });
+  sent.push(["text", rest]);
+  assert.deepEqual(sent.map((s) => s[0]), ["text", "image", "text"]);
+  assert.match(sent[0][1], /^Hello Hinal,\n\nWelcome to Saffron Collective!/);
+  assert.match(sent[2][1], /^Here is a quick look at our planning options, with what each one includes\. The full details are here: saffroncollective\.in\/pricing\n\nCould you share your mobile number/);
+  assert.doesNotMatch(sent[2][1], /lakh|\u{1F33C}/u, "no prices in the text, and no second flower");
+  // the image fails: the full answer goes, so the lead is never left without it
+  const failed = await withPriceImage(inclusionsAnswer(""), { sendText: async () => {}, sendImage: async () => { throw new Error("Wati 500"); }, log: () => {} });
+  assert.match(failed, /Full Wedding Planning \(starts at/);
+  // nothing to swap: the message goes as it is
+  assert.equal(priceImageFor("Roughly how many guests are you expecting?"), null);
+  assert.equal(priceImageFor("Décor & Styling is quoted based on your venue, scale and design, so it is custom for each event."), null);
+  // the off switch
+  process.env.PRICE_IMAGE = "off"; assert.equal(priceImageFor(inclusionsAnswer("")), null); delete process.env.PRICE_IMAGE;
+  // our links without a preview card; other links untouched; LINK_PREVIEW=on brings previews back
+  assert.equal(quietLinks("See https://saffroncollective.in/pricing or https://example.com"), "See saffroncollective.in/pricing or https://example.com");
+  process.env.LINK_PREVIEW = "on"; assert.match(quietLinks("https://saffroncollective.in/pricing"), /^https:/); delete process.env.LINK_PREVIEW;
+  // the image is served by the site, small enough for WhatsApp (5 MB) and Instagram
+  const st = statSync(new URL("../public/media/saffron-planning-options.png", import.meta.url));
+  assert.ok(st.size > 50_000 && st.size < 5_000_000);
+  // both handlers run it at the very end of their send, and record the image as ours
+  const ig = readFileSync(new URL("../netlify/functions/ig-process-background.mjs", import.meta.url), "utf8");
+  const wa = readFileSync(new URL("../netlify/functions/wati-process-background.mjs", import.meta.url), "utf8");
+  assert.match(ig, /msg = quietLinks\(await withPriceImage\(msg, \{ sendImage: async \(\) => \{ await sendInstagramPriceImage/);
+  assert.match(wa, /msg = quietLinks\(await withPriceImage\(msg, \{ sendImage: async \(\) => \{ await sendWhatsAppPriceImage\(waId\); await noteAgentSend\(waId, PRICE_IMAGE_NOTE, "template"\)/);
+  assert.match(wa, /import \{ sentByAgent, noteAgentSend \} from "\.\.\/\.\.\/lib\/contacts\.mjs"/);
+});
