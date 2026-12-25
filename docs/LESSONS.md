@@ -1303,3 +1303,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: a letter filter always keeps marks as well ([^\p{L}\p{M}]), so names in Hindi and other Indian scripts stay whole. When the fixed across-India line goes out, any paragraph of Claude's that also says "across India" is left out. "Full planning" is planning; only "full service", "everything", "all" and planning-plus-décor mean both.
 - Test: Upasana (L157)
 - Commit: c4650a6
+
+## L158 "Stop these messages": the 9:30 am counts message to the team (Swati)
+- Date: 2026-12-25
+- Chat: the team's WhatsApp, from the Saffron Collective business number, every morning at 9:31: "Good morning team! Instagram leads needing a follow-up today: 4009 / Urgent: 1331 / Please open the leads sheet ...".
+- Went wrong: the morning digest counts every row on the IG Nudges and Needs Team tabs whose Done column is empty; old rows are never marked done, so the numbers only grow and say nothing. The urgent instant alert also fell back to the same message when the detailed team_alert_v1 template is not set.
+- Rule: the morning digest is off; it runs only with MORNING_DIGEST=on in Netlify. An urgent alert is sent only with the detailed alert template (who, why, what they wrote), never as the counts message.
+- Test: L158: the morning counts message is off
+- Commit: (pending)

@@ -4221,3 +4221,19 @@ test("Upasana (L157): a Hindi name keeps its vowel signs, the across-India line 
   assert.equal((g.answer.match(/across India/g) || []).length, 1, "the line goes once");
   assert.match(g.answer, /^We plan weddings across India, so a wedding in Mumbai works well for us\.$/);
 });
+
+// L158 (Swati, 25 Dec): "Stop these messages" — the 9:30 am "Instagram leads needing a follow-up today: 4009 / Urgent: 1331" message.
+test("L158: the morning counts message is off unless switched on, and no alert falls back to it", async () => {
+  const { readFileSync } = await import("node:fs");
+  const prev = process.env.MORNING_DIGEST;
+  delete process.env.MORNING_DIGEST;
+  const { digestOn } = await import("../netlify/functions/morning-digest.mjs");
+  assert.equal(digestOn(), false, "off by default");
+  process.env.MORNING_DIGEST = "on"; assert.equal(digestOn(), true, "MORNING_DIGEST=on switches it back on");
+  if (prev === undefined) delete process.env.MORNING_DIGEST; else process.env.MORNING_DIGEST = prev;
+  const src = readFileSync(new URL("../netlify/functions/morning-digest.mjs", import.meta.url), "utf8");
+  assert.match(src, /if \(!digestOn\(\)\) return/, "the job returns before sending anything");
+  const nt = readFileSync(new URL("../lib/needsteam.mjs", import.meta.url), "utf8");
+  assert.doesNotMatch(nt, /rich \|\| process\.env\.TEAM_DIGEST_TEMPLATE/, "the urgent alert never falls back to the counts message");
+  assert.doesNotMatch(nt, /lead_count:/);
+});

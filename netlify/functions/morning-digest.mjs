@@ -11,7 +11,12 @@ export function summarise(rows) {
   return { total: open.length, urgent: open.filter((r) => r[1] === "URGENT").length };
 }
 
+// OFF since 25 Dec 2026: Swati asked to stop it ("Stop these messages", L158). The counts had grown meaningless (4009 / 1331) because old
+// rows are never marked done. To switch it back on, set MORNING_DIGEST=on in Netlify's environment variables and deploy.
+export const digestOn = () => String(process.env.MORNING_DIGEST || "").toLowerCase() === "on";
+
 export default async () => {
+  if (!digestOn()) return console.log("morning digest is off (MORNING_DIGEST is not \"on\"); nothing sent.");
   const to = (process.env.TEAM_ALERT_NUMBER || "").replace(/\D/g, "");
   if (!to || !process.env.TEAM_DIGEST_TEMPLATE) return console.log("TEAM_ALERT_NUMBER / TEAM_DIGEST_TEMPLATE not set.");
 

@@ -177,3 +177,4 @@ send_vendor_link, send_message, show_chat, pause_agent, resume_agent, answer_lea
 - A "letters only" filter always keeps marks too ([^\p{L}\p{M}]): Hindi vowel signs are marks, and without them उपासना becomes उप (L157).
 - The across-India line goes once: Claude's own paragraph saying the same is dropped when the fixed line is added (L157).
 - "Full (wedding) planning" is Planning; "full service", "everything", "all" or planning with décor mean Planning + Decoration (L157).
+- The 9:30 am counts message to the team is off (Swati, 25 Dec); it runs only with MORNING_DIGEST=on. Urgent alerts use only the detailed alert template, never the counts message (L158).
