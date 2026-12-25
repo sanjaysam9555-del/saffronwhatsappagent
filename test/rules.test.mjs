@@ -4389,3 +4389,14 @@ test("Live Life (L166): money words go to Claude first in every stage Claude dec
   assert.equal(greetName("Live Life"), "");
   assert.equal(greetName("Meghna Lal"), "Meghna");
 });
+
+test("Live Life link card (L167): no web address on Instagram unless the lead asked for a link", async () => {
+  const { igNoLinks, quietLinks } = await import("../lib/priceimage.mjs");
+  const msg = "Here is a quick look at our planning options, with what each one includes. The full details are here: saffroncollective.in/pricing 🌼";
+  const out = igNoLinks(msg, "Send me the package and the inclusion");
+  assert.doesNotMatch(out, /saffroncollective\.in|https?:/);
+  assert.match(out, /on our website, under Pricing \(link in our bio\)/);
+  assert.doesNotMatch(igNoLinks("See https://saffroncollective.in/wedding-services", ""), /saffroncollective\.in/);
+  assert.match(igNoLinks(msg, "can you send me the link?"), /saffroncollective\.in\/pricing/, "asked for a link: they get it");
+  assert.match(quietLinks("https://saffroncollective.in/pricing"), /^saffroncollective\.in\/pricing$/, "WhatsApp keeps the link, without https");
+});

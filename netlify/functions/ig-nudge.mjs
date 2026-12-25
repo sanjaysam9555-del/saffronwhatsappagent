@@ -7,7 +7,7 @@ import { nudgeAsk } from "../../lib/qualify.mjs";
 import { greetName } from "../../lib/leadfields.mjs";
 import { checkOutgoing } from "../../lib/guard.mjs";
 import { nameOnce } from "../../lib/nameonce.mjs";
-import { quietLinks } from "../../lib/priceimage.mjs";
+import { quietLinks, igNoLinks } from "../../lib/priceimage.mjs";
 import { claimOnce, sendKey } from "../../lib/state.mjs";
 import { live } from "../../lib/sheet.mjs";
 import { logExchange } from "../../lib/playbook.mjs";
@@ -52,7 +52,7 @@ const run = async () => {
       const g = checkOutgoing({ msg, lastIn: "", prev: { lastOutText: c.lastOutText || "", lastOut: c.lastOut || 0 } });
       if (g.action !== "send") { console.log(`ig-nudge ${sid}: not sent (${g.code})`); await saveIg(sid, { igNudgeSkipFor: c.lastOut, igNudgeSkip: g.code }); continue; }
       msg = g.msg;
-      const nm = nameOnce(msg, first, c.nameUsedAt || 0); msg = quietLinks(nm.text);
+      const nm = nameOnce(msg, first, c.nameUsedAt || 0); msg = igNoLinks(quietLinks(nm.text));
       if (!(await claimOnce(sendKey(sid, msg)))) continue;
       await saveIg(sid, { igNudges: 1, nudgedAt: Date.now() }); // before the send: a retry never nudges twice
       await sendInstagramText(sid, msg, { username: c.username || "" });

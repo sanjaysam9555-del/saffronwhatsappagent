@@ -1375,3 +1375,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: in every stage Claude decides (new, asking, confirm, call, slots, done) money words go to Claude first; Claude hands real payment, discount or contract questions to the team itself (moneyWordsFirst in lib/decide.mjs). Phrase words (live, life, love, happy...) are not greeted as names.
 - Test: Live Life (L166)
 - Commit: a1cbedd
+
+## L167 Instagram showed a big preview card even without https:// (Live Life)
+- Date: 2026-12-25
+- Chat: Instagram, Live Life: "please see saffroncollective.in/pricing" came with the full website card above the text.
+- Went wrong: dropping "https://" (L159) stops the card on WhatsApp only. Instagram turns any web address into a card and has no setting to stop it.
+- Rule: on Instagram our own links are left out and the page is named instead ("on our website, under Pricing (link in our bio)"), unless the lead asked for a link (igNoLinks in lib/priceimage.mjs; also in the Instagram nudge). WhatsApp keeps the link without https://. IG_LINKS=on brings links back.
+- Test: Live Life link card (L167)
+- Commit: pending

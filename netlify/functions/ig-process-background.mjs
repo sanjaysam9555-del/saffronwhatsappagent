@@ -38,7 +38,7 @@ import { allow } from "../../lib/state.mjs";
 import { incr } from "../../lib/metrics.mjs";
 import { acquireLock } from "../../lib/lock.mjs";
 import { introAfterBooking } from "../../lib/introvideo.mjs";
-import { withPriceImage, sendInstagramPriceImage, quietLinks, PRICE_IMAGE_NOTE } from "../../lib/priceimage.mjs";
+import { withPriceImage, sendInstagramPriceImage, quietLinks, igNoLinks, PRICE_IMAGE_NOTE } from "../../lib/priceimage.mjs";
 import { operatorOn, routeMessage } from "../../lib/operator.mjs";
 import { introReply } from "../../lib/rules.mjs";
 import { isRepeatOut, isNearRepeat, oneEmoji, paragraphs, FIELD_KEYS, askedUs, continuesQuestion, missingDetails } from "../../lib/understand.mjs";
@@ -201,7 +201,8 @@ const runGated = async (req) => {
     { const nm = nameOnce(msg, who, (await getIg(sid)).nameUsedAt || 0); msg = nm.text; if (nm.used) await saveIg(sid, { nameUsedAt: Date.now() }); }
     if (!repeatOk && !(await claimOnce(sendKey(sid, msg)))) { console.log(`ig ${sid}: the same message is already going out from another run; not sent twice`); await incr("duplicates_stopped"); return; } // L147
     // The price and services block goes as the planning options image plus one line (L159); our links go without a preview card.
-    msg = quietLinks(await withPriceImage(msg, { sendImage: async () => { await sendInstagramPriceImage({ sid, username }); await addIgHistory(sid, "us", PRICE_IMAGE_NOTE); }, sendText: async (t) => { t = quietLinks(t); await addIgHistory(sid, "us", t); for (const part of chunk(t)) { await sendInstagramText(sid, part, { username }); await sleep(400); } }, log: (m) => console.log(`ig ${sid}: ${m}`) }));
+    msg = quietLinks(await withPriceImage(msg, { sendImage: async () => { await sendInstagramPriceImage({ sid, username }); await addIgHistory(sid, "us", PRICE_IMAGE_NOTE); }, sendText: async (t) => { t = igNoLinks(quietLinks(t), text); await addIgHistory(sid, "us", t); for (const part of chunk(t)) { await sendInstagramText(sid, part, { username }); await sleep(400); } }, log: (m) => console.log(`ig ${sid}: ${m}`) }));
+    msg = igNoLinks(msg, text); // L167: no web address on Instagram unless they asked for a link (Instagram always shows a preview card)
     await logExchange({ channel: "Instagram", contact: label, lead: text, agent: msg });
     await addIgHistory(sid, "us", msg);
     for (const part of chunk(msg)) { await sendInstagramText(sid, part, { username }); await sleep(400); }
