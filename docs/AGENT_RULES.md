@@ -180,3 +180,4 @@ send_vendor_link, send_message, show_chat, pause_agent, resume_agent, answer_lea
 - The 9:30 am counts message to the team is off (Swati, 25 Dec); it runs only with MORNING_DIGEST=on. Urgent alerts use only the detailed alert template, never the counts message (L158).
 - The fixed price or services block never goes as a long text: it goes as the planning options image (public/media/saffron-planning-options.png) plus one line with the link, in the message's order; the full text only if the image fails. PRICE_IMAGE=off switches it off. When a fee or a point changes in lib/facts.mjs, rebuild the image from design/planning-options-image.py (L159).
 - Our own website links go without "https://" so no preview card shows; LINK_PREVIEW=on brings previews back (L159).
+- A lead's name goes out once, then not again for 12 hours; the sentence stays without it (lib/nameonce.mjs, in both handlers' send) (L160).

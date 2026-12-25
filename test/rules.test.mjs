@@ -4276,3 +4276,30 @@ test("L159: the price and services block goes as the planning options image and 
   assert.match(wa, /msg = quietLinks\(await withPriceImage\(msg, \{ sendImage: async \(\) => \{ await sendWhatsAppPriceImage\(waId\); await noteAgentSend\(waId, PRICE_IMAGE_NOTE, "template"\)/);
   assert.match(wa, /import \{ sentByAgent, noteAgentSend \} from "\.\.\/\.\.\/lib\/contacts\.mjs"/);
 });
+
+// L160 (Himakshi, WhatsApp): her name opened almost every reply.
+test("Himakshi (L160): a lead's name goes out once, then is left out of the sentence for 12 hours", async () => {
+  const { nameOnce, dropName, NAME_GAP_MS } = await import("../lib/nameonce.mjs");
+  const { readFileSync } = await import("node:fs");
+  const N = "Himakshi", t0 = 1_798_200_000_000;
+  // her four replies in a row, as they were written
+  const replies = ["Of course, Himakshi, there is no rush at all. Take all the time you need.", "Thank you for letting us know, Himakshi.\n\nIt is really helpful to know you are in South West Delhi.", "Thank you Himakshi, that is very helpful.\n\nWe have noted Dwarka as your priority.", "Thank you Himakshi, that is good to know."];
+  let last = 0; const out = [];
+  replies.forEach((r, i) => { const n = nameOnce(r, N, last, t0 + i * 60_000); out.push(n.text); if (n.used) last = t0 + i * 60_000; });
+  assert.equal(out.filter((t) => t.includes(N)).length, 1, "her name once in four replies");
+  assert.equal(out[1], "Thank you for letting us know.\n\nIt is really helpful to know you are in South West Delhi.");
+  assert.equal(out[2], "Thank you, that is very helpful.\n\nWe have noted Dwarka as your priority.");
+  assert.equal(out[3], "Thank you, that is good to know.");
+  // after 12 hours it may come back once
+  assert.equal(nameOnce("Thank you Himakshi, that is good to know.", N, t0, t0 + NAME_GAP_MS + 1).used, true);
+  // other words are never touched, nor a longer word that starts with the name
+  assert.equal(dropName("Himakshi, we have noted your dates.", N), "We have noted your dates.");
+  assert.equal(dropName("We noted Himakshiya.", N), "We noted Himakshiya.");
+  assert.equal(nameOnce("Roughly how many guests are you expecting?", N, t0, t0 + 1).text, "Roughly how many guests are you expecting?");
+  // Hindi names too (L157)
+  assert.equal(dropName("धन्यवाद उपासना, noted.", "उपासना"), "धन्यवाद, noted.");
+  for (const f of ["ig-process-background.mjs", "wati-process-background.mjs"]) {
+    const src = readFileSync(new URL(`../netlify/functions/${f}`, import.meta.url), "utf8");
+    assert.match(src, /const nm = nameOnce\(msg, who, /, `${f}: the name rule runs before every send`);
+  }
+});

@@ -1319,3 +1319,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: at the end of each handler's send, the fixed price or services block is replaced by the planning options image (public/media/saffron-planning-options.png, built from design/planning-options-image.py with the same facts as lib/facts.mjs) and one line with the link. What came before the block (the welcome) goes first, then the image, then the line and the next question. If the image cannot be sent, the full text goes. Our own links are sent without "https://", so no preview card. Switches: PRICE_IMAGE=off, LINK_PREVIEW=on. When a price or a point in lib/facts.mjs changes, the image is rebuilt from the design file.
 - Test: L159: the price and services block goes as the planning options image
 - Commit: ae9421d
+
+## L160 Her name opened almost every reply (Himakshi)
+- Date: 2026-12-25
+- Chat: WhatsApp +91 80767 95886, Himakshi. In twelve minutes: "Of course, Himakshi, there is no rush at all", "Thank you for letting us know, Himakshi", "Thank you Himakshi, that is very helpful", "Thank you Himakshi, that is good to know".
+- Went wrong: every reply Claude wrote started with her name, and nothing kept count. Swati: slightly too much. A person uses a name in the first hello and then now and then; in every line it reads like a bot.
+- Rule: once a lead's name has gone out, it is left out of our messages for 12 hours (lib/nameonce.mjs, at the end of both handlers' send). The sentence stays, without the name ("Thank you, that is very helpful").
+- Test: Himakshi (L160)
+- Commit: (pending)

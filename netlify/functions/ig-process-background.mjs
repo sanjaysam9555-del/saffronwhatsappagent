@@ -23,6 +23,7 @@ import { recordCall, callRecord, touchCall } from "../../lib/calls.mjs";
 import { startConsult, consultTurn, detailsText, fastTrack, wantsCall, extractEmail, wantsReschedule, wantsCancel, startReschedule, addLateContact } from "../../lib/consult.mjs";
 import { isMediaOnly, recordMedia, REF_THANKS, REF_UNSURE, REF_NOTE, refOpen, greetingText, whatsappAskText } from "../../lib/media.mjs";
 import { greetName } from "../../lib/leadfields.mjs";
+import { nameOnce } from "../../lib/nameonce.mjs";
 import { identifyLead } from "../../lib/adopt.mjs";
 import { sendInstagramText, getInstagramLastText, getInstagramInfo, parseManychatEvent } from "../../lib/manychat.mjs";
 import { isRepeatRun, DUP_WINDOW_MS, hasWaitingQuestion, answeredByChat, readKey, burstText } from "../../lib/dupe.mjs";
@@ -193,6 +194,8 @@ const runGated = async (req) => {
         return;
       }
     }
+    // Their name once, not in every reply (Himakshi, L160): within 12 hours of the last time, it is left out of the sentence.
+    { const nm = nameOnce(msg, who, (await getIg(sid)).nameUsedAt || 0); msg = nm.text; if (nm.used) await saveIg(sid, { nameUsedAt: Date.now() }); }
     if (!repeatOk && !(await claimOnce(sendKey(sid, msg)))) { console.log(`ig ${sid}: the same message is already going out from another run; not sent twice`); await incr("duplicates_stopped"); return; } // L147
     // The price and services block goes as the planning options image plus one line (L159); our links go without a preview card.
     msg = quietLinks(await withPriceImage(msg, { sendImage: async () => { await sendInstagramPriceImage({ sid, username }); await addIgHistory(sid, "us", PRICE_IMAGE_NOTE); }, sendText: async (t) => { t = quietLinks(t); await addIgHistory(sid, "us", t); for (const part of chunk(t)) { await sendInstagramText(sid, part, { username }); await sleep(400); } }, log: (m) => console.log(`ig ${sid}: ${m}`) }));

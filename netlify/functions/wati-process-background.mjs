@@ -36,6 +36,7 @@ import { missedReply, closeText } from "../../lib/missed.mjs";
 import { startConsult, consultTurn, detailsText, fastTrack, wantsCall, extractEmail, wantsReschedule, wantsCancel, startReschedule, addLateContact } from "../../lib/consult.mjs";
 import { recordMedia, isMediaOnly, REF_THANKS, REF_NOTE, refOpen, greetingText, skipMediaWelcome } from "../../lib/media.mjs";
 import { greetName } from "../../lib/leadfields.mjs";
+import { nameOnce } from "../../lib/nameonce.mjs";
 import { knownType } from "../../lib/known.mjs";
 import { rowFields, COL } from "../../lib/leadfields.mjs";
 import { findLead, saveLead, live } from "../../lib/sheet.mjs";
@@ -192,6 +193,8 @@ const runGated = async (req) => {
         return;
       }
     }
+    // Their name once, not in every reply (Himakshi, L160): within 12 hours of the last time, it is left out of the sentence.
+    { const nm = nameOnce(msg, who, (await getContact(waId)).nameUsedAt || 0); msg = nm.text; if (nm.used) await saveContact(waId, { nameUsedAt: Date.now() }); }
     // One copy, whatever else is running: the store refuses a second claim on the same words to the same person in the same minute (L147).
     if (!repeatOk && !(await claimOnce(sendKey(waId, msg)))) { console.log(`${waId}: the same message is already going out from another run; not sent twice`); await incr("duplicates_stopped"); return; }
     // The price and services block goes as the planning options image plus one line (L159); our links go without a preview card.
