@@ -1366,4 +1366,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: the sheet's Priority said HOT for every booked call, and for leads who had only shared details, so it could not show who to call first. No one asked the budget, on purpose, because asking early puts people off.
 - Rule: when the call is booked, the confirmation asks once for the total budget for the whole wedding, everything included (venue, catering, decoration, vendors). Their answer sets Priority from the budget alone: HOT at ₹70 lakh and above, WARM at ₹40-70 lakh, COLD under ₹40 lakh, BOOKED until they say. Before a booking a lead is at most WARM. The lead is only thanked; a value the team types in Priority is never overwritten. Off with BUDGET_ASK=off.
 - Test: Budget for booked calls (L165)
-- Commit: pending
+- Commit: 0cbe558
