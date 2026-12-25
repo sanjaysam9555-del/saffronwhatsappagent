@@ -4413,7 +4413,13 @@ test("Budget after the video (L168): its own last message, once; the calendar in
   assert.equal(budgetLine(rb), "Budget (all-inclusive): ₹30L, COLD");
   assert.deepEqual([HEAT_COLOR.HOT, HEAT_COLOR.WARM, HEAT_COLOR.COLD], ["11", "6", "8"]);
   const desc = "Booked by\nRitabrata Ghosh\n\n+919022709388\n\nPrefers: Google Meet video call\nOccasion: Wedding\nLocation: Kolkata";
-  const withB = withBudgetLine(desc, budgetLine(rb));
-  assert.match(withB, /Budget \(all-inclusive\): ₹30L, COLD\nOccasion: Wedding/);
-  assert.equal(withBudgetLine(withB, budgetLine(rb)).match(/Budget/g).length, 1, "written once, never twice");
+  void desc; void withBudgetLine;
+});
+
+test("Budget stays out of the invite (L169): only the event colour changes", async () => {
+  const fs = await import("node:fs");
+  const src = fs.readFileSync(new URL("../lib/calendar.mjs", import.meta.url), "utf8");
+  const fn = src.slice(src.indexOf("export async function setEventBudget"), src.indexOf("export async function setEventDetails"));
+  assert.match(fn, /requestBody: \{ colorId \}/);
+  assert.doesNotMatch(fn, /description/, "the lead receives the invite: the budget never goes into its text");
 });

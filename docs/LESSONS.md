@@ -1391,3 +1391,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: the booking confirmation has no budget question; after the intro line and video, the question goes alone as the last message, once (askBudgetAfter in lib/budget.mjs). When the budget comes, the call's calendar event gets "Budget (all-inclusive): ₹30L, COLD" above the details and is coloured by heat: HOT red (Tomato), WARM orange (Tangerine), COLD grey (Graphite) (setEventBudget in lib/calendar.mjs).
 - Test: Budget after the video (L168)
 - Commit: e4ee0fc
+
+## L169 The budget was about to go into the invite the lead sees (Swati)
+- Date: 2026-12-25
+- Chat: Swati on L168: "will they not see these details in the invite?"
+- Went wrong: L168 wrote "Budget (all-inclusive): ₹30L, COLD" into the calendar event's text. A lead who shares an email gets that same event as their invite, so they would have read their own budget and "COLD". It was never deployed.
+- Rule: nothing about the budget or the heat goes into the event's text; only the event's colour changes (HOT red, WARM orange, COLD grey), which shows in our calendar alone. The figure stays in the sheet (Priority and Notes).
+- Test: Budget stays out of the invite (L169)
+- Commit: pending

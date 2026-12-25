@@ -188,4 +188,5 @@ send_vendor_link, send_message, show_chat, pause_agent, resume_agent, answer_lea
 - The budget is asked once, only in the booking confirmation, as the total for the whole wedding with everything included; Priority = HOT ₹70L+, WARM ₹40-70L, COLD under ₹40L, from the budget alone; the team's own Priority value is never overwritten (L165).
 - Money words never hand a lead over before Claude reads the message: in every stage Claude decides, Claude chooses (answer, ask, or the team) (L166).
 - No web address on Instagram unless the lead asks for a link (Instagram always shows a card); the page is named, "link in our bio". WhatsApp keeps the link without https:// (L167).
-- The budget question is its own last message, after the intro video, never inside the booking confirmation; the budget goes into the call's calendar invite and colours it (HOT red, WARM orange, COLD grey) (L168).
+- The budget question is its own last message, after the intro video, never inside the booking confirmation; only the call's colour in our calendar shows the heat (HOT red, WARM orange, COLD grey) (L168).
+- Never write the budget or HOT/WARM/COLD into a calendar event's text: the lead receives that invite (L169).

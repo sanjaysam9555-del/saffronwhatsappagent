@@ -1,7 +1,7 @@
 import { moneyWordsFirst } from "../../lib/decide.mjs";
 import { noteBudget, askBudgetAfter, budgetLine, HEAT_COLOR } from "../../lib/budget.mjs";
 import { setEventBudget } from "../../lib/calendar.mjs";
-// L168: the budget goes into the booked call's calendar invite, and the event takes the heat's colour. Never blocks anything.
+// L169: the booked call's event takes the heat's colour (only we see it); the budget itself never goes into the invite. Never blocks anything.
 const budgetOnCalendar = async (q) => { try { if (q?.callBooked?.eventId) await setEventBudget({ eventId: q.callBooked.eventId, line: budgetLine(q), colorId: HEAT_COLOR[q.budget?.heat] || "" }); } catch (e) { console.log(`budget not put on the calendar: ${String(e.message).slice(0, 160)}`); } };
 import { withChat, noteInbound, noteWhy, runTrace, callerOf } from "../../lib/readgate.mjs";
 import { logNoReply } from "../../lib/noreply.mjs";
