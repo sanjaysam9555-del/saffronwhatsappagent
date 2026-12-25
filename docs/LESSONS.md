@@ -1295,3 +1295,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: digits equal to a detail we already hold (or to the answer to the question we asked) are never a broken phone number. A question about our dates gets fixed words: "Thank you for sharing your dates. Our team will check <dates> and confirm our availability." The team is told and the chat stays open; never a yes or a no from the agent.
 - Test: Ramjee (L156)
 - Commit: 923a5aa
+
+## L157 Greeted as "उप", told twice that we plan weddings across India, and "full wedding planning" summarised as planning and décor (Upasana)
+- Date: 2026-12-25
+- Chat: Instagram @upsn_, उपासना. "do you also do weddings in Mumbai?" got "Hello उप," then "We plan weddings across India, so a wedding in Mumbai works well for us." and "We plan weddings across India, so Mumbai is something we would love to hear more about." Later "Full wedding planning services." appeared in her summary as "Looking for: Planning and Decoration".
+- Went wrong: (1) Every filter that keeps "only letters" ([^\p{L}]) also dropped the Hindi vowel signs, which Unicode counts as marks, not letters: उपासना became उपसन in her greeting and "उप सन" as her saved name. (2) The fixed across-India line (L153) was added in front of Claude's own answer, which said the same thing. (3) normalizeRequirement read the word "full" as planning and décor.
+- Rule: a letter filter always keeps marks as well ([^\p{L}\p{M}]), so names in Hindi and other Indian scripts stay whole. When the fixed across-India line goes out, any paragraph of Claude's that also says "across India" is left out. "Full planning" is planning; only "full service", "everything", "all" and planning-plus-décor mean both.
+- Test: Upasana (L157)
+- Commit: (pending)

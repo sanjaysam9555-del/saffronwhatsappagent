@@ -174,3 +174,6 @@ send_vendor_link, send_message, show_chat, pause_agent, resume_agent, answer_lea
 - Every active Instagram chat the list reads is added to the recent-chats index at once, and the pass over records past the cap continues until done (idx:seeded2): a growing index must never push an active lead out (L155).
 - Digits that match a detail we already hold, or answer the question we asked ("100-120"), are never a broken phone number, even when Claude's reading saved them first (L156).
 - "Are you available on <dates>?" gets answer_availability: "Thank you for sharing your dates. Our team will check <dates> and confirm our availability." The team is told, the chat stays open, the next detail is still asked; never a yes or no from the agent (L156).
+- A "letters only" filter always keeps marks too ([^\p{L}\p{M}]): Hindi vowel signs are marks, and without them उपासना becomes उप (L157).
+- The across-India line goes once: Claude's own paragraph saying the same is dropped when the fixed line is added (L157).
+- "Full (wedding) planning" is Planning; "full service", "everything", "all" or planning with décor mean Planning + Decoration (L157).

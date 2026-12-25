@@ -4193,3 +4193,31 @@ test("Ramjee (L156): a guest range already saved is not a broken phone number, a
     assert.match(src, /if \(g\.availability\) await softTeam\("date-availability"/, `${f}: the team is told and the chat stays open`);
   }
 });
+
+// L157 (Upasana, Instagram): greeted as "उप", the across-India line went out twice, and "Full wedding planning services" became planning and décor.
+test("Upasana (L157): a Hindi name keeps its vowel signs, the across-India line goes once, and full planning is planning", async () => {
+  const { greetName, firstName } = await import("../lib/leadfields.mjs");
+  const { tidyName } = await import("../lib/operator.mjs");
+  const { normalizeRequirement } = await import("../lib/qualify.mjs");
+  const { leadGate } = await import("../lib/decide.mjs");
+  const { readFileSync } = await import("node:fs");
+  assert.equal(greetName("उपासना 🧿"), "उपासना");
+  assert.equal(firstName("उपासना"), "उपासना");
+  assert.equal(tidyName("उपासना शर्मा"), "उपासना");
+  assert.equal(greetName("Priyanka Bajpai"), "Priyanka", "Latin names as before");
+  // nowhere in the code is a letter-only filter missing the vowel signs
+  for (const f of ["lib/leadfields.mjs", "lib/operator.mjs", "lib/catchup.mjs", "lib/missed.mjs", "lib/claude.mjs", "netlify/functions/ig-process-background.mjs"]) {
+    const src = readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
+    assert.doesNotMatch(src, /\[\^\\p\{L\}(?!\\p\{M\})/, `${f}: [^\\p{L}...] without \\p{M} drops Hindi vowel signs`);
+  }
+  assert.equal(normalizeRequirement("Full wedding planning services."), "Planning");
+  assert.equal(normalizeRequirement("Full planning"), "Planning");
+  assert.equal(normalizeRequirement("full service"), "Planning + Decoration");
+  assert.equal(normalizeRequirement("Full planning and decor"), "Planning + Decoration");
+  // Claude says it in its own words and the fixed line is added: only the fixed line goes
+  const T = (text) => ({ from: "customer", text });
+  const g = await leadGate({ channel: "Instagram", name: "उपासना", text: "do you also do weddings in Mumbai?", history: [T("do you also do weddings in Mumbai?")], q: { stage: "new", fields: {}, notes: "" },
+    decideFn: async () => ({ known: { location: "Mumbai" }, actions: [{ do: "answer", words: "We plan weddings across India, so Mumbai is something we would love to hear more about." }, { do: "ask_next", field: "date" }] }) });
+  assert.equal((g.answer.match(/across India/g) || []).length, 1, "the line goes once");
+  assert.match(g.answer, /^We plan weddings across India, so a wedding in Mumbai works well for us\.$/);
+});

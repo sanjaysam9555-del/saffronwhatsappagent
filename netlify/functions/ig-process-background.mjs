@@ -51,7 +51,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // ManyChat gives the Instagram profile name, which is often an emoji or a handle. Use it only if it looks like a name.
 export const cleanName = (n = "") => {
   if (/\d|_/.test(String(n))) return ""; // "user12345", "riya_2025": a handle, not a name
-  const s = String(n).normalize("NFKC").replace(/[^\p{L}\s.'-]/gu, " ").replace(/\s+/g, " ").trim();
+  const s = String(n).normalize("NFKC").replace(/[^\p{L}\p{M}\s.'-]/gu, " ").replace(/\s+/g, " ").trim();
   return (s.match(/\p{L}/gu) || []).length >= 2 && !/\d/.test(s) ? s.slice(0, 40) : "";
 };
 // Instagram allows about 1000 characters per message; split on paragraph breaks.
