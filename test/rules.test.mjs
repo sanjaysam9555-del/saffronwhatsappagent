@@ -4162,3 +4162,34 @@ test("Priyanka (L155): a growing recent-chats index never pushes an active lead 
   assert.ok(second.some((c) => c.name === "Priyanka Bajpai"), "and stays in the list");
   assert.ok(second.findIndex((c) => c.name === "Priyanka Bajpai") < 600);
 });
+
+// L156 (Ramjee, Instagram): "your availability for May 18th and 19th 2027 ... at Bulandshahr" was never answered, and after "100-120" the
+// agent tried to send "That number looks incomplete" (the guard stopped it and handed the chat over with a holding line).
+test("Ramjee (L156): a guest range already saved is not a broken phone number, and a question about our dates gets an answer", async () => {
+  const { newState, advance } = await import("../lib/qualify.mjs");
+  const { leadGate, availabilityAnswer } = await import("../lib/decide.mjs");
+  const { readFileSync } = await import("node:fs");
+  const first = "Hi\nWould like to know your availability for May 18th and 19th 2027 for wedding at Bulandshahr";
+  let q = advance(newState(), first, { occasion: "wedding", date: "18 and 19 May 2027", location: "Bulandshahr" }, "").q;
+  assert.equal(q.asked, "guests");
+  // what the handler does since L154: Claude's reading fills guests before the flow runs; the number reader calls "100-120" an incomplete number
+  q = { ...q, fields: { ...q.fields, guests: "100-120" } };
+  const r = advance(q, "100-120", { numberAmbiguous: true }, "");
+  assert.doesNotMatch(r.reply, /looks incomplete/, "a guest count is never answered as a broken phone number");
+  assert.notEqual(r.q.asked, "number");
+  assert.equal(r.q.fields.guests, "100-120");
+  // a real incomplete number is still caught
+  const q3 = advance(newState(), "Wedding in March 2027 in Delhi", { occasion: "Wedding", date: "March 2027", location: "Delhi" }, "").q;
+  assert.match(advance({ ...q3, fields: { ...q3.fields, guests: "200" } }, "98765 4321", { numberAmbiguous: true }, "").reply, /looks incomplete/);
+  // the dates question: fixed words with her dates, the team is told, and the next detail is still asked
+  assert.equal(availabilityAnswer("18 and 19 May 2027"), "Thank you for sharing your dates. Our team will check 18 and 19 May 2027 and confirm our availability.");
+  const g = await leadGate({ channel: "Instagram", name: "", text: first, history: [{ from: "customer", text: first }], q: { stage: "new", fields: {}, notes: "" },
+    decideFn: async () => ({ known: { occasion: "Wedding", date: "18 and 19 May 2027", location: "Bulandshahr" }, actions: [{ do: "answer_availability" }, { do: "ask_next", field: "guests" }] }) });
+  assert.equal(g.kind, "proceed"); assert.equal(g.availability, true);
+  assert.match(g.answer, /Our team will check 18 and 19 May 2027 and confirm our availability\./);
+  assert.doesNotMatch(g.answer, /\byes\b|we are (free|available)/i, "never a yes or a no of our own");
+  for (const f of ["ig-process-background.mjs", "wati-process-background.mjs"]) {
+    const src = readFileSync(new URL(`../netlify/functions/${f}`, import.meta.url), "utf8");
+    assert.match(src, /if \(g\.availability\) await softTeam\("date-availability"/, `${f}: the team is told and the chat stays open`);
+  }
+});

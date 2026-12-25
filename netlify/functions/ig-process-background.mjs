@@ -621,6 +621,7 @@ const runGated = async (req) => {
       for (const k of g.undecided || []) if (!q.fields[k]) q = { ...q, fields: { ...q.fields, [k]: UNDECIDED } };
       // What Claude read as already answered fills the flow's empty details, so a question is never asked twice (Arpit, "All", L154).
       for (const [k, v] of Object.entries(g.known || {})) if (!q.fields[k]) q = { ...q, fields: { ...q.fields, [k]: k === "requirement" ? normalizeRequirement(v) : v } };
+      if (g.availability) await softTeam("date-availability", null); // they asked whether we are free on their dates: a person checks the calendar; the chat stays open (L156)
       if (g.pre) await send(g.pre);
       gateAnswer = g.answer || "";
       if (gateAnswer && !["new", "asking"].includes(q.stage)) { await send(gateAnswer); gateSent = true; } // on the summary: answered first, then the stage carries on

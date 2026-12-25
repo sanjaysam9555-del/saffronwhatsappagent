@@ -1287,3 +1287,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: every active chat (a message in or out in the last 30 days) the list reads goes into the index straight away, and the pass over the records past the cap runs again (idx:seeded2), continuing where it stopped, until every one has been looked at.
 - Test: Priyanka (L155)
 - Commit: 1942bda
+
+## L156 "Your availability for May 18th and 19th 2027" was never answered, and a guest count nearly got "That number looks incomplete" (Ramjee)
+- Date: 2026-12-25 (the chat ran at 12:23 am)
+- Chat: Instagram, M G Ramjee. "Hi / Would like to know your availability for May 18th and 19th 2027 for wedding at Bulandshahr" got the welcome, the across-India line and "Roughly how many guests are you expecting?". "100-120" got "Thank you, noted ... A member of our team will personally get back to you shortly regarding your dates." and the chat was handed to the team; nobody replied for 11 hours.
+- Went wrong: (1) Claude read the question ("They want to know our availability for a wedding in Bulandshahr on 18 and 19 May 2027") but had no answer it could give, so it only asked the next detail. (2) Since L154, Claude's reading fills the flow's empty details before the flow runs, so guests was already "100-120". The flow's rule that digits answering the question we asked are not a phone number only worked while that answer was still empty; "100-120" was taken for a broken number and the flow wrote "That number looks incomplete". The guard stopped it (number-ask-misplaced) and handed the chat over with a holding line. A regression from L154.
+- Rule: digits equal to a detail we already hold (or to the answer to the question we asked) are never a broken phone number. A question about our dates gets fixed words: "Thank you for sharing your dates. Our team will check <dates> and confirm our availability." The team is told and the chat stays open; never a yes or a no from the agent.
+- Test: Ramjee (L156)
+- Commit: (pending)
