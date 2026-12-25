@@ -1310,4 +1310,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: the morning digest counts every row on the IG Nudges and Needs Team tabs whose Done column is empty; old rows are never marked done, so the numbers only grow and say nothing. The urgent instant alert also fell back to the same message when the detailed team_alert_v1 template is not set.
 - Rule: the morning digest is off; it runs only with MORNING_DIGEST=on in Netlify. An urgent alert is sent only with the detailed alert template (who, why, what they wrote), never as the counts message.
 - Test: L158: the morning counts message is off
-- Commit: (pending)
+- Commit: e6bd57a
