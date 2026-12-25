@@ -1382,4 +1382,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: dropping "https://" (L159) stops the card on WhatsApp only. Instagram turns any web address into a card and has no setting to stop it.
 - Rule: on Instagram our own links are left out and the page is named instead ("on our website, under Pricing (link in our bio)"), unless the lead asked for a link (igNoLinks in lib/priceimage.mjs; also in the Instagram nudge). WhatsApp keeps the link without https://. IG_LINKS=on brings links back.
 - Test: Live Life link card (L167)
-- Commit: pending
+- Commit: aa6ba6f
