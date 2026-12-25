@@ -1326,4 +1326,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: every reply Claude wrote started with her name, and nothing kept count. Swati: slightly too much. A person uses a name in the first hello and then now and then; in every line it reads like a bot.
 - Rule: once a lead's name has gone out, it is left out of our messages for 12 hours (lib/nameonce.mjs, at the end of both handlers' send). The sentence stays, without the name ("Thank you, that is very helpful").
 - Test: Himakshi (L160)
-- Commit: (pending)
+- Commit: 510ea25
