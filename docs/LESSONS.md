@@ -1318,4 +1318,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: nothing was false, but the answer was a wall of text, and Instagram added a large preview card under every link.
 - Rule: at the end of each handler's send, the fixed price or services block is replaced by the planning options image (public/media/saffron-planning-options.png, built from design/planning-options-image.py with the same facts as lib/facts.mjs) and one line with the link. What came before the block (the welcome) goes first, then the image, then the line and the next question. If the image cannot be sent, the full text goes. Our own links are sent without "https://", so no preview card. Switches: PRICE_IMAGE=off, LINK_PREVIEW=on. When a price or a point in lib/facts.mjs changes, the image is rebuilt from the design file.
 - Test: L159: the price and services block goes as the planning options image
-- Commit: (pending)
+- Commit: ae9421d
