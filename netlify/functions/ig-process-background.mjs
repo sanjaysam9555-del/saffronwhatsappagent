@@ -1,3 +1,4 @@
+import { noteBudget } from "../../lib/budget.mjs";
 import { withChat, noteRead, exemptFromGate, noteInbound, noteWhy, runTrace, callerOf, setRescue, runRescue } from "../../lib/readgate.mjs";
 import { logNoReply } from "../../lib/noreply.mjs";
 import { confirmHistory } from "../../lib/confirmread.mjs";
@@ -352,6 +353,8 @@ const runGated = async (req) => {
       if (answeredByChat({ history: raw, text, readNewest: before.readNewest })) { console.log(`ig ${sid}: our reply already follows this message and the run before had read it; not answering it again`); return ok("answered with the message before"); }
     }
     let c = await saveIg(sid, { lastIn: Date.now(), lastInKey: sameKey, name: name || undefined, username: username || undefined });
+    // L165: their answer to the budget question asked at booking is recorded first; it changes nothing in what is said.
+    { const nb = noteBudget(c.q, text); if (nb.changed) { c = await saveIg(sid, { q: nb.q }); await upsertInstagramLead(sid, name, nb.q, { notes: nb.note }); console.log(`budget ig ${sid}: ${nb.q.budget?.heat || "not decided"}`); } }
     // READ FIRST, before any rule answers anything: the chat (Instagram's own when it can be read, else our record) is handed to Claude with what we saved
     // and the last question. Nothing can be sent to this person otherwise (lib/readgate.mjs).
     const chat0 = await chatHistory(text);

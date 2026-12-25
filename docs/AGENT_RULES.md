@@ -185,3 +185,4 @@ send_vendor_link, send_message, show_chat, pause_agent, resume_agent, answer_lea
 - We greet only by a person's name in Latin or an Indian script; never a business name or a stylised handle. On Instagram a name in another script is taken from the handle ("ankit_gupta7700" is Ankit) (L162).
 - The venue line names the place only, never a note saved beside it (L163).
 - Instagram gets one gentle nudge per lead: ~3h after our open question, inside 23h of their last message, 10-20 IST, agent's own chats only, chat read first; IG_NUDGE=off turns it off (L164).
+- The budget is asked once, only in the booking confirmation, as the total for the whole wedding with everything included; Priority = HOT ₹70L+, WARM ₹40-70L, COLD under ₹40L, from the budget alone; the team's own Priority value is never overwritten (L165).

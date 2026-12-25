@@ -1,3 +1,4 @@
+import { noteBudget } from "../../lib/budget.mjs";
 import { withChat, noteInbound, noteWhy, runTrace, callerOf } from "../../lib/readgate.mjs";
 import { logNoReply } from "../../lib/noreply.mjs";
 import { contextCheck } from "../../lib/presend.mjs";
@@ -298,6 +299,9 @@ const runGated = async (req) => {
 
   const lock = await acquireLock(`wa:${waId}`); // one message at a time per chat; a quick follow-up waits for the one before it
   try {
+    // L165: their answer to the budget question we asked when the call was booked is recorded first (the sheet's Priority: HOT / WARM / COLD).
+    // It changes nothing in what is said: the chat is still read and answered as always.
+    if (incoming) { const cb = await getContact(waId); const nb = noteBudget(cb.q, text); if (nb.changed) { await saveContact(waId, { q: nb.q }); await saveLead(waId, name, nb.q, { notes: nb.note }); console.log(`budget ${waId}: ${nb.q.budget?.heat || "not decided"}`); } }
     const c = await saveContact(waId, { lastIn: evt.replay && Number(evt.replayLastInAt) > 0 ? Number(evt.replayLastInAt) : Date.now(), followups: 0, nudges: 0, name }); // an owner-ordered replay keeps the message's own time, so the 24-hour window is never stretched (L43) // a reply resets quiet follow-ups and nudges
     // READ FIRST, before any rule answers anything: the real chat is read from Wati and handed to Claude, together with what we saved and the last question.
     // Nothing can be sent to this person otherwise (lib/readgate.mjs). If Wati or Claude cannot be reached the send is blocked and the team is told.

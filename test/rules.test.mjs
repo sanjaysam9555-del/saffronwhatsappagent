@@ -947,13 +947,14 @@ test("hot-lead flag", async () => {
   assert.equal(monthsAway("March 2027", now), 5);
   assert.equal(monthsAway("sometime", now), null);
   const full = { occasion: "Wedding", date: "March 2027", location: "Udaipur", guests: "200", requirement: "Planning + Decoration" };
-  assert.equal(leadPriority({ fields: full }, now), "HOT");                                  // everything in, within 9 months
-  assert.equal(leadPriority({ fields: { ...full, date: "November 2027" } }, now), "WARM");   // everything in, but far away
-  assert.equal(leadPriority({ fields: { ...full, date: "November 2027" }, callPref: "meet" }, now), "HOT"); // wants a call
-  assert.equal(leadPriority({ fields: { ...full, date: "November 2027", guests: "350" } }, now), "HOT");    // very large
+  // L165: before a call is booked a lead is at most WARM; HOT / WARM / COLD come from the budget of a booked lead alone.
+  assert.equal(leadPriority({ fields: full }, now), "WARM");
+  assert.equal(leadPriority({ fields: { ...full, guests: "350" } }, now), "WARM");
   assert.equal(leadPriority({ fields: { occasion: "Wedding" } }, now), "");
   assert.equal(leadPriority({ fields: { occasion: "Wedding", location: "Goa", date: "Dec 2026" } }, now), "WARM");
-  assert.equal(leadPriority({ stage: "slots", fields: {} }, now), "HOT");
+  assert.equal(leadPriority({ stage: "slots", fields: {} }, now), "WARM");
+  assert.equal(leadPriority({ fields: full, callBooked: { start: 1 } }, now), "BOOKED");
+  assert.equal(leadPriority({ fields: full, callBooked: { start: 1 }, budget: { lakhs: 80, heat: "HOT" } }, now), "HOT (₹80L)");
 });
 
 test("call reminders: the day before in the morning, and about an hour before", async () => {
@@ -4352,4 +4353,27 @@ test("Instagram nudge (L164): one gentle nudge 3h after our question, inside the
   assert.equal(igChatSays([{ from: "customer", text: "Hi" }, { from: "us", text: "Lovely! When is the wedding?" }], own).ok, true);
   assert.equal(igChatSays([...own, { from: "customer", text: "May 2027" }], own).why, "they wrote last");
   assert.equal(igChatSays([...own, { from: "us", text: "Hi, this is Swati from the team, calling you now" }], own).team, true);
+});
+
+test("Budget for booked calls (L165): asked once at booking, all-inclusive; 70L+ HOT, 40-70L WARM, under 40L COLD", async () => {
+  const { budgetFromReply, heatFor, noteBudget, budgetCell } = await import("../lib/budget.mjs");
+  const { consultTurn } = await import("../lib/consult.mjs");
+  const slot = Date.UTC(2026, 11, 28, 11, 0);
+  const deps = { offer: async () => [slot], book: async () => ({ ok: true, meetLink: "" }), now: () => slot - 86400000 };
+  const r = await consultTurn({ stage: "email", chosen: slot, callPref: "phone", fields: { number: "+919899287314" }, tries: 0 }, "me@example.com", deps);
+  assert.equal(r.kind, "call-booked");
+  assert.match(r.reply, /total budget .*everything included, from venue and catering to decoration and vendors\?/);
+  assert.ok(r.q.budgetAsked, "asked once: remembered");
+  const again = await consultTurn({ ...r.q, stage: "email", chosen: slot, callBooked: undefined }, "me@example.com", deps);
+  assert.doesNotMatch(again.reply, /total budget/, "never asked a second time");
+  for (const [t, n] of [["around 80 lakhs", 80], ["50-60L", 55], ["1.5 cr", 150], ["₹ 35,00,000", 35], ["1 to 1.5 crore", 125], ["40 lac", 40]]) assert.equal(budgetFromReply(t), n, t);
+  assert.equal(budgetFromReply("not decided yet"), null);
+  assert.deepEqual([heatFor(70), heatFor(69.9), heatFor(40), heatFor(39)], ["HOT", "WARM", "WARM", "COLD"]);
+  const q = { callBooked: { start: slot }, budgetAsked: 1, fields: {} };
+  const a = noteBudget(q, "We are thinking 1 crore all in");
+  assert.equal(a.changed, true); assert.equal(budgetCell(a.q), "HOT (₹1 Cr)");
+  assert.equal(budgetCell(noteBudget(q, "about 30L").q), "COLD (₹30L)");
+  assert.equal(noteBudget(q, "Sure, see you then").changed, false, "a message that is not about money records nothing");
+  assert.equal(noteBudget({ ...q, budgetAsked: 0 }, "80 lakh").changed, false, "only after we asked");
+  assert.equal(noteBudget({ ...q, callBooked: null }, "80 lakh").changed, false, "only for booked calls");
 });
