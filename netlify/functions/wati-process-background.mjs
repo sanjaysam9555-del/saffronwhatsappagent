@@ -1,5 +1,8 @@
 import { moneyWordsFirst } from "../../lib/decide.mjs";
-import { noteBudget } from "../../lib/budget.mjs";
+import { noteBudget, askBudgetAfter, budgetLine, HEAT_COLOR } from "../../lib/budget.mjs";
+import { setEventBudget } from "../../lib/calendar.mjs";
+// L168: the budget goes into the booked call's calendar invite, and the event takes the heat's colour. Never blocks anything.
+const budgetOnCalendar = async (q) => { try { if (q?.callBooked?.eventId) await setEventBudget({ eventId: q.callBooked.eventId, line: budgetLine(q), colorId: HEAT_COLOR[q.budget?.heat] || "" }); } catch (e) { console.log(`budget not put on the calendar: ${String(e.message).slice(0, 160)}`); } };
 import { withChat, noteInbound, noteWhy, runTrace, callerOf } from "../../lib/readgate.mjs";
 import { logNoReply } from "../../lib/noreply.mjs";
 import { contextCheck } from "../../lib/presend.mjs";
@@ -302,7 +305,7 @@ const runGated = async (req) => {
   try {
     // L165: their answer to the budget question we asked when the call was booked is recorded first (the sheet's Priority: HOT / WARM / COLD).
     // It changes nothing in what is said: the chat is still read and answered as always.
-    if (incoming) { const cb = await getContact(waId); const nb = noteBudget(cb.q, text); if (nb.changed) { await saveContact(waId, { q: nb.q }); await saveLead(waId, name, nb.q, { notes: nb.note }); console.log(`budget ${waId}: ${nb.q.budget?.heat || "not decided"}`); } }
+    if (incoming) { const cb = await getContact(waId); const nb = noteBudget(cb.q, text); if (nb.changed) { await saveContact(waId, { q: nb.q }); await saveLead(waId, name, nb.q, { notes: nb.note }); await budgetOnCalendar(nb.q); console.log(`budget ${waId}: ${nb.q.budget?.heat || "not decided"}`); } }
     const c = await saveContact(waId, { lastIn: evt.replay && Number(evt.replayLastInAt) > 0 ? Number(evt.replayLastInAt) : Date.now(), followups: 0, nudges: 0, name }); // an owner-ordered replay keeps the message's own time, so the 24-hour window is never stretched (L43) // a reply resets quiet follow-ups and nudges
     // READ FIRST, before any rule answers anything: the real chat is read from Wati and handed to Claude, together with what we saved and the last question.
     // Nothing can be sent to this person otherwise (lib/readgate.mjs). If Wati or Claude cannot be reached the send is blocked and the team is told.
@@ -688,6 +691,7 @@ const runGated = async (req) => {
             // The introduction video, once, in this chat, after the booking message (L123). Never blocks the booking.
             if (await introAfterBooking({ q: nq, channel: "whatsapp", id: waId, sendLine: (m) => agentSend(m), isStopping: () => stopping })) { await incr("intro_videos_sent"); await saveContact(waId, { q: { ...nq, introVideoSent: true } }); }
             else if (nq.callBooked && !nq.introVideoSent) await incr("intro_videos_failed");
+            { const cur = (await getContact(waId)).q || nq; const bq = await askBudgetAfter({ q: cur, sendLine: (m) => agentSend(m) }); if (bq) await saveContact(waId, { q: bq }); } // L168: the budget question, last, on its own
           }
           if (cr.moved) { await incr("calls_moved"); await keepCall(nq, cr.moved, cr.moved.eventId); }
           if (cr.escalate) await toHuman(cr.escalate, false);

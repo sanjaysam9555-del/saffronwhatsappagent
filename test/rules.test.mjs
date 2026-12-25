@@ -4362,10 +4362,7 @@ test("Budget for booked calls (L165): asked once at booking, all-inclusive; 70L+
   const deps = { offer: async () => [slot], book: async () => ({ ok: true, meetLink: "" }), now: () => slot - 86400000 };
   const r = await consultTurn({ stage: "email", chosen: slot, callPref: "phone", fields: { number: "+919899287314" }, tries: 0 }, "me@example.com", deps);
   assert.equal(r.kind, "call-booked");
-  assert.match(r.reply, /total budget .*everything included, from venue and catering to decoration and vendors\?/);
-  assert.ok(r.q.budgetAsked, "asked once: remembered");
-  const again = await consultTurn({ ...r.q, stage: "email", chosen: slot, callBooked: undefined }, "me@example.com", deps);
-  assert.doesNotMatch(again.reply, /total budget/, "never asked a second time");
+  assert.doesNotMatch(r.reply, /budget/i, "L168: not inside the booking confirmation");
   for (const [t, n] of [["around 80 lakhs", 80], ["50-60L", 55], ["1.5 cr", 150], ["₹ 35,00,000", 35], ["1 to 1.5 crore", 125], ["40 lac", 40]]) assert.equal(budgetFromReply(t), n, t);
   assert.equal(budgetFromReply("not decided yet"), null);
   assert.deepEqual([heatFor(70), heatFor(69.9), heatFor(40), heatFor(39)], ["HOT", "WARM", "WARM", "COLD"]);
@@ -4399,4 +4396,24 @@ test("Live Life link card (L167): no web address on Instagram unless the lead as
   assert.doesNotMatch(igNoLinks("See https://saffroncollective.in/wedding-services", ""), /saffroncollective\.in/);
   assert.match(igNoLinks(msg, "can you send me the link?"), /saffroncollective\.in\/pricing/, "asked for a link: they get it");
   assert.match(quietLinks("https://saffroncollective.in/pricing"), /^saffroncollective\.in\/pricing$/, "WhatsApp keeps the link, without https");
+});
+
+test("Budget after the video (L168): its own last message, once; the calendar invite shows it and is coloured by it", async () => {
+  const { askBudgetAfter, budgetLine, HEAT_COLOR, noteBudget } = await import("../lib/budget.mjs");
+  const { withBudgetLine } = await import("../lib/calendar.mjs");
+  const sent = [];
+  const q = { callBooked: { start: 1, eventId: "e1" }, fields: {} };
+  const asked = await askBudgetAfter({ q, sendLine: async (m) => sent.push(m) });
+  assert.equal(sent.length, 1); assert.match(sent[0], /^One last thing, .*total budget .*everything included, from venue and catering to decoration and vendors\?$/);
+  assert.ok(asked.budgetAsked);
+  assert.equal(await askBudgetAfter({ q: asked, sendLine: async (m) => sent.push(m) }), null, "never a second time");
+  assert.equal(await askBudgetAfter({ q: { fields: {} }, sendLine: async (m) => sent.push(m) }), null, "only for a booked call");
+  assert.equal(sent.length, 1);
+  const rb = noteBudget(asked, "Within 30 lakhs as an overall spend from both bride and groom side").q; // Ritabrata
+  assert.equal(budgetLine(rb), "Budget (all-inclusive): ₹30L, COLD");
+  assert.deepEqual([HEAT_COLOR.HOT, HEAT_COLOR.WARM, HEAT_COLOR.COLD], ["11", "6", "8"]);
+  const desc = "Booked by\nRitabrata Ghosh\n\n+919022709388\n\nPrefers: Google Meet video call\nOccasion: Wedding\nLocation: Kolkata";
+  const withB = withBudgetLine(desc, budgetLine(rb));
+  assert.match(withB, /Budget \(all-inclusive\): ₹30L, COLD\nOccasion: Wedding/);
+  assert.equal(withBudgetLine(withB, budgetLine(rb)).match(/Budget/g).length, 1, "written once, never twice");
 });

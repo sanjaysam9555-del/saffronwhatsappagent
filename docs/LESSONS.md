@@ -1383,3 +1383,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: on Instagram our own links are left out and the page is named instead ("on our website, under Pricing (link in our bio)"), unless the lead asked for a link (igNoLinks in lib/priceimage.mjs; also in the Instagram nudge). WhatsApp keeps the link without https://. IG_LINKS=on brings links back.
 - Test: Live Life link card (L167)
 - Commit: aa6ba6f
+
+## L168 The budget question was buried in the booking message; the invite had no budget or colour (Swati, Ritabrata)
+- Date: 2026-12-25
+- Chat: Instagram, Ritabrata Ghosh: the budget question sat in the middle of the booking confirmation, between the calendar-invite line and the sign-off, and the intro video came after it. He answered "Within 30 lakhs..." by replying to the booking message. The calendar event had no budget, and every call looked the same.
+- Went wrong: one long message carried the call details and a separate question; the question belongs at the end, on its own.
+- Rule: the booking confirmation has no budget question; after the intro line and video, the question goes alone as the last message, once (askBudgetAfter in lib/budget.mjs). When the budget comes, the call's calendar event gets "Budget (all-inclusive): ₹30L, COLD" above the details and is coloured by heat: HOT red (Tomato), WARM orange (Tangerine), COLD grey (Graphite) (setEventBudget in lib/calendar.mjs).
+- Test: Budget after the video (L168)
+- Commit: pending

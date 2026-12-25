@@ -1,5 +1,8 @@
 import { moneyWordsFirst } from "../../lib/decide.mjs";
-import { noteBudget } from "../../lib/budget.mjs";
+import { noteBudget, askBudgetAfter, budgetLine, HEAT_COLOR } from "../../lib/budget.mjs";
+import { setEventBudget } from "../../lib/calendar.mjs";
+// L168: the budget goes into the booked call's calendar invite, and the event takes the heat's colour. Never blocks anything.
+const budgetOnCalendar = async (q) => { try { if (q?.callBooked?.eventId) await setEventBudget({ eventId: q.callBooked.eventId, line: budgetLine(q), colorId: HEAT_COLOR[q.budget?.heat] || "" }); } catch (e) { console.log(`budget not put on the calendar: ${String(e.message).slice(0, 160)}`); } };
 import { withChat, noteRead, exemptFromGate, noteInbound, noteWhy, runTrace, callerOf, setRescue, runRescue } from "../../lib/readgate.mjs";
 import { logNoReply } from "../../lib/noreply.mjs";
 import { confirmHistory } from "../../lib/confirmread.mjs";
@@ -356,7 +359,7 @@ const runGated = async (req) => {
     }
     let c = await saveIg(sid, { lastIn: Date.now(), lastInKey: sameKey, name: name || undefined, username: username || undefined });
     // L165: their answer to the budget question asked at booking is recorded first; it changes nothing in what is said.
-    { const nb = noteBudget(c.q, text); if (nb.changed) { c = await saveIg(sid, { q: nb.q }); await upsertInstagramLead(sid, name, nb.q, { notes: nb.note }); console.log(`budget ig ${sid}: ${nb.q.budget?.heat || "not decided"}`); } }
+    { const nb = noteBudget(c.q, text); if (nb.changed) { c = await saveIg(sid, { q: nb.q }); await upsertInstagramLead(sid, name, nb.q, { notes: nb.note }); await budgetOnCalendar(nb.q); console.log(`budget ig ${sid}: ${nb.q.budget?.heat || "not decided"}`); } }
     // READ FIRST, before any rule answers anything: the chat (Instagram's own when it can be read, else our record) is handed to Claude with what we saved
     // and the last question. Nothing can be sent to this person otherwise (lib/readgate.mjs).
     const chat0 = await chatHistory(text);
@@ -743,6 +746,7 @@ const runGated = async (req) => {
           const base = sent.waConfirmSent ? sent : nq;
           if (await introAfterBooking({ q: base, channel: "instagram", id: sid, username, sendLine: (m) => send(m, { repeatOk: true }), isStopping: () => stopping })) { await incr("intro_videos_sent"); await saveIg(sid, { q: { ...base, introVideoSent: true } }); }
           else if (base.callBooked && !base.introVideoSent) await incr("intro_videos_failed");
+          { const cur = (await getIg(sid)).q || base; const bq = await askBudgetAfter({ q: cur, sendLine: (m) => send(m, { repeatOk: true }) }); if (bq) await saveIg(sid, { q: bq }); } // L168: the budget question, last, on its own
         }
         if (cr.moved) { await incr("calls_moved"); await keepCall(nq, cr.moved, cr.moved.eventId); }
         if (cr.escalate) await toHuman(cr.escalate, false);
