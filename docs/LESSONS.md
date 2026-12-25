@@ -1398,4 +1398,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: L168 wrote "Budget (all-inclusive): ₹30L, COLD" into the calendar event's text. A lead who shares an email gets that same event as their invite, so they would have read their own budget and "COLD". It was never deployed.
 - Rule: nothing about the budget or the heat goes into the event's text; only the event's colour changes (HOT red, WARM orange, COLD grey), which shows in our calendar alone. The figure stays in the sheet (Priority and Notes).
 - Test: Budget stays out of the invite (L169)
-- Commit: pending
+- Commit: b5828c9
