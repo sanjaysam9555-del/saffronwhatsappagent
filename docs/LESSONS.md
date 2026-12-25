@@ -1334,7 +1334,7 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: Wati sends some of its own events as messages with a number (or nothing) for their kind. We read them as the lead's messages, so the chat list showed leads as waiting for us when they were not, and the lines went to Claude as if the lead had sent something.
 - Rule: a customer line that is only "[digits]" or "[media]" is dropped after our own templates are matched (systemLine in lib/wati.mjs); a no-words event with a number for its kind is ignored by the WhatsApp handler, never counted as a photo. Real files ("[image]", "[audio]", "[document]") stay.
 - Test: Wati placeholder lines (L161)
-- Commit: pending
+- Commit: 71fef40
 
 ## L162 Names taken from business names and other scripts (Next Gadget, عنكيط)
 - Date: 2026-12-25
@@ -1342,7 +1342,7 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: the greeting took the first word of the profile name whatever it was: a shop's name, a name in a script the lead may not read, or a stylised handle.
 - Rule: we greet only by a person's name in Latin or an Indian script; business words and doubled-letter handles get "Hello". On Instagram, a person's name written in another script is replaced by the name at the start of the handle ("ankit_gupta7700" gives Ankit). The saved name is not changed.
 - Test: Names from handles (L162)
-- Commit: pending
+- Commit: 71fef40
 
 ## L163 The venue line carried the whole saved note (Anjali)
 - Date: 2026-12-25
@@ -1350,4 +1350,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: the venue-help line put the saved field in as it was: "the right property in Goa or Jim Corbett, now also asking about Pune, and negotiating with it".
 - Rule: the venue line uses the place as a lead would say it, the words before a comma or a note (plainPlace in lib/decide.mjs).
 - Test: Anjali (L163)
-- Commit: pending
+- Commit: 71fef40
