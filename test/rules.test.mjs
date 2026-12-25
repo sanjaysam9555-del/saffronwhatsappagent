@@ -4333,3 +4333,23 @@ test("Anjali (L163): the venue line names the place, never the note saved beside
   assert.doesNotMatch(s, /now also|asking about/);
   assert.match(venueElsewhere("Rishikesh"), /property in Rishikesh, and/);
 });
+
+test("Instagram nudge (L164): one gentle nudge 3h after our question, inside the 24h window, never in a team chat", async () => {
+  const { igNudgeSkip, igChatSays } = await import("../lib/ignudge.mjs");
+  const now = Date.parse("2026-12-26T08:00:00Z"), H = 3600_000;
+  const lead = { q: { stage: "asking", fields: {} }, lastIn: now - 5 * H, lastOut: now - 4 * H };
+  assert.equal(igNudgeSkip(lead, now, 13), "");
+  assert.equal(igNudgeSkip({ ...lead, lastOut: now - 2 * H, lastIn: now - 2.5 * H }, now, 13), "too soon");
+  assert.equal(igNudgeSkip({ ...lead, lastIn: now - 23.5 * H }, now, 13), "window closing");
+  assert.equal(igNudgeSkip({ ...lead, lastIn: now - H }, now, 13), "they wrote last");
+  assert.equal(igNudgeSkip({ ...lead, igNudges: 1 }, now, 13), "already nudged");
+  assert.equal(igNudgeSkip({ ...lead, humanSpoke: true }, now, 13), "not the agent's chat");
+  assert.equal(igNudgeSkip({ ...lead, q: { stage: "done", fields: {} } }, now, 13), "no open question");
+  assert.equal(igNudgeSkip({ ...lead, q: { stage: "call", callBooked: true, fields: {} } }, now, 13), "call booked");
+  assert.equal(igNudgeSkip(lead, now, 21), "outside hours");
+  assert.equal(igNudgeSkip({ ...lead, igNudgeSkipFor: lead.lastOut }, now, 13), "looked already");
+  const own = [{ from: "customer", text: "Hi" }, { from: "us", text: "Lovely! When is the wedding?" }];
+  assert.equal(igChatSays([{ from: "customer", text: "Hi" }, { from: "us", text: "Lovely! When is the wedding?" }], own).ok, true);
+  assert.equal(igChatSays([...own, { from: "customer", text: "May 2027" }], own).why, "they wrote last");
+  assert.equal(igChatSays([...own, { from: "us", text: "Hi, this is Swati from the team, calling you now" }], own).team, true);
+});
