@@ -4377,3 +4377,15 @@ test("Budget for booked calls (L165): asked once at booking, all-inclusive; 70L+
   assert.equal(noteBudget({ ...q, budgetAsked: 0 }, "80 lakh").changed, false, "only after we asked");
   assert.equal(noteBudget({ ...q, callBooked: null }, "80 lakh").changed, false, "only for booked calls");
 });
+
+test("Live Life (L166): money words go to Claude first in every stage Claude decides; 'Live Life' is not a name", async () => {
+  const { moneyWordsFirst } = await import("../lib/decide.mjs");
+  const { hardMoney } = await import("../lib/facts.mjs");
+  const { greetName } = await import("../lib/leadfields.mjs");
+  const text = "28th Feb 2028\n130 people\n4 nights accommodation for 10 family members paid\nN the rest guest will pay at a discounted rate\nSend me the package and the rate for the accommodation and the inclusion\nIndian wedding";
+  assert.equal(hardMoney(text), true, "the words alone look like money");
+  for (const stage of ["new", "asking", "confirm", "call", "slots", "done"]) assert.equal(moneyWordsFirst({ moneyish: true, firstTouch: false, stage }), false, stage);
+  assert.equal(moneyWordsFirst({ moneyish: true, firstTouch: false, stage: undefined }), true, "a chat Claude does not decide keeps the word check");
+  assert.equal(greetName("Live Life"), "");
+  assert.equal(greetName("Meghna Lal"), "Meghna");
+});

@@ -1,3 +1,4 @@
+import { moneyWordsFirst } from "../../lib/decide.mjs";
 import { noteBudget } from "../../lib/budget.mjs";
 import { withChat, noteInbound, noteWhy, runTrace, callerOf } from "../../lib/readgate.mjs";
 import { logNoReply } from "../../lib/noreply.mjs";
@@ -449,7 +450,7 @@ const runGated = async (req) => {
     // "register": a client asking for the Meet link, someone joining from abroad) is read by the front desk in context, with the chat (L34).
     const vendorByWords = d.intent === "vendor_signup" && !operatorOn(); // never on words alone while the front desk is on: Claude reads the message and the chat and decides (L117)
     const firstTouch = canQualify && !inFlow && !c.q && !sheetLead && !CLIENT.test(text) && !vendorByWords;
-    if (moneyish && !firstTouch) {
+    if (moneyWordsFirst({ moneyish, firstTouch, stage: c.q?.stage }) || (moneyish && !firstTouch && (c.humanSpoke || c.esc))) { // L166: Claude reads it first wherever Claude decides
       await toHuman("money-or-commitment");
       return ok();
     }

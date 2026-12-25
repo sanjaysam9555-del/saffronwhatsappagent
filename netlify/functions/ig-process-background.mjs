@@ -1,3 +1,4 @@
+import { moneyWordsFirst } from "../../lib/decide.mjs";
 import { noteBudget } from "../../lib/budget.mjs";
 import { withChat, noteRead, exemptFromGate, noteInbound, noteWhy, runTrace, callerOf, setRescue, runRescue } from "../../lib/readgate.mjs";
 import { logNoReply } from "../../lib/noreply.mjs";
@@ -495,7 +496,7 @@ const runGated = async (req) => {
       return ok();
     }
 
-    if (moneyish && !firstTouch) { await toHuman("money-or-commitment"); return ok(); }
+    if (moneyWordsFirst({ moneyish, firstTouch, stage: c.q?.stage })) { await toHuman("money-or-commitment"); return ok(); } // L166: Claude reads it first wherever Claude decides
     if (CLIENT.test(text)) { await toHuman("existing-client"); return ok(); }
 
     if (vendorByWords && (!inFlow || d.strong)) {

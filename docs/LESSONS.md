@@ -1367,3 +1367,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: when the call is booked, the confirmation asks once for the total budget for the whole wedding, everything included (venue, catering, decoration, vendors). Their answer sets Priority from the budget alone: HOT at ₹70 lakh and above, WARM at ₹40-70 lakh, COLD under ₹40 lakh, BOOKED until they say. Before a booking a lead is at most WARM. The lead is only thanked; a value the team types in Priority is never overwritten. Off with BUDGET_ASK=off.
 - Test: Budget for booked calls (L165)
 - Commit: 0cbe558
+
+## L166 "paid" and "pay at a discounted rate" handed a lead to the team before Claude read her (Live Life)
+- Date: 2026-12-25
+- Chat: Instagram, Live Life: "28th Feb 2028, 130 people, 4 nights accommodation for 10 family members paid, the rest guest will pay at a discounted rate, send me the package and the rate for the accommodation and the inclusion, Indian wedding". She got "Thank you... is clear. Our team will personally get back to you shortly", nothing saved, no next question. She was also greeted "Hello Live".
+- Went wrong: the money word check ("pay", "paid", "discount") ran before Claude's decision and handed the chat over on single words, breaking L147 (Claude decides first) and "no single word decides". Replayed with Claude first, it answers the inclusions (the planning options image), says hospitality is quoted separately and asks the city. "Live" was taken from a profile name that is a phrase.
+- Rule: in every stage Claude decides (new, asking, confirm, call, slots, done) money words go to Claude first; Claude hands real payment, discount or contract questions to the team itself (moneyWordsFirst in lib/decide.mjs). Phrase words (live, life, love, happy...) are not greeted as names.
+- Test: Live Life (L166)
+- Commit: pending
