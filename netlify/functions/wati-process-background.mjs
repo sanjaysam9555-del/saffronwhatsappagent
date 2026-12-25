@@ -144,6 +144,9 @@ const runGated = async (req) => {
   // so the agent says thank you and carries on. Only a burst of files (a vendor sending a portfolio) pauses the chat for a person.
   // A file or photo that comes with words (a caption) is read like any other message: the words are what the lead said (Abdur: a resume with
   // "I work as freelancer" got the plain photo welcome). A file named like a CV is noted as "[sent a resume]". Only a file with no words goes to mediaRef.
+  // L161: a Wati event with no words and a number for its kind ("1", "2", "4") is Wati's own, not a file from the lead. It is never
+  // counted as a photo (several in a row looked like a burst of photos and could hand the lead to the team).
+  if (evt.eventType === "message" && evt.owner === false && /^\d+$/.test(String(evt.type ?? "")) && !String(evt.text || "").trim()) { console.log(`wati-event: system event type ${evt.type} ignored`); return ok("system-event"); }
   if (evt.eventType === "message" && evt.owner === false && evt.type === "reaction") { console.log("wati-media: reaction ignored"); return ok("reaction"); } // L140 (Aastha): an emoji reaction to a message is not a message and never gets a reply
   if (evt.eventType === "message" && evt.owner === false && evt.type && evt.type !== "text") {
     const caption = String(evt.text || "").trim();

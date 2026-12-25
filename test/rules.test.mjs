@@ -4303,3 +4303,33 @@ test("Himakshi (L160): a lead's name goes out once, then is left out of the sent
     assert.match(src, /const nm = nameOnce\(msg, who, /, `${f}: the name rule runs before every send`);
   }
 });
+
+test("Wati placeholder lines (L161): [1], [4] and [media] are not the lead writing; real files stay", async () => {
+  const { systemLine } = await import("../lib/wati.mjs");
+  for (const t of ["[1]", "[2]", "[4]", "[media]", " [3] "]) assert.equal(systemLine({ from: "customer", text: t }), true, t);
+  for (const t of ["[image]", "[audio]", "[document]", "[sticker]", "Hi", "18 May"]) assert.equal(systemLine({ from: "customer", text: t }), false, t);
+  assert.equal(systemLine({ from: "us", text: "[1]" }), false, "our own lines are matched by repairOwnMessages, never dropped here");
+});
+
+test("Names from handles (L162): no 'Next' for Next Gadget, Ankit for عنكيط, no stylised handles", async () => {
+  const { greetName, nameForChat, nameFromHandle } = await import("../lib/leadfields.mjs");
+  const g = (n, h) => greetName(nameForChat(n, h));
+  assert.equal(g("Next Gadget", "_next.gadget_"), "");
+  assert.equal(g("The Leo Luxury Club", "theleo.pune"), "");
+  assert.equal(g("roohhiitt", "_devil.09__"), "");
+  assert.equal(g("عنكيط", "ankit_gupta7700"), "Ankit");
+  assert.equal(g("Meghna", "_meghna04"), "Meghna");
+  assert.equal(g("Dr. Vanshika Goel", "x"), "Vanshika");
+  assert.equal(greetName("उपासना"), "उपासना", "an Indian script is greeted as written");
+  assert.equal(greetName("عنكيط"), "", "Arabic script is not used to greet");
+  assert.equal(nameFromHandle("the__real__taniya_"), "Taniya");
+  assert.equal(nameFromHandle("weddingdecor_hub"), "");
+});
+
+test("Anjali (L163): the venue line names the place, never the note saved beside it", async () => {
+  const { venueElsewhere } = await import("../lib/decide.mjs");
+  const s = venueElsewhere("Goa or Jim Corbett, now also asking about Pune");
+  assert.match(s, /property in Goa or Jim Corbett, and negotiating/);
+  assert.doesNotMatch(s, /now also|asking about/);
+  assert.match(venueElsewhere("Rishikesh"), /property in Rishikesh, and/);
+});

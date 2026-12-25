@@ -22,7 +22,7 @@ import { calendarEnabled, offerSlots, bookConsult, moveConsult, addGuest, slotSt
 import { recordCall, callRecord, touchCall } from "../../lib/calls.mjs";
 import { startConsult, consultTurn, detailsText, fastTrack, wantsCall, extractEmail, wantsReschedule, wantsCancel, startReschedule, addLateContact } from "../../lib/consult.mjs";
 import { isMediaOnly, recordMedia, REF_THANKS, REF_UNSURE, REF_NOTE, refOpen, greetingText, whatsappAskText } from "../../lib/media.mjs";
-import { greetName } from "../../lib/leadfields.mjs";
+import { greetName, nameForChat } from "../../lib/leadfields.mjs";
 import { nameOnce } from "../../lib/nameonce.mjs";
 import { identifyLead } from "../../lib/adopt.mjs";
 import { sendInstagramText, getInstagramLastText, getInstagramInfo, parseManychatEvent } from "../../lib/manychat.mjs";
@@ -79,7 +79,8 @@ const runGated = async (req) => {
   if (!evt) { console.error(`ig-in: could not read the request (${rawBody.length} chars)`); return new Response("bad json", { status: 400 }); }
   const sid = String(evt.subscriber_id || "").trim();
   const username = String(evt.ig_username || "").replace(/^@/, "");
-  const name = cleanName(evt.name);
+  const profileName = cleanName(evt.name);
+  const name = nameForChat(profileName, username); // L161: a name we can greet by; from the handle when the profile name is not one
   const who = greetName(name); // first name for greetings, only when the profile name looks like a person
   // "agenttest" is the keyword that routes test messages in ManyChat; it is never part of what a lead means.
   // The text normally comes in the request. If it is missing (the body may carry only the subscriber id), read it from ManyChat.

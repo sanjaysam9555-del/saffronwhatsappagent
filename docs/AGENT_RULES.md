@@ -181,3 +181,6 @@ send_vendor_link, send_message, show_chat, pause_agent, resume_agent, answer_lea
 - The fixed price or services block never goes as a long text: it goes as the planning options image (public/media/saffron-planning-options.png) plus one line with the link, in the message's order; the full text only if the image fails. PRICE_IMAGE=off switches it off. When a fee or a point changes in lib/facts.mjs, rebuild the image from design/planning-options-image.py (L159).
 - Our own website links go without "https://" so no preview card shows; LINK_PREVIEW=on brings previews back (L159).
 - A lead's name goes out once, then not again for 12 hours; the sentence stays without it (lib/nameonce.mjs, in both handlers' send) (L160).
+- Wati's own lines ("[1]", "[4]", "[media]" with no words) are not the lead writing: they are dropped from the chat we read and never counted as a photo (L161).
+- We greet only by a person's name in Latin or an Indian script; never a business name or a stylised handle. On Instagram a name in another script is taken from the handle ("ankit_gupta7700" is Ankit) (L162).
+- The venue line names the place only, never a note saved beside it (L163).
