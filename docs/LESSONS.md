@@ -1302,4 +1302,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: (1) Every filter that keeps "only letters" ([^\p{L}]) also dropped the Hindi vowel signs, which Unicode counts as marks, not letters: उपासना became उपसन in her greeting and "उप सन" as her saved name. (2) The fixed across-India line (L153) was added in front of Claude's own answer, which said the same thing. (3) normalizeRequirement read the word "full" as planning and décor.
 - Rule: a letter filter always keeps marks as well ([^\p{L}\p{M}]), so names in Hindi and other Indian scripts stay whole. When the fixed across-India line goes out, any paragraph of Claude's that also says "across India" is left out. "Full planning" is planning; only "full service", "everything", "all" and planning-plus-décor mean both.
 - Test: Upasana (L157)
-- Commit: (pending)
+- Commit: c4650a6
