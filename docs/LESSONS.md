@@ -1374,4 +1374,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: the money word check ("pay", "paid", "discount") ran before Claude's decision and handed the chat over on single words, breaking L147 (Claude decides first) and "no single word decides". Replayed with Claude first, it answers the inclusions (the planning options image), says hospitality is quoted separately and asks the city. "Live" was taken from a profile name that is a phrase.
 - Rule: in every stage Claude decides (new, asking, confirm, call, slots, done) money words go to Claude first; Claude hands real payment, discount or contract questions to the team itself (moneyWordsFirst in lib/decide.mjs). Phrase words (live, life, love, happy...) are not greeted as names.
 - Test: Live Life (L166)
-- Commit: pending
+- Commit: a1cbedd
