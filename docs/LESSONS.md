@@ -1390,4 +1390,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: one long message carried the call details and a separate question; the question belongs at the end, on its own.
 - Rule: the booking confirmation has no budget question; after the intro line and video, the question goes alone as the last message, once (askBudgetAfter in lib/budget.mjs). When the budget comes, the call's calendar event gets "Budget (all-inclusive): ₹30L, COLD" above the details and is coloured by heat: HOT red (Tomato), WARM orange (Tangerine), COLD grey (Graphite) (setEventBudget in lib/calendar.mjs).
 - Test: Budget after the video (L168)
-- Commit: pending
+- Commit: e4ee0fc
