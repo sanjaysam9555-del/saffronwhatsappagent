@@ -1406,4 +1406,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: Claude read each turn right (he wants a call on Monday at noon) but the code lost it: (1) his number was in the same message, so it did not count as held and the flow asked the next detail; (2) the time he asked for was never passed on, and "noon" was not read as 12:00; (3) in the call-times step any "?" handed the chat over.
 - Rule: a number in the message counts at once; the day and time Claude read ("when") goes to the call code: the time asked for is offered first ("Good news, Mon 28 Dec 12:00 pm is available. Reply 1 to book it…") or booked when they answer in the call step; "noon"/"midday" is 12:00; a question about times in the call step gets times, never the team on its "?" alone.
 - Test: Naman (L170)
-- Commit: pending
+- Commit: 4743507
