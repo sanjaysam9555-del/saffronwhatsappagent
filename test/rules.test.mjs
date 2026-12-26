@@ -3839,7 +3839,7 @@ test("Aadya (L147): live in the call step — nothing goes out unless Claude cho
   // both handlers ask the gate before their own call-step code
   for (const f of ["wati-process-background", "ig-process-background"]) {
     const src = readFileSync(new URL(`../netlify/functions/${f}.mjs`, import.meta.url), "utf8");
-    const gateAt = src.indexOf("await leadGate("), flowAt = src.indexOf("const cr = await consultTurn(q, text, consultDeps)");
+    const gateAt = src.indexOf("await leadGate("), flowAt = src.indexOf("const cr = await consultTurn(q, slotText(q, text, gateWhen), consultDeps)");
     assert.ok(gateAt > 0 && gateAt < flowAt, `${f}: the gate comes before the booking code`);
   }
 });
@@ -4422,4 +4422,23 @@ test("Budget stays out of the invite (L169): only the event colour changes", asy
   const fn = src.slice(src.indexOf("export async function setEventBudget"), src.indexOf("export async function setEventDetails"));
   assert.match(fn, /requestBody: \{ colorId \}/);
   assert.doesNotMatch(fn, /description/, "the lead receives the invite: the budget never goes into its text");
+});
+
+test("Naman (L170): 'Monday at noon' is booked from his words; 'What time works for you?' gets times, not the team", async () => {
+  const { parseRequest } = await import("../lib/calendar.mjs");
+  const { consultTurn, fastTrack, slotText } = await import("../lib/consult.mjs");
+  const now = Date.parse("2026-12-26T08:22:00Z");
+  const mon12 = Date.parse("2026-12-28T06:30:00Z"); // Mon 28 Dec, 12:00 pm IST
+  assert.equal(parseRequest("Please call me on Monday at noon", now).exactMs, mon12);
+  const deps = { now: () => now, offer: async (req) => (req ? [Date.parse("2026-12-28T05:30:00Z"), mon12, Date.parse("2026-12-28T09:00:00Z")] : [Date.parse("2026-12-26T13:00:00Z"), Date.parse("2026-12-27T12:00:00Z"), mon12]), book: async () => ({ ok: true, meetLink: "", eventId: "e" }) };
+  const q = { stage: "asking", greeted: true, fields: { occasion: "wedding", date: "2-3 May 2027", number: "+919953010125" } };
+  const ft = await fastTrack(q, { name: "Naman", deps, want: "Monday at noon" });
+  assert.match(ft.reply, /^Good news, Mon, 28 Dec, 12:00 pm .*is available\. Reply 1 to book it/);
+  assert.equal(ft.q.slots[0], mon12, "the time he asked for is option 1");
+  const offered = { stage: "slots", slots: [Date.parse("2026-12-26T13:00:00Z"), Date.parse("2026-12-27T12:00:00Z"), mon12], callPref: "phone", fields: q.fields, tries: 0 };
+  const r = await consultTurn(offered, slotText(offered, "What time works for you ?", "Monday at noon"), deps);
+  assert.equal(r.kind, "call-booked", "the time he asked for, free, is booked");
+  const r2 = await consultTurn(offered, "What time works for you ?", deps);
+  assert.notEqual(r2.kind, "escalate", "a question about the times is answered, never handed over on the '?' alone");
+  assert.equal((await consultTurn(offered, "Do you also do mehendi decor?", deps)).kind, "escalate", "other questions still go to the team");
 });

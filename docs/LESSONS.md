@@ -1399,3 +1399,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: nothing about the budget or the heat goes into the event's text; only the event's colour changes (HOT red, WARM orange, COLD grey), which shows in our calendar alone. The figure stays in the sheet (Priority and Notes).
 - Test: Budget stays out of the invite (L169)
 - Commit: b5828c9
+
+## L170 "Please call me on Monday at noon" got a city question, then three times, then the team (Naman)
+- Date: 2026-12-26
+- Chat: Instagram, Naman Gupta: "9953010125" and "Please call me on Monday at noon" in one go. We answered "That is a good question, and our Founders will answer it properly on the call. Which city…?". After "Kanpur and Lucknow" we offered three general times (Monday 12:00 pm only as option 3). "What time works for you? Any other slot for Monday??" was handed to the team.
+- Went wrong: Claude read each turn right (he wants a call on Monday at noon) but the code lost it: (1) his number was in the same message, so it did not count as held and the flow asked the next detail; (2) the time he asked for was never passed on, and "noon" was not read as 12:00; (3) in the call-times step any "?" handed the chat over.
+- Rule: a number in the message counts at once; the day and time Claude read ("when") goes to the call code: the time asked for is offered first ("Good news, Mon 28 Dec 12:00 pm is available. Reply 1 to book it…") or booked when they answer in the call step; "noon"/"midday" is 12:00; a question about times in the call step gets times, never the team on its "?" alone.
+- Test: Naman (L170)
+- Commit: pending

@@ -38,7 +38,7 @@ import { newState, advance, pendingQuestion, serviceLine, ORDER, doneContext, ap
 import { calendarEnabled, offerSlots, bookConsult, moveConsult, addGuest, slotStillFree } from "../../lib/calendar.mjs";
 import { recordCall, callRecord, getCall, touchCall, listCalls, callForLead, stateForCall } from "../../lib/calls.mjs";
 import { missedReply, closeText } from "../../lib/missed.mjs";
-import { startConsult, consultTurn, detailsText, fastTrack, wantsCall, extractEmail, wantsReschedule, wantsCancel, startReschedule, addLateContact } from "../../lib/consult.mjs";
+import { startConsult, consultTurn, detailsText, fastTrack, wantsCall, extractEmail, wantsReschedule, wantsCancel, startReschedule, addLateContact, slotText } from "../../lib/consult.mjs";
 import { recordMedia, isMediaOnly, REF_THANKS, REF_NOTE, refOpen, greetingText, skipMediaWelcome } from "../../lib/media.mjs";
 import { greetName } from "../../lib/leadfields.mjs";
 import { nameOnce } from "../../lib/nameonce.mjs";
@@ -576,6 +576,7 @@ const runGated = async (req) => {
       // CLAUDE DECIDES FIRST (L147, Aadya): while details are being collected, at the summary, and through the call step, nothing goes
       // out unless Claude, having read the whole chat, chose it. A thank-you is not a choice; "I'm travelling" is a no; "I'm not sure"
       // is an answer; a person from the team writing means silence. The stage's own code below runs only on "proceed".
+      let gateWhen = ""; // L170
       let gateAnswer = "", gateSent = false; // a fixed answer Claude chose while details are collected or confirmed: it goes out with the next question (L148)
       // L152 (Priyanka): a lead's first question (after our greeting, before any detail) also reaches Claude. The front desk above has
       // already sent vendors, businesses and plain greetings their own way; only a lead gets here.
@@ -592,12 +593,12 @@ const runGated = async (req) => {
         for (const [k, v] of Object.entries(g.known || {})) if (!q.fields[k]) q = { ...q, fields: { ...q.fields, [k]: k === "requirement" ? normalizeRequirement(v) : v } };
         if (g.availability) await softTeam("date-availability"); // they asked whether we are free on their dates: a person checks the calendar; the chat stays open (L156)
         if (g.pre) await agentSend(g.pre); // in the call step their question is answered first; the booking code below then carries out what Claude chose
-        gateAnswer = g.answer || "";
+        gateAnswer = g.answer || ""; gateWhen = g.when || "";
         if (gateAnswer && !["new", "asking"].includes(q.stage)) { await agentSend(gateAnswer); gateSent = true; } // on the summary: answered first, then the stage carries on
         // "Please call me": Claude chose call times before the details were in. The times go out now; the next detail is NOT asked instead (L149).
         if (g.callNow && calendarEnabled()) {
           try {
-            const ft = await fastTrack({ ...q, greeted: true, fields: { ...q.fields, number: `+${waId}` } }, { name, svc: "", deps: consultDeps });
+            const ft = await fastTrack({ ...q, greeted: true, fields: { ...q.fields, number: `+${waId}` } }, { name, svc: "", deps: consultDeps, want: g.when || "" });
             if (ft) {
               const nq = { ...ft.q, callPref: "phone", notes: [ft.q.notes, "Asked for a call before the details were in"].filter(Boolean).join(" / ").slice(0, 400) };
               await saveContact(waId, { q: nq });
@@ -676,7 +677,7 @@ const runGated = async (req) => {
       }
       // Booking the Founders' call: they choose a time, then give an email, then the event is created.
       if (["slots", "email"].includes(q.stage) && calendarEnabled()) {
-        const cr = await consultTurn(q, text, consultDeps);
+        const cr = await consultTurn(q, slotText(q, text, gateWhen), consultDeps); // L170
         if (cr) {
           if (cr.kind === "escalate") { await saveContact(waId, { q: holdContact(q, { email: extractEmail(text) }) }); await toHuman("lead-question"); return ok(); }
           if (mc?.state === "offered" && cr.q?.stage === "done") { // the new time was chosen (or they dropped it): the missed-call follow-up is finished

@@ -190,3 +190,4 @@ send_vendor_link, send_message, show_chat, pause_agent, resume_agent, answer_lea
 - No web address on Instagram unless the lead asks for a link (Instagram always shows a card); the page is named, "link in our bio". WhatsApp keeps the link without https:// (L167).
 - The budget question is its own last message, after the intro video, never inside the booking confirmation; only the call's colour in our calendar shows the heat (HOT red, WARM orange, COLD grey) (L168).
 - Never write the budget or HOT/WARM/COLD into a calendar event's text: the lead receives that invite (L169).
+- A day and time the lead asked for (as Claude read it) is offered first or booked; a number in the same message counts; "noon" is 12:00; a question about the times is answered with times, never handed over on a "?" (L170).

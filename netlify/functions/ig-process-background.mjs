@@ -25,7 +25,7 @@ import { extractFields, fillFromChat, skipAnswered, readSlotReply, readSlotInten
 import { newState, advance, prefersText, numberInChat, pendingQuestion, serviceLine, ORDER, doneContext, applyAfter, CORRECTION } from "../../lib/qualify.mjs";
 import { calendarEnabled, offerSlots, bookConsult, moveConsult, addGuest, slotStillFree } from "../../lib/calendar.mjs";
 import { recordCall, callRecord, touchCall } from "../../lib/calls.mjs";
-import { startConsult, consultTurn, detailsText, fastTrack, wantsCall, extractEmail, wantsReschedule, wantsCancel, startReschedule, addLateContact } from "../../lib/consult.mjs";
+import { startConsult, consultTurn, detailsText, fastTrack, wantsCall, extractEmail, wantsReschedule, wantsCancel, startReschedule, addLateContact, slotText } from "../../lib/consult.mjs";
 import { isMediaOnly, recordMedia, REF_THANKS, REF_UNSURE, REF_NOTE, refOpen, greetingText, whatsappAskText } from "../../lib/media.mjs";
 import { greetName, nameForChat } from "../../lib/leadfields.mjs";
 import { nameOnce } from "../../lib/nameonce.mjs";
@@ -623,6 +623,7 @@ const runGated = async (req) => {
     if (c.greeted && !q.greeted) q = { ...q, greeted: true };
     if (c.refShared && !q.refNoted) q = { ...q, refNoted: true, notes: [q.notes, REF_NOTE].filter(Boolean).join(" / ") };
     // CLAUDE DECIDES FIRST (L147, Aadya): the same gate as on WhatsApp, for the details, the summary and the call step.
+    let gateWhen = ""; // L170: the day and time they asked for, as Claude read it
     let gateAnswer = "", gateSent = false; // a fixed answer Claude chose while details are collected or confirmed: it goes out with the next question (L148)
     // L152 (Priyanka): a lead's first question (after our greeting, before any detail) also reaches Claude. The front desk above has
     // already sent vendors, businesses and plain greetings their own way; only a lead gets here.
@@ -638,14 +639,16 @@ const runGated = async (req) => {
       for (const [k, v] of Object.entries(g.known || {})) if (!q.fields[k]) q = { ...q, fields: { ...q.fields, [k]: k === "requirement" ? normalizeRequirement(v) : v } };
       if (g.availability) await softTeam("date-availability", null); // they asked whether we are free on their dates: a person checks the calendar; the chat stays open (L156)
       if (g.pre) await send(g.pre);
-      gateAnswer = g.answer || "";
+      gateAnswer = g.answer || ""; gateWhen = g.when || "";
       if (gateAnswer && !["new", "asking"].includes(q.stage)) { await send(gateAnswer); gateSent = true; } // on the summary: answered first, then the stage carries on
       // "Please call me": Claude chose call times before the details were in. With their number held, the times go out now; the next
       // detail is NOT asked instead (L149). With no number yet, the flow below asks for it, which is what a call needs.
+      const phNow = extractPhone(text); // L170 (Naman): the number in this very message ("9953010125" + "call me Monday at noon") counts
+      if (phNow.status === "ok" && !(q.fields?.number && !/pending|not shared|shared in this chat/i.test(String(q.fields.number)))) q = { ...q, fields: { ...q.fields, number: `+${phNow.number}` } };
       const numHeld = q.fields?.number && !/pending|not shared|shared in this chat/i.test(String(q.fields.number));
       if (g.callNow && numHeld && calendarEnabled()) {
         try {
-          const ft = await fastTrack({ ...q, greeted: true }, { name: name || label, svc: "", deps: consultDeps });
+          const ft = await fastTrack({ ...q, greeted: true }, { name: name || label, svc: "", deps: consultDeps, want: g.when || "" });
           if (ft) {
             const nq = { ...ft.q, callPref: "phone", notes: [ft.q.notes, "Asked for a call before the details were in"].filter(Boolean).join(" / ").slice(0, 400) };
             await saveIg(sid, { q: nq });
@@ -730,7 +733,7 @@ const runGated = async (req) => {
     }
     // Booking the Founders' call: they choose a time, then give an email, then the event is created.
     if (["slots", "email"].includes(q.stage) && calendarEnabled()) {
-      const cr = await consultTurn(q, text, consultDeps);
+      const cr = await consultTurn(q, slotText(q, text, gateWhen), consultDeps); // L170: the time Claude read from the whole chat is part of what is answered
       if (cr) {
         if (cr.kind === "escalate") { await saveIg(sid, { q: holdContact(q, { number: ph.status === "ok" ? `+${ph.number}` : "", email: extractEmail(text) }) }); await toHuman("lead-question"); return ok(); }
         const nq = cr.booked ? { ...cr.q, notes: [cr.q.notes, `Call booked: ${cr.booked.label} (${cr.q.callPref === "phone" ? "phone" : "Meet"})`].filter(Boolean).join(" / ") } : cr.q;
