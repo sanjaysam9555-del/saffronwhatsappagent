@@ -1438,4 +1438,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: Claude was never told today's date in any call. Its sense of "now" was a guess, so the year it wished for was wrong; the same gap touches "next month", "this weekend" and how far away a wedding is.
 - Rule: every call to Claude starts with today's date and time in India, and in December names the coming year (lib/today.mjs, installed for every Claude call).
 - Test: Georgia Weddings (L174)
-- Commit: pending
+- Commit: 4cdb835
