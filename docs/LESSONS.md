@@ -1422,4 +1422,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: (1) the new Instagram nudge (L164) and the older sheet job (lead-followup, Instagram check-in after 12 hours) each sent one; neither knew of the other. In the review I had said Instagram had no nudge, and missed the older job. (2) Claude read her right and chose to offer the call, but while details were being collected that choice reached the details flow, which handed her question to the team.
 - Rule: one Instagram nudge per lead, whichever job sends it (both mark and check igNudges). When Claude chooses to offer the call while details are being collected, the call invite goes out now ("Google Meet or a phone call?") and the call step takes it from there, on both channels.
 - Test: Dimppy (L172)
-- Commit: pending
+- Commit: 59aa162
