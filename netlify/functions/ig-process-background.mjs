@@ -283,7 +283,7 @@ const runGated = async (req) => {
     }
   };
 
-  const consultDeps = { who, readIntent: async (a) => readSlotIntent({ ...a, history: await chatHistory(text) }), readReply: async (a) => readSlotReply({ ...a, history: await chatHistory(text) }), offer: (req) => offerSlots(req), move: (a) => moveConsult(a), addGuest: (a) => addGuest({ ...a, name: name || label }), stillFree: (a) => slotStillFree({ ...a, name: name || label }), book: (a) => bookConsult({ ...a, name: name || label, source: "Instagram", details: detailsText(a.fields) }) };
+  const consultDeps = { channel: "instagram", who, readIntent: async (a) => readSlotIntent({ ...a, history: await chatHistory(text) }), readReply: async (a) => readSlotReply({ ...a, history: await chatHistory(text) }), offer: (req) => offerSlots(req), move: (a) => moveConsult(a), addGuest: (a) => addGuest({ ...a, name: name || label }), stillFree: (a) => slotStillFree({ ...a, name: name || label }), book: (a) => bookConsult({ ...a, name: name || label, source: "Instagram", details: detailsText(a.fields) }) };
   // Remember a booked (or moved) call so the lead is reminded on WhatsApp. Needs their number; without one there is nobody to remind.
   const keepCall = async (q, booked, id) => {
     try { await recordCall(callRecord({ id: id || `ig-${sid}-${booked.start}`, start: booked.start, label: booked.label, name, number: q.fields?.number, channel: "Instagram", pref: q.callPref, meetLink: q.callBooked?.meetLink })); } catch (e) { console.warn("keepCall:", e.message); }
@@ -661,14 +661,20 @@ const runGated = async (req) => {
         } catch (e) { console.error("call times at Claude's choice failed:", e.message); }
         await toHuman("call-time-request", true); return ok();
       }
-      if (g.callAsk) { // L172: they asked to talk: the call invite goes now (video or phone?), never a handover
-        const nq = { ...q, stage: "call", asked: null, greeted: true, notes: [q.notes, "Asked to talk before the details were in"].filter(Boolean).join(" / ").slice(0, 400) };
-        await saveIg(sid, { q: nq });
-        await upsertInstagramLead(sid, name || label, nq, { notes: nq.notes, lastMsg: text.slice(0, 200) });
-        if (gateAnswer && !gateSent) await send(gateAnswer);
-        await send(CALL_INVITE);
-        await incr("calls_requested");
-        return ok();
+      if (g.callAsk && calendarEnabled()) { // L172/L173: they asked to talk: open times go now (a Google Meet call), never a handover; the number comes after booking
+        try {
+          const ft = await fastTrack({ ...q, greeted: true, callPref: q.callPref || "meet" }, { name: name || label, svc: "", deps: consultDeps, want: g.when || "" });
+          if (ft) {
+            const nq = { ...ft.q, callPref: ft.q.callPref || "meet", notes: [ft.q.notes, "Asked to talk before the details were in"].filter(Boolean).join(" / ").slice(0, 400) };
+            await saveIg(sid, { q: nq });
+            await upsertInstagramLead(sid, name || label, nq, { notes: nq.notes, lastMsg: text.slice(0, 200) });
+            if (gateAnswer && !gateSent) await send(gateAnswer);
+            await send(ft.reply);
+            await incr("calls_requested");
+            return ok();
+          }
+        } catch (e) { console.error("call times for 'a good time to connect' failed:", e.message); }
+        await toHuman("call-time-request", true); return ok();
       }
     }
     const asking = q.stage === "new" || q.stage === "asking";

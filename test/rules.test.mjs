@@ -4472,11 +4472,27 @@ test("Dimppy (L172): 'a good time to connect' gets the call invite, not the team
   assert.equal(g.kind, "proceed"); assert.equal(g.callAsk, true);
   for (const f of ["ig-process-background", "wati-process-background"]) {
     const src = fs.readFileSync(new URL(`../netlify/functions/${f}.mjs`, import.meta.url), "utf8");
-    assert.match(src, /if \(g\.callAsk\) \{[\s\S]{0,700}CALL_INVITE[\s\S]{0,80}return ok\(\);/, `${f}: the call invite goes out and nothing else`);
+    assert.match(src, /if \(g\.callAsk && calendarEnabled\(\)\) \{[\s\S]{0,400}fastTrack\(/, `${f}: L173: open times go out at once`);
   }
   const lf = fs.readFileSync(new URL("../netlify/functions/lead-followup.mjs", import.meta.url), "utf8");
   assert.match(lf, /st\.igNudges \|\| 0\) >= 1/, "the sheet job skips a lead already nudged");
   assert.match(lf, /saveIg\(mcId, \{ igNudges: 1/, "and marks its own nudge for ig-nudge to see");
   const { igNudgeSkip } = await import("../lib/ignudge.mjs");
   assert.equal(igNudgeSkip({ igNudges: 1, q: { stage: "asking" }, lastIn: 1, lastOut: 2 }, 10 ** 13, 12), "already nudged");
+});
+
+test("Swati on Dimppy (L173): Instagram books the Meet call without a number, then asks for the number", async () => {
+  const { consultTurn } = await import("../lib/consult.mjs");
+  const now = Date.parse("2026-12-28T07:00:00Z");
+  const slot = Date.parse("2026-12-29T06:30:00Z");
+  const booked = [];
+  const deps = { channel: "instagram", now: () => now, offer: async () => [slot], book: async (a) => { booked.push(a); return { ok: true, meetLink: "https://meet.google.com/abc-defg-hij", eventId: "e" }; } };
+  const r = await consultTurn({ stage: "slots", slots: [slot], callPref: "meet", fields: { occasion: "wedding" }, tries: 0 }, "1", deps);
+  assert.equal(r.kind, "call-booked"); assert.equal(booked.length, 1, "booked at once, no number needed for a Meet call");
+  assert.match(r.reply, /Google Meet link/); assert.match(r.reply, /Could you also share your mobile number/);
+  assert.doesNotMatch(r.reply, /email address/, "one ask, not two");
+  const wa = await consultTurn({ stage: "slots", slots: [slot], callPref: "phone", fields: { number: "+919999999999" }, tries: 0 }, "1", { ...deps, channel: undefined });
+  assert.doesNotMatch(wa.reply, /mobile number/, "WhatsApp: the number is already there");
+  const phone = await consultTurn({ stage: "slots", slots: [slot], callPref: "phone", fields: {}, tries: 0 }, "1", deps);
+  assert.notEqual(phone.kind, "call-booked", "a phone call still needs the number first");
 });

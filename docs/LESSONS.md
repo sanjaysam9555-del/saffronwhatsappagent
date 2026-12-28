@@ -1423,3 +1423,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: one Instagram nudge per lead, whichever job sends it (both mark and check igNudges). When Claude chooses to offer the call while details are being collected, the call invite goes out now ("Google Meet or a phone call?") and the call step takes it from there, on both channels.
 - Test: Dimppy (L172)
 - Commit: 59aa162
+
+## L173 Asked to talk: offer times and book, then get the number (Swati, on Dimppy)
+- Date: 2026-12-28
+- Chat: Instagram, Dimppy Salve: "Can you help me with a good time to connect". Swati: she should have been offered suitable times and booked; on WhatsApp the number is already there; on Instagram the number is asked for after booking, so the Founders can reach her if the call does not happen.
+- Went wrong: L172's first version sent the call invite ("Google Meet or a phone call?"), one more question before any times. And on Instagram a chosen time was not booked until the lead gave an email or number.
+- Rule: a lead who asks to talk gets open times at once (Instagram: a Google Meet call; WhatsApp: a call on their number) and the time they pick is booked. On Instagram a Meet call is booked with no number; the confirmation then asks once for the mobile number (not the email as well). A phone call still needs the number first.
+- Test: Swati on Dimppy (L173)
+- Commit: pending

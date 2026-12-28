@@ -611,14 +611,20 @@ const runGated = async (req) => {
           } catch (e) { console.error("call times at Claude's choice failed:", e.message); }
           await toHuman("call-time-request", true); return ok(); // no times could be read: a person calls them, and no other question is asked
         }
-        if (g.callAsk) { // L172: they asked to talk: the call invite goes now (video or phone?), never a handover
-          const nq = { ...q, stage: "call", asked: null, greeted: true, notes: [q.notes, "Asked to talk before the details were in"].filter(Boolean).join(" / ").slice(0, 400) };
-          await saveContact(waId, { q: nq });
-          await saveLead(waId, name, nq, { notes: nq.notes, country: countryOf(waId).name });
-          if (gateAnswer && !gateSent) await agentSend(gateAnswer);
-          await agentSend(CALL_INVITE);
-          await incr("calls_requested");
-          return ok();
+        if (g.callAsk && calendarEnabled()) { // L172/L173: they asked to talk: open times go now, a call on the number they write from; never a handover
+          try {
+            const ft = await fastTrack({ ...q, greeted: true, callPref: "phone", fields: { ...q.fields, number: q.fields?.number || `+${waId}` } }, { name, svc: "", deps: consultDeps, want: g.when || "" });
+            if (ft) {
+              const nq = { ...ft.q, callPref: "phone", notes: [ft.q.notes, "Asked to talk before the details were in"].filter(Boolean).join(" / ").slice(0, 400) };
+              await saveContact(waId, { q: nq });
+              await saveLead(waId, name, nq, { notes: nq.notes, country: countryOf(waId).name });
+              if (gateAnswer && !gateSent) await agentSend(gateAnswer);
+              await agentSend(ft.reply);
+              await incr("calls_requested");
+              return ok();
+            }
+          } catch (e) { console.error("call times for 'a good time to connect' failed:", e.message); }
+          await toHuman("call-time-request", true); return ok();
         }
       }
       const asking = q.stage === "new" || q.stage === "asking";

@@ -192,4 +192,5 @@ send_vendor_link, send_message, show_chat, pause_agent, resume_agent, answer_lea
 - Never write the budget or HOT/WARM/COLD into a calendar event's text: the lead receives that invite (L169).
 - A day and time the lead asked for (as Claude read it) is offered first or booked; a number in the same message counts; "noon" is 12:00; a question about the times is answered with times, never handed over on a "?" (L170).
 - The quiet follow-up goes only to a new enquiry that went quiet recently: never when their last message is over 10 days old, our last message is a picture or file, or the chat shows money, a booking or finished work (L171).
-- One Instagram nudge per lead, whichever job sends it; a lead asking to talk while details are collected gets the call invite at once, never the team (L172).
+- One Instagram nudge per lead, whichever job sends it; a lead asking to talk gets open times at once and is booked, never the team (L172, L173).
+- On Instagram a Google Meet call is booked without a number; the confirmation then asks once for the mobile number (L173).
