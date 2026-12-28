@@ -1430,4 +1430,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: L172's first version sent the call invite ("Google Meet or a phone call?"), one more question before any times. And on Instagram a chosen time was not booked until the lead gave an email or number.
 - Rule: a lead who asks to talk gets open times at once (Instagram: a Google Meet call; WhatsApp: a call on their number) and the time they pick is booked. On Instagram a Meet call is booked with no number; the confirmation then asks once for the mobile number (not the email as well). A phone call still needs the number first.
 - Test: Swati on Dimppy (L173)
-- Commit: pending
+- Commit: 214cf96
