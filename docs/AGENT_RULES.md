@@ -194,3 +194,4 @@ send_vendor_link, send_message, show_chat, pause_agent, resume_agent, answer_lea
 - The quiet follow-up goes only to a new enquiry that went quiet recently: never when their last message is over 10 days old, our last message is a picture or file, or the chat shows money, a booking or finished work (L171).
 - One Instagram nudge per lead, whichever job sends it; a lead asking to talk gets open times at once and is booked, never the team (L172, L173).
 - On Instagram a Google Meet call is booked without a number; the confirmation then asks once for the mobile number (L173).
+- Every Claude call is told today's date and time in India (and, in December, the coming year) (L174).

@@ -1431,3 +1431,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: a lead who asks to talk gets open times at once (Instagram: a Google Meet call; WhatsApp: a call on their number) and the time they pick is booked. On Instagram a Meet call is booked with no number; the confirmation then asks once for the mobile number (not the email as well). A phone call still needs the number first.
 - Test: Swati on Dimppy (L173)
 - Commit: 214cf96
+
+## L174 "Wishing you a wonderful 2026" on 28 December 2026 (Georgia Weddings, Tbilisi)
+- Date: 2026-12-28
+- Chat: Instagram, Georgia Weddings | Tbilisi (Kyohei Mikami), a planner partner: "Thank you for welcoming us in 2026… Happy holidays!" We replied "Wishing you a wonderful 2026 🌼", three days before 2027.
+- Went wrong: Claude was never told today's date in any call. Its sense of "now" was a guess, so the year it wished for was wrong; the same gap touches "next month", "this weekend" and how far away a wedding is.
+- Rule: every call to Claude starts with today's date and time in India, and in December names the coming year (lib/today.mjs, installed for every Claude call).
+- Test: Georgia Weddings (L174)
+- Commit: pending

@@ -4496,3 +4496,18 @@ test("Swati on Dimppy (L173): Instagram books the Meet call without a number, th
   const phone = await consultTurn({ stage: "slots", slots: [slot], callPref: "phone", fields: {}, tries: 0 }, "1", deps);
   assert.notEqual(phone.kind, "call-booked", "a phone call still needs the number first");
 });
+
+test("Georgia Weddings (L174): every call to Claude is told today's date; in December the new year is the next one", async () => {
+  const { todayLine, withToday } = await import("../lib/today.mjs");
+  const line = todayLine(Date.parse("2026-12-28T09:29:00Z"));
+  assert.match(line, /^Today is Monday, 28 December 2026, 2:59 pm India time\. The new year coming up is 2027/);
+  assert.match(withToday({ system: "You write for Saffron." }, Date.parse("2026-12-28T09:29:00Z")).system, /^Today is .*\n\nYou write for Saffron\.$/);
+  assert.match(withToday({ system: [{ type: "text", text: "x" }] }).system[0].text, /^Today is /);
+  let sent = null; const real = globalThis.fetch;
+  globalThis.fetch = async (u, i) => { sent = JSON.parse(i.body); return { ok: true, json: async () => ({}) }; };
+  try { delete globalThis.__saffronToday; await import(`../lib/today.mjs?again=${Date.now()}`); await globalThis.fetch("https://api.anthropic.com/v1/messages", { method: "POST", body: JSON.stringify({ system: "hi", messages: [] }) }); }
+  finally { globalThis.fetch = real; }
+  assert.match(sent.system, /^Today is /, "the date is added on the way out, for every Claude call");
+  const fs = await import("node:fs");
+  for (const f of ["claude", "brain", "decide", "operator", "playbook", "readgate"]) assert.match(fs.readFileSync(new URL(`../lib/${f}.mjs`, import.meta.url), "utf8"), /^import "\.\/today\.mjs";/, f);
+});
