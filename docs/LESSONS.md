@@ -1407,3 +1407,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: a number in the message counts at once; the day and time Claude read ("when") goes to the call code: the time asked for is offered first ("Good news, Mon 28 Dec 12:00 pm is available. Reply 1 to book it…") or booked when they answer in the call step; "noon"/"midday" is 12:00; a question about times in the call step gets times, never the team on its "?" alone.
 - Test: Naman (L170)
 - Commit: 4743507
+
+## L171 A past client got "A gentle reminder... pick up where we left off", twice (Gautam Sondhi)
+- Date: 2026-12-28
+- Chat: WhatsApp, Gautam Sondhi (+61), a past client whose project is done. Quiet follow-up 1 went on Saturday (Swati deleted it) and quiet follow-up 2 today.
+- Went wrong: the quiet follow-up chases any chat where the team has spoken and the other side wrote last more than 2 days ago. Wati holds only a sliver of his chat (the rest lives on the phone's Business App): a welcome, two of his pictures and our UPI payment QR. Claude's check saw "[image]" for the QR and was told only "the lead has been quiet", so it said send.
+- Rule: the quiet follow-up is only for a new enquiry that went quiet recently. Never chased: their last message older than 10 days, our last message a file or picture (QR, invoice, proposal), or money, a booking or finished work anywhere in the chat; such a person is marked and never checked again. Claude is told plainly to send only to a clear new lead and not when the chat is unclear (lib/quietrules.mjs). Each send is now logged by number.
+- Test: Gautam (L171)
+- Commit: pending

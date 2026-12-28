@@ -191,3 +191,4 @@ send_vendor_link, send_message, show_chat, pause_agent, resume_agent, answer_lea
 - The budget question is its own last message, after the intro video, never inside the booking confirmation; only the call's colour in our calendar shows the heat (HOT red, WARM orange, COLD grey) (L168).
 - Never write the budget or HOT/WARM/COLD into a calendar event's text: the lead receives that invite (L169).
 - A day and time the lead asked for (as Claude read it) is offered first or booked; a number in the same message counts; "noon" is 12:00; a question about the times is answered with times, never handed over on a "?" (L170).
+- The quiet follow-up goes only to a new enquiry that went quiet recently: never when their last message is over 10 days old, our last message is a picture or file, or the chat shows money, a booking or finished work (L171).

@@ -6,6 +6,7 @@ import { testAllows } from "../../lib/testmode.mjs";
 import { listContacts, saveContact } from "../../lib/contacts.mjs";
 import { incr } from "../../lib/metrics.mjs";
 import { nothingToChase } from "../../lib/nudge.mjs";
+import { quietSkip, QUIET_PURPOSE } from "../../lib/quietrules.mjs";
 import { sheetsClient, sheetReady, live } from "../../lib/sheet.mjs";
 
 // Daily at 11:00 IST (sends only 10:00-20:00 IST). Follows up with people a human has already spoken to who then
@@ -69,6 +70,8 @@ const runGated = async () => {
       chatMsgs = chat?.msgs;
       if (!chat) continue; // can't see the chat: don't guess
       if (nothingToChase(chat)) continue; // L143: our own message answered theirs; there is no question of ours waiting
+      const why = quietSkip(chatMsgs); // L171 (Gautam): never a past client, an old chat, or a chat ending in a picture we cannot read
+      if (why) { await saveContact(waId, { skip: true, skipWhy: `quiet follow-up: ${why}` }); console.log(`quiet follow-up ${waId}: not chased (${why})`); continue; }
       c = await saveContact(waId, {
         humanSpoke: c.humanSpoke || chat.teamSpoke,
         ...(chat.lastOutAt ? { lastOut: chat.lastOutAt } : {}),
@@ -79,12 +82,12 @@ const runGated = async () => {
     const n = c.followups || 0;
     try {
       // Claude reads the whole chat and the planned message before it goes (the one rule, lib/readgate.mjs). No chat read this run: nothing is sent.
-      const v = await contextCheck({ channel: "WhatsApp", to: waId, history: chatMsgs, planned: `Approved quiet follow-up template ${n + 1} of ${MAX_FOLLOWUPS} ("${templates[n]}"): a gentle check-in`, purpose: "the lead has been quiet; gentle follow-up outside the chat window" });
+      const v = await contextCheck({ channel: "WhatsApp", to: waId, history: chatMsgs, planned: `Approved quiet follow-up template ${n + 1} of ${MAX_FOLLOWUPS} ("${templates[n]}"): a gentle check-in`, purpose: QUIET_PURPOSE });
       if (!v.send) { console.log(`quiet follow-up ${waId}: Claude said not to send (${v.why})`); continue; }
       await saveContact(waId, { agentSent: Date.now() }); // so the Sent event isn't mistaken for a human
       await sendTemplateMessage(waId, templates[n], { first_name: (c.name || "there").split(" ")[0] }, "quiet-followup");
       await saveContact(waId, { followups: n + 1, lastOut: Date.now(), agentSent: Date.now(), followOpen: { at: Date.now(), kind: "quiet" } }); // their reply is ours to answer (L44)
-      await incr("quiet_followups_sent");
+      await incr("quiet_followups_sent"); console.log(`quiet follow-up ${waId}: sent ${templates[n]}`);
       sent++;
     } catch (e) {
       console.error(`quiet follow-up ${waId}:`, e.message);

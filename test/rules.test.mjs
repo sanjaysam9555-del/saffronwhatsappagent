@@ -4442,3 +4442,24 @@ test("Naman (L170): 'Monday at noon' is booked from his words; 'What time works 
   assert.notEqual(r2.kind, "escalate", "a question about the times is answered, never handed over on the '?' alone");
   assert.equal((await consultTurn(offered, "Do you also do mehendi decor?", deps)).kind, "escalate", "other questions still go to the team");
 });
+
+test("Gautam (L171): the quiet follow-up never goes to a past client, an old chat, or a chat ending in a picture", async () => {
+  const { quietSkip, QUIET_PURPOSE } = await import("../lib/quietrules.mjs");
+  const { isEligible } = await import("../netlify/functions/quiet-followup.mjs");
+  const now = Date.parse("2026-12-28T05:31:00Z");
+  const d = (s) => Date.parse(s);
+  const gautam = [
+    { from: "customer", text: "Calling", t: d("2026-12-10T15:32:00Z") },
+    { from: "us", text: "Hi Gautam!\n\nWelcome to Saffron Collective. 🌼\n\nHow can we help you?", t: d("2026-12-10T15:32:00Z") },
+    { from: "customer", text: "[image]", t: d("2026-12-10T15:35:00Z") },
+    { from: "customer", text: "[image]", t: d("2026-12-10T15:36:00Z") },
+    { from: "us", text: "[image]", t: d("2026-12-11T06:49:00Z") },
+  ];
+  assert.ok(isEligible({ humanSpoke: true, lastOut: d("2026-12-11T06:49:00Z"), lastIn: d("2026-12-10T15:36:00Z") }, now), "the old rule alone let him through");
+  assert.match(quietSkip(gautam, now), /over 10 days old/);
+  const recent = gautam.map((m) => ({ ...m, t: m.t + 16 * 86400000 }));
+  assert.match(quietSkip(recent, now), /picture we cannot read/);
+  assert.match(quietSkip([{ from: "customer", text: "Hi, need a quote", t: now - 3 * 86400000 }, { from: "us", text: "Here is our UPI for the advance", t: now - 2.5 * 86400000 }], now), /a client/);
+  assert.equal(quietSkip([{ from: "customer", text: "Do you plan weddings in Jaipur?", t: now - 3 * 86400000 }, { from: "us", text: "Yes, we do! When is the wedding?", t: now - 2.5 * 86400000 }], now), "", "a new enquiry that went quiet is still followed up");
+  assert.match(QUIET_PURPOSE, /Do NOT send to a past or current client/);
+});
