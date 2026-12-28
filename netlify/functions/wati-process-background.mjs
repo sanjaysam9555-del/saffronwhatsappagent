@@ -23,7 +23,7 @@ import { lookupContact } from "../../lib/planning-studio.mjs";
 import { allow } from "../../lib/state.mjs";
 import { sentByAgent, noteAgentSend } from "../../lib/contacts.mjs";
 import { getContact, saveContact, AGENT_ECHO_MS } from "../../lib/contacts.mjs";
-import { holdContact } from "../../lib/qualify.mjs";
+import { holdContact, CALL_INVITE } from "../../lib/qualify.mjs";
 import { introReply } from "../../lib/rules.mjs";
 import { isRepeatOut, isNearRepeat, oneEmoji, paragraphs, askedUs, continuesQuestion, missingDetails } from "../../lib/understand.mjs";
 import { checkOutgoing, questionAlreadyOpen } from "../../lib/guard.mjs";
@@ -610,6 +610,15 @@ const runGated = async (req) => {
             }
           } catch (e) { console.error("call times at Claude's choice failed:", e.message); }
           await toHuman("call-time-request", true); return ok(); // no times could be read: a person calls them, and no other question is asked
+        }
+        if (g.callAsk) { // L172: they asked to talk: the call invite goes now (video or phone?), never a handover
+          const nq = { ...q, stage: "call", asked: null, greeted: true, notes: [q.notes, "Asked to talk before the details were in"].filter(Boolean).join(" / ").slice(0, 400) };
+          await saveContact(waId, { q: nq });
+          await saveLead(waId, name, nq, { notes: nq.notes, country: countryOf(waId).name });
+          if (gateAnswer && !gateSent) await agentSend(gateAnswer);
+          await agentSend(CALL_INVITE);
+          await incr("calls_requested");
+          return ok();
         }
       }
       const asking = q.stage === "new" || q.stage === "asking";

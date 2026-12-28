@@ -15,7 +15,7 @@ import { numberFromChat, extractPhone } from "../../lib/phone.mjs";
 import { brainMode, brainTurn } from "../../lib/brain.mjs";
 import { getOffer } from "../../lib/offer.mjs";
 import { leadGate } from "../../lib/decide.mjs";
-import { UNDECIDED, normalizeRequirement } from "../../lib/qualify.mjs";
+import { UNDECIDED, normalizeRequirement, CALL_INVITE } from "../../lib/qualify.mjs";
 import { claimOnce, sendKey } from "../../lib/state.mjs";
 import { sendTemplateMessage } from "../../lib/wati.mjs";
 import { callBookedParams } from "../../lib/leadfields.mjs";
@@ -660,6 +660,15 @@ const runGated = async (req) => {
           }
         } catch (e) { console.error("call times at Claude's choice failed:", e.message); }
         await toHuman("call-time-request", true); return ok();
+      }
+      if (g.callAsk) { // L172: they asked to talk: the call invite goes now (video or phone?), never a handover
+        const nq = { ...q, stage: "call", asked: null, greeted: true, notes: [q.notes, "Asked to talk before the details were in"].filter(Boolean).join(" / ").slice(0, 400) };
+        await saveIg(sid, { q: nq });
+        await upsertInstagramLead(sid, name || label, nq, { notes: nq.notes, lastMsg: text.slice(0, 200) });
+        if (gateAnswer && !gateSent) await send(gateAnswer);
+        await send(CALL_INVITE);
+        await incr("calls_requested");
+        return ok();
       }
     }
     const asking = q.stage === "new" || q.stage === "asking";

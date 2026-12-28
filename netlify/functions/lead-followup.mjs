@@ -146,6 +146,7 @@ const runGated = async () => {
     if (action === "SEND_IG" && hasMc) { // the Instagram chat may already be with the team or stopped
       let st = null; try { st = await getIg(mcId); } catch (e) { console.warn("instagram state:", e.message); }
       if (st && (st.esc || st.dnc || st.kind === "vendor" || st.q?.stage === "paused" || st.q?.closed)) { console.log(`row ${sheetRow}: Instagram chat is with the team, no nudge`); mark("IG_WITH_TEAM"); continue; }
+      if (st && (st.igNudges || 0) >= 1) { console.log(`row ${sheetRow}: Instagram already nudged once, no second nudge`); continue; } // L172 (Dimppy): one nudge per lead, whichever job sends it
       if (!(await allow(`precheck:ig:${mcId}`, 2 * H))) continue;
       const v = await contextCheck({ channel: "Instagram", to: mcId, history: await getIgHistory(mcId).catch(() => null), planned: igNudgeText(row, a), purpose: "scheduled Instagram check-in to a lead who went quiet part-way through the questions", state: st?.q ? `stage ${st.q.stage}` : "" });
       if (!v.send) { console.log(`row ${sheetRow}: Claude said not to nudge on Instagram (${v.why})`); continue; }
@@ -168,6 +169,7 @@ const runGated = async () => {
         () => saveContact(a.waId, { q: waStateAfterFinish(newState, f, a.missing), name: row[COL.name] }));
     } else if (action === "SEND_IG") {
       try {
+        await saveIg(mcId, { igNudges: 1, nudgedAt: Date.now() }); // L172: the one nudge is taken, before the send (ig-nudge checks the same mark)
         await sendInstagramText(mcId, igNudgeText(row, a));
         if (isLive) {
           await setFlag(`ig-nudged:${key}`); await incr("ig_nudges_sent");

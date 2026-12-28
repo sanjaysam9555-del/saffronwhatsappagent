@@ -4463,3 +4463,20 @@ test("Gautam (L171): the quiet follow-up never goes to a past client, an old cha
   assert.equal(quietSkip([{ from: "customer", text: "Do you plan weddings in Jaipur?", t: now - 3 * 86400000 }, { from: "us", text: "Yes, we do! When is the wedding?", t: now - 2.5 * 86400000 }], now), "", "a new enquiry that went quiet is still followed up");
   assert.match(QUIET_PURPOSE, /Do NOT send to a past or current client/);
 });
+
+test("Dimppy (L172): 'a good time to connect' gets the call invite, not the team; one Instagram nudge per lead across both jobs", async () => {
+  const { leadGate } = await import("../lib/decide.mjs");
+  const fs = await import("node:fs");
+  const d = { read: "Dimppy asks for help finding a good time to connect.", known: {}, call: "asked", call_kind: "", actions: [{ do: "offer_call" }] };
+  const g = await leadGate({ channel: "Instagram", name: "Dimppy", text: "Can you help me with a good time to connect", history: [{ from: "customer", text: "I am getting married." }, { from: "customer", text: "Can you help me with a good time to connect" }], q: { stage: "asking", lang: "en", fields: { occasion: "wedding" }, notes: "" }, decideFn: async () => d });
+  assert.equal(g.kind, "proceed"); assert.equal(g.callAsk, true);
+  for (const f of ["ig-process-background", "wati-process-background"]) {
+    const src = fs.readFileSync(new URL(`../netlify/functions/${f}.mjs`, import.meta.url), "utf8");
+    assert.match(src, /if \(g\.callAsk\) \{[\s\S]{0,700}CALL_INVITE[\s\S]{0,80}return ok\(\);/, `${f}: the call invite goes out and nothing else`);
+  }
+  const lf = fs.readFileSync(new URL("../netlify/functions/lead-followup.mjs", import.meta.url), "utf8");
+  assert.match(lf, /st\.igNudges \|\| 0\) >= 1/, "the sheet job skips a lead already nudged");
+  assert.match(lf, /saveIg\(mcId, \{ igNudges: 1/, "and marks its own nudge for ig-nudge to see");
+  const { igNudgeSkip } = await import("../lib/ignudge.mjs");
+  assert.equal(igNudgeSkip({ igNudges: 1, q: { stage: "asking" }, lastIn: 1, lastOut: 2 }, 10 ** 13, 12), "already nudged");
+});

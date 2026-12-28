@@ -1415,3 +1415,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: the quiet follow-up is only for a new enquiry that went quiet recently. Never chased: their last message older than 10 days, our last message a file or picture (QR, invoice, proposal), or money, a booking or finished work anywhere in the chat; such a person is marked and never checked again. Claude is told plainly to send only to a clear new lead and not when the chat is unclear (lib/quietrules.mjs). Each send is now logged by number.
 - Test: Gautam (L171)
 - Commit: c688f8c
+
+## L172 Two nudges in a row, then "a good time to connect" was handed to the team (Dimppy)
+- Date: 2026-12-28
+- Chat: Instagram, Dimppy Salve: after our date question she got two check-ins back to back ("Congratulations again…" and "Just a gentle note…"). Then "Can you help me with a good time to connect" got "A member of our team will personally get back to you shortly".
+- Went wrong: (1) the new Instagram nudge (L164) and the older sheet job (lead-followup, Instagram check-in after 12 hours) each sent one; neither knew of the other. In the review I had said Instagram had no nudge, and missed the older job. (2) Claude read her right and chose to offer the call, but while details were being collected that choice reached the details flow, which handed her question to the team.
+- Rule: one Instagram nudge per lead, whichever job sends it (both mark and check igNudges). When Claude chooses to offer the call while details are being collected, the call invite goes out now ("Google Meet or a phone call?") and the call step takes it from there, on both channels.
+- Test: Dimppy (L172)
+- Commit: pending
