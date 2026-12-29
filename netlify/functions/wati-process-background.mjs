@@ -590,7 +590,8 @@ const runGated = async (req) => {
         if (g.kind === "send") { await saveContact(waId, { q: g.q }); await agentSend(g.text); if (g.team) await (g.soft ? softTeam(g.reason) : toHuman(g.reason, false)); return ok(); }
         for (const k of g.undecided || []) if (!q.fields[k]) q = { ...q, fields: { ...q.fields, [k]: UNDECIDED } }; // "I am not sure": their answer, never asked again
         // What Claude read as already answered fills the flow's empty details, so a question is never asked twice (Arpit, "All", L154).
-        for (const [k, v] of Object.entries(g.known || {})) if (!q.fields[k]) q = { ...q, fields: { ...q.fields, [k]: k === "requirement" ? normalizeRequirement(v) : v } };
+        for (const [k, v] of Object.entries(g.known || {})) if (k !== "email" && !q.fields[k]) q = { ...q, fields: { ...q.fields, [k]: k === "requirement" ? normalizeRequirement(v) : v } };
+        if (g.known?.email && !q.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(g.known.email)) q = { ...q, email: g.known.email.trim().toLowerCase() }; // L175 (Ayush): an email instead of a number is a way to reach them; the call invite goes there
         if (g.availability) await softTeam("date-availability"); // they asked whether we are free on their dates: a person checks the calendar; the chat stays open (L156)
         if (g.pre) await agentSend(g.pre); // in the call step their question is answered first; the booking code below then carries out what Claude chose
         gateAnswer = g.answer || ""; gateWhen = g.when || "";

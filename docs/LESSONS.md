@@ -1439,3 +1439,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: every call to Claude starts with today's date and time in India, and in December names the coming year (lib/today.mjs, installed for every Claude call).
 - Test: Georgia Weddings (L174)
 - Commit: 4cdb835
+
+## L175 An email instead of a number ended the chat; "info@our website"; advice handed over instead of a call (Ayush)
+- Date: 2026-12-29
+- Chat: Instagram, @ayush16pandey: asked for his number, he wrote "Pls share it on my mail id ayush.ayolls@gmail.com". We replied "our team will write to you there… by email at info@our website (link in our bio)" and stopped asking anything. Then "I wish to get expert recommendation on comparison between destination and wedding at my own place… approx budget… with image based examples" was handed to the team with a promise to email him. The team then sent him the booking link by hand.
+- Went wrong: (1) Claude read the email as "no call, continue in chat" and closed the details flow; (2) L167's link rule rewrote our own email address info@saffroncollective.in; (3) advice that only the Founders can give on a call went to the team with an email promise.
+- Rule: an email given instead of a number is a way to reach them (saved, the invite goes there), and the chat carries on (next detail or the call). continue_in_chat only when they say no to a call. Advice they want from us (comparisons, pros and cons, budgets, ideas, examples) gets the call offer, never a handover or an email promise. Our email address is never touched by the link rule.
+- Test: Ayush (L175)
+- Commit: pending

@@ -636,7 +636,8 @@ const runGated = async (req) => {
       if (g.kind === "send") { await saveIg(sid, { q: g.q }); await send(g.text); if (g.team) await (g.soft ? softTeam(g.reason, g.q) : toHuman(g.reason, false)); return ok(); }
       for (const k of g.undecided || []) if (!q.fields[k]) q = { ...q, fields: { ...q.fields, [k]: UNDECIDED } };
       // What Claude read as already answered fills the flow's empty details, so a question is never asked twice (Arpit, "All", L154).
-      for (const [k, v] of Object.entries(g.known || {})) if (!q.fields[k]) q = { ...q, fields: { ...q.fields, [k]: k === "requirement" ? normalizeRequirement(v) : v } };
+      for (const [k, v] of Object.entries(g.known || {})) if (k !== "email" && !q.fields[k]) q = { ...q, fields: { ...q.fields, [k]: k === "requirement" ? normalizeRequirement(v) : v } };
+      if (g.known?.email && !q.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(g.known.email)) q = { ...q, email: g.known.email.trim().toLowerCase() }; // L175 (Ayush): an email instead of a number is a way to reach them; the call invite goes there
       if (g.availability) await softTeam("date-availability", null); // they asked whether we are free on their dates: a person checks the calendar; the chat stays open (L156)
       if (g.pre) await send(g.pre);
       gateAnswer = g.answer || ""; gateWhen = g.when || "";

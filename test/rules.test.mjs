@@ -4137,7 +4137,7 @@ test("Arpit (L154): what Claude read as answered fills the flow, so 'All' brings
   assert.equal(alone.q.fields.requirement, "Planning + Decoration");
   for (const f of ["ig-process-background.mjs", "wati-process-background.mjs"]) {
     const src = readFileSync(new URL(`../netlify/functions/${f}`, import.meta.url), "utf8");
-    assert.match(src, /for \(const \[k, v\] of Object\.entries\(g\.known \|\| \{\}\)\) if \(!q\.fields\[k\]\)/, `${f}: Claude's reading fills the empty details`);
+    assert.match(src, /for \(const \[k, v\] of Object\.entries\(g\.known \|\| \{\}\)\) if \(k !== "email" && !q\.fields\[k\]\)/, `${f}: Claude's reading fills the empty details`);
   }
 });
 
@@ -4510,4 +4510,21 @@ test("Georgia Weddings (L174): every call to Claude is told today's date; in Dec
   assert.match(sent.system, /^Today is /, "the date is added on the way out, for every Claude call");
   const fs = await import("node:fs");
   for (const f of ["claude", "brain", "decide", "operator", "playbook", "readgate"]) assert.match(fs.readFileSync(new URL(`../lib/${f}.mjs`, import.meta.url), "utf8"), /^import "\.\/today\.mjs";/, f);
+});
+
+test("Ayush (L175): an email instead of a number keeps the chat going; advice goes to the call; our email address stays whole", async () => {
+  const { igNoLinks } = await import("../lib/priceimage.mjs");
+  const { leadGate, decideSystem } = await import("../lib/decide.mjs");
+  const out = igNoLinks("You are also welcome to write to us at info@saffroncollective.in whenever you like 🌼", "Pls share it on my mail id");
+  assert.match(out, /info@saffroncollective\.in/, "never 'info@our website'");
+  assert.doesNotMatch(out, /our website/);
+  assert.match(igNoLinks("see saffroncollective.in/pricing", ""), /our website, under Pricing/, "links are still left out");
+  const sys = decideSystem(null);
+  assert.match(sys, /email given instead of the mobile number .* NOT a "no" to a call/);
+  assert.match(sys, /Advice they want from us .* offer_call .* Never hand_to_team for it and never promise to email it/);
+  const g = await leadGate({ channel: "Instagram", text: "Pls share it on my mail id\nayush.ayolls@gmail.com", history: [{ from: "customer", text: "Pls share it on my mail id\nayush.ayolls@gmail.com" }], q: { stage: "asking", lang: "en", fields: { occasion: "wedding", date: "end of 2027" }, notes: "" },
+    decideFn: async () => ({ read: "They gave an email instead of a number.", known: { email: "ayush.ayolls@gmail.com" }, call: "not_raised", actions: [{ do: "ask_next", field: "location" }] }) });
+  assert.equal(g.known.email, "ayush.ayolls@gmail.com");
+  const fs = await import("node:fs");
+  for (const f of ["ig-process-background", "wati-process-background"]) assert.match(fs.readFileSync(new URL(`../netlify/functions/${f}.mjs`, import.meta.url), "utf8"), /if \(g\.known\?\.email && !q\.email/, f);
 });

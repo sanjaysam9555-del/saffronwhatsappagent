@@ -195,3 +195,4 @@ send_vendor_link, send_message, show_chat, pause_agent, resume_agent, answer_lea
 - One Instagram nudge per lead, whichever job sends it; a lead asking to talk gets open times at once and is booked, never the team (L172, L173).
 - On Instagram a Google Meet call is booked without a number; the confirmation then asks once for the mobile number (L173).
 - Every Claude call is told today's date and time in India (and, in December, the coming year) (L174).
+- An email given instead of a number is a way to reach them, not a no to a call: save it and carry on; advice they want from us gets the call offer, never a handover or an email promise; our email address is never rewritten (L175).
