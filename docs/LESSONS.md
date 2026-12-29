@@ -1446,4 +1446,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: (1) Claude read the email as "no call, continue in chat" and closed the details flow; (2) L167's link rule rewrote our own email address info@saffroncollective.in; (3) advice that only the Founders can give on a call went to the team with an email promise.
 - Rule: an email given instead of a number is a way to reach them (saved, the invite goes there), and the chat carries on (next detail or the call). continue_in_chat only when they say no to a call. Advice they want from us (comparisons, pros and cons, budgets, ideas, examples) gets the call offer, never a handover or an email promise. Our email address is never touched by the link rule.
 - Test: Ayush (L175)
-- Commit: pending
+- Commit: c1ce0ef
