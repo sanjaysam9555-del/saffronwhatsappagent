@@ -4528,3 +4528,17 @@ test("Ayush (L175): an email instead of a number keeps the chat going; advice go
   const fs = await import("node:fs");
   for (const f of ["ig-process-background", "wati-process-background"]) assert.match(fs.readFileSync(new URL(`../netlify/functions/${f}.mjs`, import.meta.url), "utf8"), /if \(g\.known\?\.email && !q\.email/, f);
 });
+
+test("Office location (L176): on WhatsApp our own number is never offered as somewhere else to go", async () => {
+  const { onOurWhatsApp } = await import("../lib/facts.mjs");
+  const sent = "Our office is in Gurugram, on Golf Course Extension Road.\n\nOur team can share the exact pin location if you call or message on +91 7814152904 🌼";
+  const out = onOurWhatsApp(sent);
+  assert.doesNotMatch(out, /7814152904/);
+  assert.match(out, /if you call us on this same number/);
+  assert.match(onOurWhatsApp("WhatsApp us on 7814152904"), /message us right here/);
+  assert.match(onOurWhatsApp("Please message us at +91-7814152904."), /message us right here/);
+  const fs = await import("node:fs");
+  assert.match(fs.readFileSync(new URL("../netlify/functions/wati-process-background.mjs", import.meta.url), "utf8"), /msg = paragraphs\(oneEmoji\(onOurWhatsApp\(msg\)\)\)/, "every WhatsApp send passes through it");
+  const { decideSystem } = await import("../lib/decide.mjs");
+  assert.match(decideSystem(null), /On WhatsApp the lead is ALREADY writing to this number/);
+});

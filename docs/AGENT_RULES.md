@@ -196,3 +196,4 @@ send_vendor_link, send_message, show_chat, pause_agent, resume_agent, answer_lea
 - On Instagram a Google Meet call is booked without a number; the confirmation then asks once for the mobile number (L173).
 - Every Claude call is told today's date and time in India (and, in December, the coming year) (L174).
 - An email given instead of a number is a way to reach them, not a no to a call: save it and carry on; advice they want from us gets the call offer, never a handover or an email promise; our email address is never rewritten (L175).
+- On WhatsApp never point the lead to +91 7814152904: they are already writing to it ("message us right here", "call us on this same number") (L176).

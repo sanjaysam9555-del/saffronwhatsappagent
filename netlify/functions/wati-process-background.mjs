@@ -1,3 +1,4 @@
+import { onOurWhatsApp } from "../../lib/facts.mjs";
 import { moneyWordsFirst } from "../../lib/decide.mjs";
 import { noteBudget, askBudgetAfter, budgetLine, HEAT_COLOR } from "../../lib/budget.mjs";
 import { setEventBudget } from "../../lib/calendar.mjs";
@@ -175,7 +176,7 @@ const runGated = async (req) => {
   // Never say the same thing twice in a row: a repeated message means the agent has not understood, so a person takes over instead.
   let stopping = false;
   const agentSend = async (msg, { repeatOk = false, near = false } = {}) => {
-    msg = paragraphs(oneEmoji(msg));
+    msg = paragraphs(oneEmoji(onOurWhatsApp(msg))); // L176: never point a WhatsApp lead to the number they are already writing to
     if (!stopping) { // the last check: the same types of mistake Swati has already reported (lib/guard.mjs, docs/LESSONS.md)
       const prev0 = await getContact(waId);
       const g = checkOutgoing({ msg, lastIn: text, prev: prev0, repeatOk });

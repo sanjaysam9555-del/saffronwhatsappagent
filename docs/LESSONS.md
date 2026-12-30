@@ -1447,3 +1447,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: an email given instead of a number is a way to reach them (saved, the invite goes there), and the chat carries on (next detail or the call). continue_in_chat only when they say no to a call. Advice they want from us (comparisons, pros and cons, budgets, ideas, examples) gets the call offer, never a handover or an email promise. Our email address is never touched by the link rule.
 - Test: Ayush (L175)
 - Commit: c1ce0ef
+
+## L176 Told to "call or message on +91 7814152904" inside the chat with +91 7814152904 (+91 93119 63036)
+- Date: 2026-12-30
+- Chat: WhatsApp, +91 93119 63036 (a vendor who had been sent the vendor profile link): "Where is your office situated? Could you help me with a location?" We answered "Our office is in Gurugram, on Golf Course Extension Road. Our team can share the exact pin location if you call or message on +91 7814152904".
+- Went wrong: Claude was given our team number as a fact with no word that the WhatsApp chat IS that number, so it sent him to the chat he was already in.
+- Rule: on WhatsApp our own number is never offered as somewhere else to go: every WhatsApp send turns "message/WhatsApp us on it" into "message us right here" and "call (or message) on it" into "call us on this same number" (onOurWhatsApp in lib/facts.mjs); Claude is told the lead is already writing to that number. Instagram keeps the number.
+- Test: Office location (L176)
+- Commit: pending
