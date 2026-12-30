@@ -1454,4 +1454,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: Claude was given our team number as a fact with no word that the WhatsApp chat IS that number, so it sent him to the chat he was already in.
 - Rule: on WhatsApp our own number is never offered as somewhere else to go: every WhatsApp send turns "message/WhatsApp us on it" into "message us right here" and "call (or message) on it" into "call us on this same number" (onOurWhatsApp in lib/facts.mjs); Claude is told the lead is already writing to that number. Instagram keeps the number.
 - Test: Office location (L176)
-- Commit: pending
+- Commit: 9bbd36c
