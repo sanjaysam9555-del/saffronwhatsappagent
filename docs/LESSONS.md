@@ -1462,4 +1462,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: the agent's facts held only the road. The full address is on every client agreement: 3rd Floor, Landmark Cyber Park, Sector 67, Gurugram, Haryana.
 - Rule: asked where we are, the agent sends the full address and a map link as fixed text (share_address in lib/decide.mjs; OFFICE_ADDRESS and OFFICE_MAP in lib/facts.mjs). Never only the road, never "call us for the location".
 - Test: Office address (L177)
-- Commit: pending
+- Commit: a4f0d11
