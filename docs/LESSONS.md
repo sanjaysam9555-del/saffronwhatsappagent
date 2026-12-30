@@ -1455,3 +1455,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: on WhatsApp our own number is never offered as somewhere else to go: every WhatsApp send turns "message/WhatsApp us on it" into "message us right here" and "call (or message) on it" into "call us on this same number" (onOurWhatsApp in lib/facts.mjs); Claude is told the lead is already writing to that number. Instagram keeps the number.
 - Test: Office location (L176)
 - Commit: 9bbd36c
+
+## L177 The agent did not know our address (Swati, on +91 93119 63036)
+- Date: 2026-12-30
+- Chat: WhatsApp, +91 93119 63036: "Where is your office situated? Could you help me with a location?" got only "Gurugram, on Golf Course Extension Road" and an offer of the pin if he called. Swati: "don't you have the address?"
+- Went wrong: the agent's facts held only the road. The full address is on every client agreement: 3rd Floor, Landmark Cyber Park, Sector 67, Gurugram, Haryana.
+- Rule: asked where we are, the agent sends the full address and a map link as fixed text (share_address in lib/decide.mjs; OFFICE_ADDRESS and OFFICE_MAP in lib/facts.mjs). Never only the road, never "call us for the location".
+- Test: Office address (L177)
+- Commit: pending

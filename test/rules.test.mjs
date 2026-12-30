@@ -4542,3 +4542,16 @@ test("Office location (L176): on WhatsApp our own number is never offered as som
   const { decideSystem } = await import("../lib/decide.mjs");
   assert.match(decideSystem(null), /On WhatsApp the lead is ALREADY writing to this number/);
 });
+
+test("Office address (L177): the agent knows our full address and map link and gives them when asked", async () => {
+  const { OFFICE_ADDRESS, OFFICE_MAP } = await import("../lib/facts.mjs");
+  const { decideSystem } = await import("../lib/decide.mjs");
+  assert.equal(OFFICE_ADDRESS, "3rd Floor, Landmark Cyber Park, Sector 67, Gurugram, Haryana");
+  assert.match(decideSystem(null), /Office: 3rd Floor, Landmark Cyber Park, Sector 67, Gurugram, Haryana\. Asked where we are: share_address/);
+  const { render, addressAnswer } = await import("../lib/decide.mjs");
+  const out = render({ known: {} }, { actions: [{ do: "share_address" }] }, { text: "Where is your office situated? Could you help me with a location?" });
+  assert.equal(out.text.trim(), addressAnswer());
+  assert.match(out.text, /^Our office is at 3rd Floor, Landmark Cyber Park, Sector 67, Gurugram, Haryana\.\n\nHere it is on the map: https:\/\/maps\.google\.com/);
+  assert.match(decideSystem(null), /never only the road, never "call us for the location"/);
+  assert.match(OFFICE_MAP, /^https:\/\/maps\.google\.com\/\?q=Landmark\+Cyber\+Park\+Sector\+67\+Gurugram$/);
+});
