@@ -485,7 +485,7 @@ const runGated = async (req) => {
         const g = await leadGate({ channel: "WhatsApp", name: who, text, q: c.q, offer: await getOffer(), history: markSenders((await getRecentMessages(waId, 30)) || [], c.sentLog || []) });
         console.log(`decide: wa ${waId} [done] ${g.kind}${g.chose ? ` (${g.chose})` : ""}${g.why ? ` [${g.why}]` : ""}: ${g.read || ""}${g.notes?.length ? ` | refused: ${g.notes.join("; ")}` : ""}`);
         await incr(`decide_${g.kind}`);
-        if (g.kind === "quiet") return ok("quiet");
+        if (g.kind === "quiet") { await saveContact(waId, { quietFor: Date.now() }); return ok("quiet"); } // L182: the silence was chosen; the supervisor leaves it
         if (g.kind === "team") { if (g.q) await saveContact(waId, { q: g.q }); await (g.soft ? softTeam(g.reason) : toHuman(g.reason, false)); return ok(); }
         if (g.kind === "send") { await saveContact(waId, { q: g.q }); await agentSend(g.text); if (g.team) await (g.soft ? softTeam(g.reason) : toHuman(g.reason, false)); return ok(); }
         if (g.pre) await agentSend(g.pre);
@@ -586,7 +586,7 @@ const runGated = async (req) => {
           history: markSenders((await getRecentMessages(waId, 30)) || [], c.sentLog || []) });
         console.log(`decide: wa ${waId} [${q.stage}] ${g.kind}${g.chose ? ` (${g.chose})` : ""}${g.why ? ` [${g.why}]` : ""}: ${g.read || ""}${g.notes?.length ? ` | refused: ${g.notes.join("; ")}` : ""}`);
         await incr(`decide_${g.kind}`);
-        if (g.kind === "quiet") return ok("quiet");
+        if (g.kind === "quiet") { await saveContact(waId, { quietFor: Date.now() }); return ok("quiet"); } // L182: the silence was chosen; the supervisor leaves it
         if (g.kind === "team") { if (g.q) await saveContact(waId, { q: g.q }); await (g.soft ? softTeam(g.reason) : toHuman(g.reason, false)); return ok(); }
         if (g.kind === "send") { await saveContact(waId, { q: g.q }); await agentSend(g.text); if (g.team) await (g.soft ? softTeam(g.reason) : toHuman(g.reason, false)); return ok(); }
         for (const k of g.undecided || []) if (!q.fields[k]) q = { ...q, fields: { ...q.fields, [k]: UNDECIDED } }; // "I am not sure": their answer, never asked again

@@ -4620,3 +4620,13 @@ test("Priyanka (L181): after a message the owner sent, no follow-up job chases t
   assert.match(mcp, /saveContact\(f\.id, \{ ownerSentAt: Date\.now\(\) \}\)/); assert.match(mcp, /saveIg\(f\.id, \{ ownerSentAt: Date\.now\(\) \}\)/);
   assert.match(fs.readFileSync(new URL("../netlify/functions/lead-followup.mjs", import.meta.url), "utf8"), /ownerSpokeLast\(st\)/);
 });
+
+test("Mahender (L182): a silence the agent chose (😍 on our status) is never undone by the supervisor", async () => {
+  const { needsReview } = await import("../lib/supervisor.mjs");
+  const now = Date.parse("2027-01-01T10:05:00Z"), lastIn = Date.parse("2027-01-01T08:50:46Z");
+  assert.equal(needsReview({ lastIn }, now), true, "the old rule picked him");
+  assert.equal(needsReview({ lastIn, quietFor: lastIn + 11_000 }, now), false);
+  assert.equal(needsReview({ lastIn: lastIn + 3600_000, quietFor: lastIn + 11_000 }, now + 3600_000), true, "a new message from him is looked at again");
+  const fs = await import("node:fs");
+  assert.equal((fs.readFileSync(new URL("../netlify/functions/wati-process-background.mjs", import.meta.url), "utf8").match(/quietFor: Date\.now\(\)/g) || []).length, 2, "both quiet paths record it");
+});

@@ -1495,3 +1495,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: a message the owner sent or approved (send_message) is the last word in that chat. No follow-up job (Instagram nudge, sheet follow-up, WhatsApp nudge, quiet follow-up) writes after it; only the lead writing again opens the chat (ownerSentAt, lib/ownerlast.mjs).
 - Test: Priyanka (L181)
 - Commit: 0ea00b5
+
+## L182 A 😍 on our New Year status got "How can we help you today?" an hour later (Mahender, caterer)
+- Date: 2027-01-01
+- Chat: WhatsApp, +91 98736 71624 (Mahender, a caterer we know; chat from October): he reacted to our "Happy New Year 2027" status with 😍. The agent read it and chose silence (decide: stay_quiet). At 15:35 the hourly supervisor saw "he wrote last, no answer for 20 minutes" and sent "Hello Mahender, thank you for reaching out to Saffron Collective 🌼 How can we help you today?".
+- Went wrong: the supervisor could not tell a silence the agent chose after reading from a message nobody had seen.
+- Rule: when the agent reads a message and chooses silence, that is recorded (quietFor) and the supervisor never answers it; a new message from them is looked at again as usual.
+- Test: Mahender (L182)
+- Commit: pending
