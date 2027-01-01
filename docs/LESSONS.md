@@ -1503,3 +1503,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: when the agent reads a message and chooses silence, that is recorded (quietFor) and the supervisor never answers it; a new message from them is looked at again as usual.
 - Test: Mahender (L182)
 - Commit: 1d4162b
+
+## L183 "Can you share some inspiration?" got a bare list of call times (Gurpreet)
+- Date: 2027-01-01
+- Chat: Instagram, @iamuskan_29 (Gurpreet Kaur): "Can you share some inspiration?" and "Probably in the month of September". She got only "Here are a few available slots… 1. Fri… 2. Sat… 3. Sun…". Swati unsent it.
+- Went wrong: two of my own changes stacked: L175 told Claude advice means "offer the call", and L173 made an offered call mid-details send times at once (and the times step drops Claude's words). Her question went unanswered, September was not acknowledged, the details (city, guests, requirement, number) were skipped. Swati: we also need to know what kind of inspiration or advice they want, before the details and the call, so the Founders can prepare or decide whether to go ahead.
+- Rule: advice, ideas or inspiration with no specifics gets one question first, what exactly (ask_interest, Claude's words, one question only); the answer is kept (known.interest) and shown on the calendar invite ("Wants help with") and the sheet notes; then the details are asked; the call comes once the details are in. Open times go out at once only when the lead asked to talk (Claude read call "wanted").
+- Test: Gurpreet (L183)
+- Commit: pending

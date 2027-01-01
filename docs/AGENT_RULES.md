@@ -203,3 +203,4 @@ send_vendor_link, send_message, show_chat, pause_agent, resume_agent, answer_lea
 - A reply to the call times we offered is never left unanswered ("1st works" books option 1); an Instagram nudge is claimed once per lead per quiet spell, read fresh (L180).
 - A message the owner sent or approved is the last word: no follow-up job writes after it until the lead writes again (L181).
 - A silence the agent chose after reading (an emoji, a status reaction) is final: the supervisor never answers it (L182).
+- Advice or inspiration without specifics: first ask what exactly (kept as "Wants help with" on the invite and sheet), then the details, then the call; times at once only when they asked to talk (L183).

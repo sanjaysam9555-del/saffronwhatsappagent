@@ -4467,7 +4467,7 @@ test("Gautam (L171): the quiet follow-up never goes to a past client, an old cha
 test("Dimppy (L172): 'a good time to connect' gets the call invite, not the team; one Instagram nudge per lead across both jobs", async () => {
   const { leadGate } = await import("../lib/decide.mjs");
   const fs = await import("node:fs");
-  const d = { read: "Dimppy asks for help finding a good time to connect.", known: {}, call: "asked", call_kind: "", actions: [{ do: "offer_call" }] };
+  const d = { read: "Dimppy asks for help finding a good time to connect.", known: {}, call: "wanted", call_kind: "", actions: [{ do: "offer_call" }] };
   const g = await leadGate({ channel: "Instagram", name: "Dimppy", text: "Can you help me with a good time to connect", history: [{ from: "customer", text: "I am getting married." }, { from: "customer", text: "Can you help me with a good time to connect" }], q: { stage: "asking", lang: "en", fields: { occasion: "wedding" }, notes: "" }, decideFn: async () => d });
   assert.equal(g.kind, "proceed"); assert.equal(g.callAsk, true);
   for (const f of ["ig-process-background", "wati-process-background"]) {
@@ -4521,7 +4521,7 @@ test("Ayush (L175): an email instead of a number keeps the chat going; advice go
   assert.match(igNoLinks("see saffroncollective.in/pricing", ""), /our website, under Pricing/, "links are still left out");
   const sys = decideSystem(null);
   assert.match(sys, /email given instead of the mobile number .* NOT a "no" to a call/);
-  assert.match(sys, /Advice they want from us .* offer_call .* Never hand_to_team for it and never promise to email it/);
+  assert.match(sys, /Advice, ideas or inspiration they want from us .* Never hand_to_team for it, never promise to email it/); // L183 asks what exactly first
   const g = await leadGate({ channel: "Instagram", text: "Pls share it on my mail id\nayush.ayolls@gmail.com", history: [{ from: "customer", text: "Pls share it on my mail id\nayush.ayolls@gmail.com" }], q: { stage: "asking", lang: "en", fields: { occasion: "wedding", date: "end of 2027" }, notes: "" },
     decideFn: async () => ({ read: "They gave an email instead of a number.", known: { email: "ayush.ayolls@gmail.com" }, call: "not_raised", actions: [{ do: "ask_next", field: "location" }] }) });
   assert.equal(g.known.email, "ayush.ayolls@gmail.com");
@@ -4629,4 +4629,26 @@ test("Mahender (L182): a silence the agent chose (😍 on our status) is never u
   assert.equal(needsReview({ lastIn: lastIn + 3600_000, quietFor: lastIn + 11_000 }, now + 3600_000), true, "a new message from him is looked at again");
   const fs = await import("node:fs");
   assert.equal((fs.readFileSync(new URL("../netlify/functions/wati-process-background.mjs", import.meta.url), "utf8").match(/quietFor: Date\.now\(\)/g) || []).length, 2, "both quiet paths record it");
+});
+
+test("Gurpreet (L183): 'share some inspiration' gets 'what exactly?' first, then the details; no call times before", async () => {
+  const { leadGate, decideSystem, settle } = await import("../lib/decide.mjs");
+  const { detailsText } = await import("../lib/consult.mjs");
+  const hist = [{ from: "customer", text: "I am getting married." }, { from: "customer", text: "Can you share some inspiration?" }, { from: "customer", text: "Probably in the month of September" }];
+  const q = { stage: "asking", fields: { occasion: "wedding" }, notes: "" };
+  const g = await leadGate({ channel: "Instagram", name: "Gurpreet", text: "Can you share some inspiration?\nProbably in the month of September", history: hist, q,
+    decideFn: async () => ({ read: "September wedding; asks for inspiration.", known: { occasion: "wedding", date: "September" }, call: "not_raised", actions: [{ do: "ask_interest", words: "September, lovely! 🌼 We would be happy to share inspiration. What kind are you looking for, décor, themes, venues, outfits, or something else?" }, { do: "ask_next", field: "location" }] }) });
+  assert.equal(g.kind, "send");
+  assert.match(g.text, /What kind are you looking for/);
+  assert.doesNotMatch(g.text, /city|Reply with the number/, "one question: what exactly, nothing else");
+  assert.notEqual(g.callAsk, true);
+  const advice = await leadGate({ channel: "Instagram", name: "Gurpreet", text: "Can you share some inspiration?", history: hist, q,
+    decideFn: async () => ({ read: "asks for inspiration.", known: { occasion: "wedding" }, call: "not_raised", actions: [{ do: "offer_call" }] }) });
+  assert.notEqual(advice.callAsk, true, "advice alone never jumps to call times");
+  const next = await leadGate({ channel: "Instagram", name: "Gurpreet", text: "Decor and themes", history: [...hist, { from: "us", text: "What kind are you looking for?" }, { from: "customer", text: "Decor and themes" }], q: { ...q, fields: { occasion: "wedding", date: "September" } },
+    decideFn: async () => ({ read: "She wants décor and theme inspiration.", known: { occasion: "wedding", date: "September", interest: "décor and theme inspiration" }, call: "not_raised", actions: [{ do: "ask_next", field: "location" }] }) });
+  assert.equal(next.known.interest, "décor and theme inspiration");
+  assert.match(detailsText({ occasion: "Wedding", interest: "décor and theme inspiration" }), /Wants help with: décor and theme inspiration/);
+  assert.match(decideSystem(null), /first we must know WHAT exactly.* ask_interest.* never offer the call before we know what they want/);
+  void settle;
 });
