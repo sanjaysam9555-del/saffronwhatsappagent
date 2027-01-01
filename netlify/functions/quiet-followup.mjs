@@ -1,3 +1,4 @@
+import { ownerSpokeLast } from "../../lib/ownerlast.mjs";
 import { withChat } from "../../lib/readgate.mjs";
 import { sendTemplateMessage } from "../../lib/wati.mjs";
 import { readChatFull } from "../../lib/team.mjs";
@@ -21,7 +22,7 @@ export const MAX_FOLLOWUPS = 3;
 
 export function isEligible(c, now = Date.now()) {
   return Boolean(
-    c.humanSpoke && !c.dnc && !c.esc && !c.hold && !c.skip && c.kind !== "vendor" && c.lastOut &&
+    c.humanSpoke && !c.dnc && !c.esc && !c.hold && !c.skip && c.kind !== "vendor" && c.lastOut && !ownerSpokeLast(c) &&
     (!c.lastIn || c.lastIn < c.lastOut) &&
     now - c.lastOut >= MIN_GAP_DAYS * DAY &&
     (c.followups || 0) < MAX_FOLLOWUPS,

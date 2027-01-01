@@ -1487,3 +1487,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: a reply to the times we offered always goes to the call step (it books the number they picked, or asks once); "1st", "2nd", "the first one" after a numbered list picks that number. The Instagram nudge reads the lead fresh and is claimed once per lead per quiet spell (ig-nudge:<id>:<our last message time>), by both jobs that can send it.
 - Test: Priyanka (L180)
 - Commit: eaf4205
+
+## L181 Two follow-ups chased a lead after the owner's own gracious "no" (Priyanka)
+- Date: 2027-01-01
+- Chat: Instagram, @priyanka43 (budget about ₹10 lakh for 500+ guests). With Swati, Claude sent her through send_message: "the minimum budget we work with is thirty lakh rupees… we will still be more than happy to help… if you would still like to book a call…". At 10:01 the next morning two automatic follow-ups chased her about the call. Swati: once we have (graciously) declined her, there is no follow-up.
+- Went wrong: the follow-up jobs could not tell a message the owner sent from one the agent sent; to them it was a question waiting for an answer.
+- Rule: a message the owner sent or approved (send_message) is the last word in that chat. No follow-up job (Instagram nudge, sheet follow-up, WhatsApp nudge, quiet follow-up) writes after it; only the lead writing again opens the chat (ownerSentAt, lib/ownerlast.mjs).
+- Test: Priyanka (L181)
+- Commit: pending

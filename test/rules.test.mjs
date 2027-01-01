@@ -4602,3 +4602,21 @@ test("Priyanka (L180): a reply to our times is never left unanswered; the Instag
   assert.match(nudge, /await getIg\(sid\)/, "the record is read fresh, not from the list");
   assert.match(fs.readFileSync(new URL("../netlify/functions/lead-followup.mjs", import.meta.url), "utf8"), /claimOnce\(`ig-nudge:\$\{mcId\}:\$\{st\?\.lastOut \|\| 0\}`\)/, "the sheet job claims the same");
 });
+
+test("Priyanka (L181): after a message the owner sent, no follow-up job chases the lead", async () => {
+  const { ownerSpokeLast } = await import("../lib/ownerlast.mjs");
+  const { igNudgeSkip } = await import("../lib/ignudge.mjs");
+  const { nudgeKind } = await import("../lib/nudge.mjs");
+  const { isEligible } = await import("../netlify/functions/quiet-followup.mjs");
+  const H = 3600_000, now = Date.parse("2027-01-01T04:31:00Z");
+  const base = { q: { stage: "slots", fields: {} }, lastIn: now - 20 * H, lastOut: now - 12 * H, ownerSentAt: now - 12 * H };
+  assert.equal(ownerSpokeLast(base), true);
+  assert.equal(igNudgeSkip(base, now, 10), "the owner wrote last");
+  assert.equal(nudgeKind({ ...base, humanSpoke: true }, now, 12), null);
+  assert.equal(isEligible({ ...base, humanSpoke: true, lastOut: now - 3 * 24 * H, ownerSentAt: now - 3 * 24 * H, lastIn: now - 4 * 24 * H }, now), false);
+  assert.equal(ownerSpokeLast({ ...base, lastIn: now - H }), false, "once the lead writes again, the chat is open again");
+  const fs = await import("node:fs");
+  const mcp = fs.readFileSync(new URL("../netlify/functions/operator-mcp.mjs", import.meta.url), "utf8");
+  assert.match(mcp, /saveContact\(f\.id, \{ ownerSentAt: Date\.now\(\) \}\)/); assert.match(mcp, /saveIg\(f\.id, \{ ownerSentAt: Date\.now\(\) \}\)/);
+  assert.match(fs.readFileSync(new URL("../netlify/functions/lead-followup.mjs", import.meta.url), "utf8"), /ownerSpokeLast\(st\)/);
+});

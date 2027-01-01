@@ -1,6 +1,6 @@
 import { withChat } from "../../lib/readgate.mjs";
 import { handleRpc, keyOk } from "../../lib/mcpops.mjs";
-import { listContacts } from "../../lib/contacts.mjs";
+import { listContacts, saveContact } from "../../lib/contacts.mjs";
 import { listIgContacts, saveIg, getIg } from "../../lib/igstate.mjs";
 import { extractPhone } from "../../lib/phone.mjs";
 import { newState } from "../../lib/qualify.mjs";
@@ -123,9 +123,11 @@ const deps = {
       if (f.channel === "WhatsApp") {
         if (await ownerDeps.windowClosed(f.id)) return { ok: false, why: "their 24-hour WhatsApp window has closed, so a free message cannot be sent (a template is needed)" };
         await ownerDeps.send(f.id, v.text, { ordered: true });
+        await saveContact(f.id, { ownerSentAt: Date.now() }).catch(() => {}); // L181: the owner's message is the last word; no follow-up chases it
         return { ok: true, text: v.text };
       }
       const r = await ownerDeps.sendIg(f.id, v.text, { purpose: "a message the owner ordered from Claude", c: f.c, name: f.name });
+      if (r.ok) await saveIg(f.id, { ownerSentAt: Date.now() }).catch(() => {}); // L181
       return r.ok ? { ok: true, text: v.text } : r;
     });
   },
