@@ -1486,4 +1486,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: (1) Claude chose an answer with no words, which became silence, in the one step where silence loses the call; (2) the Instagram nudge job ran three times in a minute (Netlify retried it), read a list older than its own sends, and its once-only claim was on the words, which differ every draft.
 - Rule: a reply to the times we offered always goes to the call step (it books the number they picked, or asks once); "1st", "2nd", "the first one" after a numbered list picks that number. The Instagram nudge reads the lead fresh and is claimed once per lead per quiet spell (ig-nudge:<id>:<our last message time>), by both jobs that can send it.
 - Test: Priyanka (L180)
-- Commit: pending
+- Commit: eaf4205
