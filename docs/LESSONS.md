@@ -1502,4 +1502,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: the supervisor could not tell a silence the agent chose after reading from a message nobody had seen.
 - Rule: when the agent reads a message and chooses silence, that is recorded (quietFor) and the supervisor never answers it; a new message from them is looked at again as usual.
 - Test: Mahender (L182)
-- Commit: pending
+- Commit: 1d4162b
