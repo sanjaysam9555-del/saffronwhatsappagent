@@ -1,5 +1,6 @@
 import { withChat } from "../../lib/readgate.mjs";
 import { handleRpc, keyOk } from "../../lib/mcpops.mjs";
+import { flowerOnce } from "../../lib/understand.mjs";
 import { listContacts, saveContact } from "../../lib/contacts.mjs";
 import { listIgContacts, saveIg, getIg } from "../../lib/igstate.mjs";
 import { extractPhone } from "../../lib/phone.mjs";
@@ -125,7 +126,7 @@ const deps = {
   },
   // One message in the owner's words: the same safety rules as an order from WhatsApp, a closed window refused, and one message per lead every five minutes.
   sendTo: async (f, text) => {
-    const v = safeReply(text);
+    const v = safeReply(flowerOnce(text, f.c)); // L185: no flower right after one of ours
     if (!v.ok) return { ok: false, why: `it breaks a safety rule (${v.why}). Give me the wording that should go instead.` };
     return withSendLock(`mcpsend:${f.channel}:${f.id}`, 5 * 60_000, async () => {
       if (f.channel === "WhatsApp") {

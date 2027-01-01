@@ -26,7 +26,7 @@ import { sentByAgent, noteAgentSend } from "../../lib/contacts.mjs";
 import { getContact, saveContact, AGENT_ECHO_MS } from "../../lib/contacts.mjs";
 import { holdContact, CALL_INVITE } from "../../lib/qualify.mjs";
 import { introReply } from "../../lib/rules.mjs";
-import { isRepeatOut, isNearRepeat, oneEmoji, paragraphs, askedUs, continuesQuestion, missingDetails } from "../../lib/understand.mjs";
+import { isRepeatOut, isNearRepeat, oneEmoji, flowerOnce, paragraphs, askedUs, continuesQuestion, missingDetails } from "../../lib/understand.mjs";
 import { checkOutgoing, questionAlreadyOpen } from "../../lib/guard.mjs";
 import { brainMode, brainTurn } from "../../lib/brain.mjs";
 import { getOffer } from "../../lib/offer.mjs";
@@ -85,7 +85,7 @@ async function mediaRef(waId, name, label) {
       return;
     }
     const send = async (msg) => {
-      msg = paragraphs(oneEmoji(msg));
+      msg = paragraphs(flowerOnce(oneEmoji(msg), await getContact(waId).catch(() => c))); // L185
       if (isRepeatOut(c.lastOutText, c.lastOut, msg)) { console.log(`${waId}: media reply skipped, it would repeat our last message`); return; }
       // Claude reads the chat and our planned thank-you before it goes (the one rule, lib/readgate.mjs).
       const v = await contextCheck({ to: waId, history: await getRecentMessages(waId, 12), planned: msg, purpose: "they sent a photo, reel or link with no words: this is our short thank-you or welcome", state: c.q ? `stage ${c.q.stage}` : "no questions started yet" });
@@ -176,7 +176,7 @@ const runGated = async (req) => {
   // Never say the same thing twice in a row: a repeated message means the agent has not understood, so a person takes over instead.
   let stopping = false;
   const agentSend = async (msg, { repeatOk = false, near = false } = {}) => {
-    msg = paragraphs(oneEmoji(onOurWhatsApp(msg))); // L176: never point a WhatsApp lead to the number they are already writing to
+    msg = paragraphs(flowerOnce(oneEmoji(onOurWhatsApp(msg)), await getContact(waId).catch(() => ({})))); // L185 one flower per turn; L176: never point a WhatsApp lead to the number they are already writing to
     if (!stopping) { // the last check: the same types of mistake Swati has already reported (lib/guard.mjs, docs/LESSONS.md)
       const prev0 = await getContact(waId);
       const g = checkOutgoing({ msg, lastIn: text, prev: prev0, repeatOk });

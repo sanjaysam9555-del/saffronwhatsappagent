@@ -44,7 +44,7 @@ import { introAfterBooking } from "../../lib/introvideo.mjs";
 import { withPriceImage, sendInstagramPriceImage, quietLinks, igNoLinks, PRICE_IMAGE_NOTE } from "../../lib/priceimage.mjs";
 import { operatorOn, routeMessage } from "../../lib/operator.mjs";
 import { introReply } from "../../lib/rules.mjs";
-import { isRepeatOut, isNearRepeat, oneEmoji, paragraphs, FIELD_KEYS, askedUs, continuesQuestion, missingDetails } from "../../lib/understand.mjs";
+import { isRepeatOut, isNearRepeat, oneEmoji, flowerOnce, paragraphs, FIELD_KEYS, askedUs, continuesQuestion, missingDetails } from "../../lib/understand.mjs";
 import { checkOutgoing, dropQuestion, questionAlreadyOpen } from "../../lib/guard.mjs";
 import { igApiOn, lookupMetaId, getInstagramHistory, getLatestCustomerText, recoverLatest, findNumberInChat, withoutCurrent, debugInstagramApi, mergeHistory } from "../../lib/igapi.mjs";
 
@@ -168,7 +168,7 @@ const runGated = async (req) => {
     } catch (e) { console.warn("dropAnswered:", e.message); return msg; }
   };
   const send = async (msg, { repeatOk = false, near = false, nudge = false } = {}) => {
-    msg = paragraphs(oneEmoji(msg));
+    msg = paragraphs(flowerOnce(oneEmoji(msg), await getIg(sid).catch(() => ({})))); // L185 one flower per turn
     if (!repeatOk && !stopping) {
       const kept = await dropAnswered(msg);
       // A reply that only nudges for the answer ("even an approximate month works", "noted, thank you") is not sent when a newer message already gave that answer: that message's run answers (Anmol, L93).

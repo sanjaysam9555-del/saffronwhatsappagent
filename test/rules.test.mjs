@@ -4538,7 +4538,7 @@ test("Office location (L176): on WhatsApp our own number is never offered as som
   assert.match(onOurWhatsApp("WhatsApp us on 7814152904"), /message us right here/);
   assert.match(onOurWhatsApp("Please message us at +91-7814152904."), /message us right here/);
   const fs = await import("node:fs");
-  assert.match(fs.readFileSync(new URL("../netlify/functions/wati-process-background.mjs", import.meta.url), "utf8"), /msg = paragraphs\(oneEmoji\(onOurWhatsApp\(msg\)\)\)/, "every WhatsApp send passes through it");
+  assert.match(fs.readFileSync(new URL("../netlify/functions/wati-process-background.mjs", import.meta.url), "utf8"), /msg = paragraphs\(flowerOnce\(oneEmoji\(onOurWhatsApp\(msg\)\)/, "every WhatsApp send passes through it");
   const { decideSystem } = await import("../lib/decide.mjs");
   assert.match(decideSystem(null), /On WhatsApp the lead is ALREADY writing to this number/);
 });
@@ -4677,4 +4677,24 @@ test("Call today (L184): no free slot today gets 'sorry, pick one above', never 
   assert.equal(r.q.stage, "slots"); assert.deepEqual(r.q.slots, slots, "the times stay on offer");
   const booked = await consultTurn(r.q, "2", deps);
   assert.equal(booked.kind, "call-booked", "their pick is booked");
+});
+
+test("One flower per turn (L185): three back-to-back messages never each end in a flower", async () => {
+  const { flowerOnce } = await import("../lib/understand.mjs");
+  const now = Date.now();
+  const prev = { lastIn: now - 60_000, lastOut: now - 30_000, lastOutText: "You're most welcome! Our team will get back to you soon. 🌼" };
+  const next = "Sorry, we do not have a slot free today, but we would be more than happy to book your call at one of the times above. Would you like to pick one of them? 🌼";
+  const out = flowerOnce(next, prev);
+  assert.doesNotMatch(out, /\u{1F33C}/u);
+  assert.match(out, /Would you like to pick one of them\?$/);
+  // the lead wrote since our flowered message: this reply may carry one again
+  assert.match(flowerOnce(next, { ...prev, lastIn: now }), /\u{1F33C}$/u);
+  // our last message had no flower: keep it
+  assert.match(flowerOnce(next, { ...prev, lastOutText: "These are the earliest times we have." }), /\u{1F33C}$/u);
+  // a flower in the middle of paragraphs leaves clean text
+  assert.equal(flowerOnce("Lovely! 🌼\n\nWhat is the date?", prev), "Lovely!\n\nWhat is the date?");
+  // every send path uses it: WhatsApp, Instagram and the owner's send_message
+  const fs = await import("node:fs");
+  for (const f of ["netlify/functions/wati-process-background.mjs", "netlify/functions/ig-process-background.mjs", "netlify/functions/operator-mcp.mjs"])
+    assert.match(fs.readFileSync(f, "utf8"), /flowerOnce\(/, f);
 });

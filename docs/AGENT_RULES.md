@@ -206,3 +206,4 @@ send_vendor_link, send_message, show_chat, pause_agent, resume_agent, answer_lea
 - Advice or inspiration without specifics: first ask what exactly (kept as "Wants help with" on the invite and sheet), then the details, then the call; times at once only when they asked to talk (L183).
 - When the owner unsends offered times, back_to_questions puts the chat back to the details so the next reply is read as a detail, not a time (L183).
 - Nothing free when they ask (today, sooner): "Sorry, no slot free today… would you like to pick one of the times above?" One message, no handover, the times stay on offer (L184).
+- One flower per turn: if our last message had 🌼 and the lead has not written since, the next one has none (L185).

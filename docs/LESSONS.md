@@ -1520,3 +1520,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: when nothing is free on the day or time they ask for (today, sooner, a day with nothing new), one message: sorry, no slot free then, would you like to pick one of the times above. No handover, no promise; the times stay on offer and their pick is booked.
 - Test: Call today (L184)
 - Commit: 767a56a
+
+## L185 Three messages in a row each ended with a flower (+91 96540 07980)
+- Date: 2027-01-01
+- Chat: WhatsApp, +91 96540 07980: "These are the earliest times… 🌼", "You're most welcome!… 🌼" and then our "Sorry, we do not have a slot free today… 🌼", back to back with no reply from her in between.
+- Went wrong: the one-flower rule counted per message, so every message could carry one. Three in a row looked careless. The third was sent by the owner's tool, which did not check either.
+- Rule: one flower per turn. When our last message already carried a flower and the lead has not written since, the next message goes without. Applies to WhatsApp, Instagram and the owner's send_message.
+- Test: One flower per turn (L185)
+- Commit: pending
