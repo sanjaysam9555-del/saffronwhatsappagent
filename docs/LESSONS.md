@@ -1471,3 +1471,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: a message that is only a greeting or festive wish gets return_wish: one warm line back, no welcome, no question; the team is told and the chat stays open. (Also: scripted chats now run on their own clock; "next year" had turned into 2028 on 1 January.)
 - Test: Pradip Mishra (L178)
 - Commit: c750e4e
+
+## L179 Florida was told "we plan weddings across India", "post diwali 2027" was asked again, and the call times were 1 to 5 am for her (Dhrumi)
+- Date: 2027-01-01
+- Chat: Instagram, Dhrumi Shiroya (+1 647, Canada), wedding in Florida, looking for a wedding outfit stylist. "It is post diwali 2027" got "Noted! Even an approximate month works…". "Florida" got "We plan weddings across India, so a wedding in Florida works well for us." The times offered were Fri 1:30 am, Sat 5:00 am and Sun 1:00 am for her. (She booked a Monday call and gave her email.)
+- Went wrong: the across-India line was said for any place outside Delhi NCR; a festival with a year counted as a vague date and was asked once more; open times were picked for India with no regard for her time zone.
+- Rule: "across India" only for a place we can tell is in India, otherwise nothing; a festival with its year ("post Diwali 2027") is a date and is kept; a lead abroad is offered times between 9 am and 9 pm in their own time zone (inTheirDay in lib/calendar.mjs, every lookup through offerIn in lib/consult.mjs).
+- Test: Dhrumi (L179)
+- Commit: pending

@@ -283,7 +283,7 @@ const runGated = async (req) => {
     }
   };
 
-  const consultDeps = { channel: "instagram", who, readIntent: async (a) => readSlotIntent({ ...a, history: await chatHistory(text) }), readReply: async (a) => readSlotReply({ ...a, history: await chatHistory(text) }), offer: (req) => offerSlots(req), move: (a) => moveConsult(a), addGuest: (a) => addGuest({ ...a, name: name || label }), stillFree: (a) => slotStillFree({ ...a, name: name || label }), book: (a) => bookConsult({ ...a, name: name || label, source: "Instagram", details: detailsText(a.fields) }) };
+  const consultDeps = { channel: "instagram", who, readIntent: async (a) => readSlotIntent({ ...a, history: await chatHistory(text) }), readReply: async (a) => readSlotReply({ ...a, history: await chatHistory(text) }), offer: (req, tz) => offerSlots(req, Date.now(), tz), move: (a) => moveConsult(a), addGuest: (a) => addGuest({ ...a, name: name || label }), stillFree: (a) => slotStillFree({ ...a, name: name || label }), book: (a) => bookConsult({ ...a, name: name || label, source: "Instagram", details: detailsText(a.fields) }) };
   // Remember a booked (or moved) call so the lead is reminded on WhatsApp. Needs their number; without one there is nobody to remind.
   const keepCall = async (q, booked, id) => {
     try { await recordCall(callRecord({ id: id || `ig-${sid}-${booked.start}`, start: booked.start, label: booked.label, name, number: q.fields?.number, channel: "Instagram", pref: q.callPref, meetLink: q.callBooked?.meetLink })); } catch (e) { console.warn("keepCall:", e.message); }

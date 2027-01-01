@@ -4570,3 +4570,21 @@ test("Pradip Mishra (L178): 'Happy new year ma'am ji' gets the wish back, no wel
   assert.equal(bare.text, WISH_LINE);
   assert.match(decideSystem(null), /ONLY a greeting or a festive wish .* Choose return_wish, even as their first message/);
 });
+
+test("Dhrumi (L179): no 'across India' for Florida; 'post diwali 2027' is kept; times offered in her own daytime", async () => {
+  const { acrossIndia } = await import("../lib/decide.mjs");
+  const { isVagueDate } = await import("../lib/qualify.mjs");
+  const { inTheirDay } = await import("../lib/calendar.mjs");
+  assert.equal(acrossIndia("Florida"), ""); assert.equal(acrossIndia("Dubai"), "");
+  assert.match(acrossIndia("Kanpur and Lucknow"), /across India/);
+  assert.equal(isVagueDate("It is post diwali 2027"), false);
+  assert.equal(isVagueDate("next year"), true, "a bare 'next year' still asks for the month once");
+  const ist = (d, h, m = 0) => Date.UTC(2027, 0, d, h - 5, m - 30); // IST clock time to UTC
+  const offered = [ist(1, 12), ist(2, 15, 30), ist(3, 11, 30), ist(2, 20, 30), ist(3, 21)]; // the three she got, plus two IST evening times
+  const mine = inTheirDay(offered, "America/Toronto");
+  assert.deepEqual(mine, [ist(2, 20, 30), ist(3, 21)], "only times between 9 am and 9 pm in Toronto");
+  assert.deepEqual(inTheirDay(offered, ""), offered, "a lead in India: unchanged");
+  assert.deepEqual(inTheirDay([ist(1, 12)], "America/Toronto"), [ist(1, 12)], "no time in her day: the usual times, never none");
+  const fs = await import("node:fs");
+  assert.equal((fs.readFileSync(new URL("../lib/consult.mjs", import.meta.url), "utf8").match(/deps\.offer\(/g) || []).length, 1, "every lookup goes through offerIn, which passes the time zone");
+});

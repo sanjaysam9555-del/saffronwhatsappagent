@@ -199,3 +199,4 @@ send_vendor_link, send_message, show_chat, pause_agent, resume_agent, answer_lea
 - On WhatsApp never point the lead to +91 7814152904: they are already writing to it ("message us right here", "call us on this same number") (L176).
 - Asked where we are: the full address (3rd Floor, Landmark Cyber Park, Sector 67, Gurugram) and the map link, fixed text (L177).
 - A message that is only a greeting or festive wish gets one warm line back (return_wish): no welcome, no question; the team is told (L178).
+- "Across India" only for places in India; a festival with its year is a date; a lead abroad is offered call times between 9 am and 9 pm their time (L179).
