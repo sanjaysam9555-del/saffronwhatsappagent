@@ -1478,4 +1478,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: the across-India line was said for any place outside Delhi NCR; a festival with a year counted as a vague date and was asked once more; open times were picked for India with no regard for her time zone.
 - Rule: "across India" only for a place we can tell is in India, otherwise nothing; a festival with its year ("post Diwali 2027") is a date and is kept; a lead abroad is offered times between 9 am and 9 pm in their own time zone (inTheirDay in lib/calendar.mjs, every lookup through offerIn in lib/consult.mjs).
 - Test: Dhrumi (L179)
-- Commit: pending
+- Commit: f2bb134
