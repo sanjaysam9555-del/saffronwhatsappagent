@@ -4698,3 +4698,35 @@ test("One flower per turn (L185): three back-to-back messages never each end in 
   for (const f of ["netlify/functions/wati-process-background.mjs", "netlify/functions/ig-process-background.mjs", "netlify/functions/operator-mcp.mjs"])
     assert.match(fs.readFileSync(f, "utf8"), /flowerOnce\(/, f);
 });
+
+test("Karina (L186): our planning options image, back from Wati as [image], is ours, not a team member answering", async () => {
+  const { markSenders } = await import("../lib/decide.mjs");
+  const t = 1_800_000_000_000;
+  const sentLog = [{ t, text: "Hello Karina, Welcome to Saffron Collective!", kind: "message" }, { t: t + 2000, text: "(our planning options image: the three options, their starting fees and what each includes)", kind: "template" }];
+  const h = markSenders([
+    { from: "customer", text: "Hi there! Happy New Year! I'm planning my wedding…", t: t - 5000 },
+    { from: "us", text: "Hello Karina, Welcome to Saffron Collective!", t: t + 500 },
+    { from: "us", text: "[image]", t: t + 3000 },
+    { from: "us", text: "Sure, let me check with Swati and revert", t: t + 60 * 60_000 },
+  ], sentLog);
+  assert.equal(h[2].by, "agent", "the image is the agent's");
+  assert.equal(h[3].by, "team", "a real message typed later is still the team's");
+});
+
+test("Karina (L187): a lead who tells us her situation hears back about those points before the fixed details", async () => {
+  const { render } = await import("../lib/decide.mjs");
+  const d = { known: {}, call: "not_raised", heard: "Making the most of a fixed budget without compromising on quality is exactly where our expertise lies, and planning from London with us is simple while you stay as hands-on as you like." };
+  const out = render(d, { actions: [{ do: "answer_inclusions" }] }, { name: "Karina", first: true });
+  const paras = out.text.split(/\n\n+/);
+  assert.match(paras.slice(0, 2).join(" "), /Welcome to Saffron Collective/);
+  assert.match(out.text, /fixed budget without compromising on quality/);
+  assert.ok(out.text.indexOf("fixed budget") < out.text.indexOf("Full Wedding Planning"), "her points come before what we cover");
+  // held to the same checks as any words: a price or a question in it is dropped
+  assert.doesNotMatch(render({ ...d, heard: "We can do it for ₹5 lakh." }, { actions: [{ do: "answer_inclusions" }] }, { name: "Karina", first: true }).text, /₹5 lakh/);
+  assert.doesNotMatch(render({ ...d, heard: "Shall we talk?" }, { actions: [{ do: "answer_inclusions" }] }, { name: "Karina", first: true }).text, /Shall we talk/);
+  // never with a wish back, never alone
+  assert.doesNotMatch(render(d, { actions: [{ do: "return_wish" }] }, { first: true }).text, /fixed budget/);
+  assert.equal(render(d, { actions: [{ do: "stay_quiet" }] }, {}).send, false);
+  const { decideSystem } = await import("../lib/decide.mjs");
+  assert.match(decideSystem(null), /"heard"/);
+});

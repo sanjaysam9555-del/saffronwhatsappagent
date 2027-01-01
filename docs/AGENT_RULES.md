@@ -207,3 +207,5 @@ send_vendor_link, send_message, show_chat, pause_agent, resume_agent, answer_lea
 - When the owner unsends offered times, back_to_questions puts the chat back to the details so the next reply is read as a detail, not a time (L183).
 - Nothing free when they ask (today, sooner): "Sorry, no slot free today… would you like to pick one of the times above?" One message, no handover, the times stay on offer (L184).
 - One flower per turn: if our last message had 🌼 and the lead has not written since, the next one has none (L185).
+- Our picture or file coming back blank ("[image]") is the agent's own message, never a team member answering (L186).
+- When a lead tells us her situation or goals (budget, quality, abroad, hands-on), the reply speaks to those points by name before the fixed details (L187).
