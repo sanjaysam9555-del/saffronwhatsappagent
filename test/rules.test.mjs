@@ -4555,3 +4555,18 @@ test("Office address (L177): the agent knows our full address and map link and g
   assert.match(decideSystem(null), /never only the road, never "call us for the location"/);
   assert.match(OFFICE_MAP, /^https:\/\/maps\.google\.com\/\?q=Landmark\+Cyber\+Park\+Sector\+67\+Gurugram$/);
 });
+
+test("Pradip Mishra (L178): 'Happy new year ma'am ji' gets the wish back, no welcome, no question; the team is told", async () => {
+  const { leadGate, decideSystem, WISH_LINE } = await import("../lib/decide.mjs");
+  const hist = [{ from: "customer", text: "Happy new year ma'am ji" }];
+  const g = await leadGate({ channel: "WhatsApp", name: "mishrapradip672", text: hist[0].text, history: hist, q: { stage: "new", fields: {}, notes: "" },
+    decideFn: async () => ({ read: "A New Year greeting only.", known: {}, call: "not_raised", actions: [{ do: "return_wish", words: "Thank you so much, and a very happy New Year to you too! 🌼" }] }) });
+  assert.equal(g.kind, "send");
+  assert.equal(g.text, "Thank you so much, and a very happy New Year to you too! 🌼");
+  assert.doesNotMatch(g.text, /Welcome to Saffron|occasion|\?/);
+  assert.equal(g.team, true); assert.equal(g.soft, true); assert.equal(g.reason, "personal-wish");
+  const bare = await leadGate({ channel: "WhatsApp", name: "", text: "Happy Diwali sir", history: [{ from: "customer", text: "Happy Diwali sir" }], q: { stage: "new", fields: {}, notes: "" },
+    decideFn: async () => ({ read: "A wish.", known: {}, call: "not_raised", actions: [{ do: "return_wish" }] }) });
+  assert.equal(bare.text, WISH_LINE);
+  assert.match(decideSystem(null), /ONLY a greeting or a festive wish .* Choose return_wish, even as their first message/);
+});

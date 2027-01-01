@@ -1463,3 +1463,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: asked where we are, the agent sends the full address and a map link as fixed text (share_address in lib/decide.mjs; OFFICE_ADDRESS and OFFICE_MAP in lib/facts.mjs). Never only the road, never "call us for the location".
 - Test: Office address (L177)
 - Commit: a4f0d11
+
+## L178 "Happy new year ma'am ji" from a vendor got the welcome and "What kind of occasion are you planning?" (Pradip Mishra)
+- Date: 2027-01-01
+- Chat: WhatsApp, +91 73793 59165 (Pradip Mishra, Safa Turban, a vendor saved on the phone): "Happy new year ma'am ji". We sent "Hello, Welcome to Saffron Collective! 🌼 Happy New Year to you too! … What kind of occasion are you planning…?"
+- Went wrong: Claude read it right ("a New Year greeting only, with no enquiry") but the menu had no way to just return a wish, so it asked the first question, and the welcome was added because he was new to the agent. A wish that calls one of us "ma'am ji" comes from someone who knows us.
+- Rule: a message that is only a greeting or festive wish gets return_wish: one warm line back, no welcome, no question; the team is told and the chat stays open. (Also: scripted chats now run on their own clock; "next year" had turned into 2028 on 1 January.)
+- Test: Pradip Mishra (L178)
+- Commit: pending
