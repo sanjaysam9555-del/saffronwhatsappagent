@@ -1,3 +1,4 @@
+import { claimOnce } from "../../lib/state.mjs";
 import { withChat } from "../../lib/readgate.mjs";
 import { normalizePhone } from "../../lib/phone.mjs";
 import { sendTemplateMessage } from "../../lib/wati.mjs";
@@ -169,6 +170,7 @@ const runGated = async () => {
         () => saveContact(a.waId, { q: waStateAfterFinish(newState, f, a.missing), name: row[COL.name] }));
     } else if (action === "SEND_IG") {
       try {
+        if (!(await claimOnce(`ig-nudge:${mcId}:${st?.lastOut || 0}`))) { console.log(`row ${sheetRow}: Instagram nudge already claimed, none sent`); continue; } // L180: the same claim as ig-nudge
         await saveIg(mcId, { igNudges: 1, nudgedAt: Date.now() }); // L172: the one nudge is taken, before the send (ig-nudge checks the same mark)
         await sendInstagramText(mcId, igNudgeText(row, a));
         if (isLive) {

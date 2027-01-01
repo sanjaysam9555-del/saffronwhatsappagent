@@ -1,5 +1,5 @@
 import { withChat, noteRead } from "../../lib/readgate.mjs";
-import { listIgContacts, getIgHistory, addIgHistory, saveIg } from "../../lib/igstate.mjs";
+import { listIgContacts, getIgHistory, addIgHistory, saveIg, getIg } from "../../lib/igstate.mjs";
 import { getInstagramHistory, mergeHistory, igApiOn } from "../../lib/igapi.mjs";
 import { sendInstagramText } from "../../lib/manychat.mjs";
 import { draftFollowUp, draftNudge } from "../../lib/claude.mjs";
@@ -27,10 +27,16 @@ const run = async () => {
   if (igNudgeSkip({}, now, h) === "outside hours") return console.log(`Outside sending hours (IST ${h}:00).`);
   const max = Number(process.env.MAX_PER_RUN || 10);
   let sent = 0, looked = 0;
-  for (const c of await listIgContacts(600)) {
+  for (const listed of await listIgContacts(600)) {
     if (sent >= max || looked >= 40) break;
-    const sid = c.sid;
+    const sid = listed.sid;
+    if (igNudgeSkip(listed, now, h)) continue;
+    // L180 (Priyanka): the job ran three times in a minute (Netlify retried it) and the list it reads can be older than a nudge just sent,
+    // so two leads got a second nudge. The lead's record is read fresh, and one nudge per quiet spell is claimed by who and when, never by
+    // the words (each draft is worded differently, so a claim on the words let a second one through).
+    const c = { ...listed, ...(await getIg(sid)), sid };
     if (igNudgeSkip(c, now, h)) continue;
+    if (!(await claimOnce(`ig-nudge:${sid}:${c.lastOut || 0}`))) continue;
     looked++;
     try {
       const real = igApiOn() && c.username ? await getInstagramHistory({ username: c.username }) : null;

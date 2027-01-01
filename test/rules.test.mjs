@@ -4588,3 +4588,17 @@ test("Dhrumi (L179): no 'across India' for Florida; 'post diwali 2027' is kept; 
   const fs = await import("node:fs");
   assert.equal((fs.readFileSync(new URL("../lib/consult.mjs", import.meta.url), "utf8").match(/deps\.offer\(/g) || []).length, 1, "every lookup goes through offerIn, which passes the time zone");
 });
+
+test("Priyanka (L180): a reply to our times is never left unanswered; the Instagram nudge is claimed once per quiet spell", async () => {
+  const { leadGate, decideSystem } = await import("../lib/decide.mjs");
+  const g = await leadGate({ channel: "Instagram", name: "Priyanka", text: "1st works", history: [{ from: "us", text: "1. Thu, 31 Dec, 6:30 pm\n2. Fri, 1 Jan, 3:30 pm\n3. Sat, 2 Jan, 11:00 am" }, { from: "customer", text: "1st works" }],
+    q: { stage: "slots", fields: { number: "+917738290509" }, slots: [1, 2, 3], notes: "" },
+    decideFn: async () => ({ read: "'1st works' could be option 1 or 1 Jan.", known: {}, call: "wanted", actions: [{ do: "answer" }] }) });
+  assert.equal(g.kind, "proceed", "the call step reads it instead of silence");
+  assert.match(decideSystem(null), /"1st works" picks THAT number in our list \(book_time\), not a date/);
+  const fs = await import("node:fs");
+  const nudge = fs.readFileSync(new URL("../netlify/functions/ig-nudge.mjs", import.meta.url), "utf8");
+  assert.match(nudge, /claimOnce\(`ig-nudge:\$\{sid\}:\$\{c\.lastOut \|\| 0\}`\)/);
+  assert.match(nudge, /await getIg\(sid\)/, "the record is read fresh, not from the list");
+  assert.match(fs.readFileSync(new URL("../netlify/functions/lead-followup.mjs", import.meta.url), "utf8"), /claimOnce\(`ig-nudge:\$\{mcId\}:\$\{st\?\.lastOut \|\| 0\}`\)/, "the sheet job claims the same");
+});

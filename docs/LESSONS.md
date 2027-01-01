@@ -1479,3 +1479,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Rule: "across India" only for a place we can tell is in India, otherwise nothing; a festival with its year ("post Diwali 2027") is a date and is kept; a lead abroad is offered times between 9 am and 9 pm in their own time zone (inTheirDay in lib/calendar.mjs, every lookup through offerIn in lib/consult.mjs).
 - Test: Dhrumi (L179)
 - Commit: f2bb134
+
+## L180 "1st works" got silence, and two nudges went at the same minute (Priyanka)
+- Date: 2027-01-01
+- Chat: Instagram, @priyanka43 (Mumbai, 500+ guests, Nov/Dec 2027). To our three times she wrote "1st works". The agent sent nothing (Claude: "could mean option 1 or 1 Jan") and the call was never booked; the team then wrote to her. On 1 Jan at 10:01 she got two follow-ups in a row.
+- Went wrong: (1) Claude chose an answer with no words, which became silence, in the one step where silence loses the call; (2) the Instagram nudge job ran three times in a minute (Netlify retried it), read a list older than its own sends, and its once-only claim was on the words, which differ every draft.
+- Rule: a reply to the times we offered always goes to the call step (it books the number they picked, or asks once); "1st", "2nd", "the first one" after a numbered list picks that number. The Instagram nudge reads the lead fresh and is claimed once per lead per quiet spell (ig-nudge:<id>:<our last message time>), by both jobs that can send it.
+- Test: Priyanka (L180)
+- Commit: pending
