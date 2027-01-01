@@ -1535,7 +1535,7 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: the image comes back from Wati as a blank "[image]". Our record of it reads "(our planning options image: …)", which the sender check did not match, so the image was labelled "US (team)". Claude then read the chat as a person from our team answering her and chose leave_to_team.
 - Rule: a blank picture or file line within a couple of minutes of something we recorded as ours ("(our …)") is the agent's, never the team's.
 - Test: Karina (L186)
-- Commit: pending
+- Commit: 9d72886
 
 ## L187 Karina's first reply sent the planning options without a word on what she had told us
 - Date: 2027-01-01
@@ -1543,4 +1543,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: the first reply had only fixed blocks. Swati: along with the generic details there must be context to what the lead said, e.g. that managing the budget so the couple gets the best outcome is our expertise.
 - Rule: when a lead tells us her situation, worries or goals, Claude writes one or two sentences ("heard") that speak to those points by name, from the facts only, before the fixed details. Held to the same checks as other words (no question, price or promise). A new fact, in Swati's words: making the most of a couple's budget is our expertise.
 - Test: Karina (L187)
-- Commit: pending
+- Commit: 9d72886
