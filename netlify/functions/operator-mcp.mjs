@@ -98,6 +98,14 @@ const deps = {
   },
   answerLead: (waId) => ownerDeps.answerLast(waId),
   setPaused: (f, paused) => ownerDeps.setPaused(f, paused),
+  backToQuestions: async (f) => {
+    const q = f.c?.q;
+    if (!q) return { ok: false, why: "the agent holds no questions for this lead" };
+    if (q.callBooked) return { ok: false, why: "a call is already booked" };
+    const nq = { ...q, stage: "asking", slots: [], chosen: undefined, asked: null, tries: 0 };
+    if (f.channel === "WhatsApp") await saveContact(f.id, { q: nq }); else await saveIg(f.id, { q: nq });
+    return { ok: true };
+  },
   offer: ownerDeps.offer, bookedCalls: ownerDeps.findBookedCalls,
   // L106: the number a lead gave in the chat is kept for her (she may hold no questions yet, as a lead who only got the welcome). Sends nothing.
   saveNumber: async (f, raw, { whatsapp = false } = {}) => {

@@ -4652,3 +4652,15 @@ test("Gurpreet (L183): 'share some inspiration' gets 'what exactly?' first, then
   assert.match(decideSystem(null), /first we must know WHAT exactly.* ask_interest.* never offer the call before we know what they want/);
   void settle;
 });
+
+test("Gurpreet (L183): the owner can take back offered times and put the chat back to the questions", async () => {
+  const { handleRpc } = await import("../lib/mcpops.mjs");
+  let saved = null;
+  const f = { channel: "Instagram", id: "207366238", name: "Gurpreet Kaur", c: { q: { stage: "slots", slots: [1, 2, 3], fields: { occasion: "wedding", date: "September" } } } };
+  const deps = { find: async () => [f], backToQuestions: async (x) => { saved = { ...x.c.q, stage: "asking", slots: [] }; return { ok: true }; } };
+  const r = await handleRpc({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "back_to_questions", arguments: { who: "@iamuskan_29" } } }, deps);
+  const out = JSON.stringify(r);
+  assert.match(out, /back to the questions/);
+  assert.equal(saved?.stage, "asking"); assert.deepEqual(saved?.slots, []);
+  assert.equal(saved?.fields?.date, "September", "what we know is kept");
+});
