@@ -1470,4 +1470,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: Claude read it right ("a New Year greeting only, with no enquiry") but the menu had no way to just return a wish, so it asked the first question, and the welcome was added because he was new to the agent. A wish that calls one of us "ma'am ji" comes from someone who knows us.
 - Rule: a message that is only a greeting or festive wish gets return_wish: one warm line back, no welcome, no question; the team is told and the chat stays open. (Also: scripted chats now run on their own clock; "next year" had turned into 2028 on 1 January.)
 - Test: Pradip Mishra (L178)
-- Commit: pending
+- Commit: c750e4e
