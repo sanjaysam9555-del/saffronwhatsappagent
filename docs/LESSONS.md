@@ -1519,4 +1519,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: with nothing free sooner, the call step handed the chat to the team (which also sent the hand-over message), so the lead got two messages and a promise, and the times we offered were dropped. Swati: the agent checks the calendar and says sorry, no slot today, but we will gladly book one of the times above; would you like to pick one?
 - Rule: when nothing is free on the day or time they ask for (today, sooner, a day with nothing new), one message: sorry, no slot free then, would you like to pick one of the times above. No handover, no promise; the times stay on offer and their pick is booked.
 - Test: Call today (L184)
-- Commit: pending
+- Commit: 767a56a
