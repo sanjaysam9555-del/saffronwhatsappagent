@@ -1527,4 +1527,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: the one-flower rule counted per message, so every message could carry one. Three in a row looked careless. The third was sent by the owner's tool, which did not check either.
 - Rule: one flower per turn. When our last message already carried a flower and the lead has not written since, the next message goes without. Applies to WhatsApp, Instagram and the owner's send_message.
 - Test: One flower per turn (L185)
-- Commit: pending
+- Commit: 923ec91
