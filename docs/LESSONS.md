@@ -1512,3 +1512,11 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Also: an owner tool, back_to_questions, takes back call times the owner unsent and returns the chat to collecting details (nothing is sent).
 - Test: Gurpreet (L183)
 - Commit: aa24622
+
+## L184 "Please call today" was handed to the team, with a second message promising a call back (+91 96540 07980)
+- Date: 2027-01-01
+- Chat: WhatsApp, +91 96540 07980 (decoration in Rishikesh, 5-6 March, under 100 guests): after our three times, "Please call today" and "Thanks". We sent "These are the earliest times we have at the moment. If you need something sooner, our team will see what can be arranged…" and then "You're most welcome! We have noted your request for a call today, and our team will get back to you soon…".
+- Went wrong: with nothing free sooner, the call step handed the chat to the team (which also sent the hand-over message), so the lead got two messages and a promise, and the times we offered were dropped. Swati: the agent checks the calendar and says sorry, no slot today, but we will gladly book one of the times above; would you like to pick one?
+- Rule: when nothing is free on the day or time they ask for (today, sooner, a day with nothing new), one message: sorry, no slot free then, would you like to pick one of the times above. No handover, no promise; the times stay on offer and their pick is booked.
+- Test: Call today (L184)
+- Commit: pending

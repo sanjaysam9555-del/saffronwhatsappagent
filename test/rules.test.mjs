@@ -2164,8 +2164,8 @@ test("Aayush: 'if there is a sooner spot that would be great ?' looks for an ear
   const s = await startConsult(base, same);
   const a = await consultTurn(s.q, "if there is a sooner spot that would be great ?", same);
   assert.notEqual(a.escalate, "lead-question", "not the generic hand-over");
-  assert.equal(a.escalate, "call-time-request");
-  assert.match(a.reply, /earliest times we have/);
+  assert.equal(a.escalate, undefined, "L184: no handover; sorry, and pick one of the times above");
+  assert.match(a.reply, /Sorry, we do not have a slot free/);
   assert.doesNotMatch(a.reply, /personally get back/);
   // an earlier time has opened up since: it is offered, the chat stays open for a pick
   const earlier = { offer: async () => [IST("2026-12-02T12:00:00"), ...slots.slice(0, 2)] };
@@ -2187,8 +2187,8 @@ test("Sani: 'Can we do it little early?' asks for an earlier time, so she is not
   for (const said of ["Can we do it little early?", "can we do it a bit early", "Could we make it early please?", "any early slot?"]) {
     const a = await consultTurn(s.q, said, same);
     assert.notEqual(a.escalate, "lead-question", `"${said}" is a request for an earlier time`);
-    assert.equal(a.escalate, "call-time-request", said);
-    assert.match(a.reply, /earliest times we have/, said);
+    assert.equal(a.escalate, undefined, said); // L184
+    assert.match(a.reply, /Sorry, we do not have a slot free/, said);
   }
   // an earlier time has opened up: it is offered and the chat stays open for a pick
   const earlier = { offer: async () => [IST("2026-11-28T17:00:00"), ...slots.slice(0, 2)] };
@@ -3076,16 +3076,16 @@ test("Aasheesh (L119): a day name in the reply to the offered times is not a cho
   // Claude reads it: she wants something earlier. Nothing is booked, nothing is sent for Sunday.
   const r = await consultTurn(base(), said, deps(checkSlotIntent({ intent: "earlier", option: null }, 3)));
   assert.equal(booked, 0);
-  assert.equal(r.kind, "call-other-time");
-  assert.equal(r.escalate, "call-time-request");
-  assert.match(r.reply, /earliest times we have/);
-  assert.doesNotMatch(r.reply, /All set|booked|meet\.google/i);
-  assert.equal(r.q.stage, "done");
+  assert.equal(r.kind, "slots-info"); // L184: sorry, pick one of the times above; no handover
+  assert.equal(r.escalate, undefined);
+  assert.match(r.reply, /Sorry, we do not have a slot free/);
+  assert.doesNotMatch(r.reply, /All set|meet\.google/i);
+  assert.equal(r.q.stage, "slots", "L184: the times stay on offer");
   // Claude could not read it: "before Sunday" is still never a choice of Sunday
   for (const t of [said, "Anything before Sunday please", "can we do earlier than the 6th", "any slot before 6 Dec?"]) {
     assert.equal(BEFORE_DAY.test(t), true, t);
     const x = await consultTurn(base(), t, deps(null));
-    assert.equal(x.kind, "call-other-time", t);
+    assert.ok(["call-other-time", "slots-info"].includes(x.kind), t); // L184: an earlier time with nothing free is "sorry, pick one above"
     assert.doesNotMatch(x.reply, /All set|booked/i, t);
   }
   assert.equal(booked, 0);
@@ -4663,4 +4663,18 @@ test("Gurpreet (L183): the owner can take back offered times and put the chat ba
   assert.match(out, /back to the questions/);
   assert.equal(saved?.stage, "asking"); assert.deepEqual(saved?.slots, []);
   assert.equal(saved?.fields?.date, "September", "what we know is kept");
+});
+
+test("Call today (L184): no free slot today gets 'sorry, pick one above', never a handover or a call-back promise", async () => {
+  const { consultTurn } = await import("../lib/consult.mjs");
+  const now = Date.parse("2027-01-01T10:54:00Z");
+  const slots = [Date.parse("2027-01-03T06:30:00Z"), Date.parse("2027-01-04T10:00:00Z"), Date.parse("2027-01-05T10:00:00Z")];
+  const deps = { now: () => now, offer: async () => slots, book: async () => ({ ok: true }) };
+  const r = await consultTurn({ stage: "slots", slots, callPref: "phone", fields: { number: "+919654007980" }, tries: 0 }, "Please call today\nThanks", deps);
+  assert.notEqual(r.kind, "escalate"); assert.equal(r.escalate, undefined, "the team is not handed this");
+  assert.match(r.reply, /^Sorry, we do not have a slot free today, but we would be more than happy to book your call at one of the times above\. Would you like to pick one of them\?/);
+  assert.doesNotMatch(r.reply, /team will/);
+  assert.equal(r.q.stage, "slots"); assert.deepEqual(r.q.slots, slots, "the times stay on offer");
+  const booked = await consultTurn(r.q, "2", deps);
+  assert.equal(booked.kind, "call-booked", "their pick is booked");
 });
