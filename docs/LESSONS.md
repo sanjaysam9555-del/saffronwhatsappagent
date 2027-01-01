@@ -1494,4 +1494,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: the follow-up jobs could not tell a message the owner sent from one the agent sent; to them it was a question waiting for an answer.
 - Rule: a message the owner sent or approved (send_message) is the last word in that chat. No follow-up job (Instagram nudge, sheet follow-up, WhatsApp nudge, quiet follow-up) writes after it; only the lead writing again opens the chat (ownerSentAt, lib/ownerlast.mjs).
 - Test: Priyanka (L181)
-- Commit: pending
+- Commit: 0ea00b5
