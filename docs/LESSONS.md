@@ -1510,4 +1510,4 @@ These are checked in lib/guard.mjs just before any message is sent on either cha
 - Went wrong: two of my own changes stacked: L175 told Claude advice means "offer the call", and L173 made an offered call mid-details send times at once (and the times step drops Claude's words). Her question went unanswered, September was not acknowledged, the details (city, guests, requirement, number) were skipped. Swati: we also need to know what kind of inspiration or advice they want, before the details and the call, so the Founders can prepare or decide whether to go ahead.
 - Rule: advice, ideas or inspiration with no specifics gets one question first, what exactly (ask_interest, Claude's words, one question only); the answer is kept (known.interest) and shown on the calendar invite ("Wants help with") and the sheet notes; then the details are asked; the call comes once the details are in. Open times go out at once only when the lead asked to talk (Claude read call "wanted").
 - Test: Gurpreet (L183)
-- Commit: pending
+- Commit: aa24622
